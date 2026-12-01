@@ -117,13 +117,13 @@ including controls. The confidence level defaults to `estimate.level`.
 The original optimization problem and its box constraints are retained. Explicit
 profile ranges must stay within the selected parameters' optimization bounds;
 ranges that exceed them are rejected. General constraints, including
-multiple-shooting equalities, are currently rejected: LikelihoodProfiler 1.6.1's
+multiple-shooting equalities, are currently rejected: LikelihoodProfiler's
 profilers can violate them or fail during reoptimization. Retaining a constraint
 callback alone does not guarantee a feasible profile.
 Integer constraints are also rejected, including integers that would remain
 nuisance parameters. A mask containing only `false` entries is supported.
 
-LikelihoodProfiler 1.6.1's stepwise profiler requires a backend with an Optimization.jl
+LikelihoodProfiler's stepwise profiler requires a backend with an Optimization.jl
 `OptimizationCache`, such as OptimizationOptimJL, rather than OptimizationMOI.
 Supply finite `profile_lower` and `profile_upper` bounds if its bounds are infinite;
 these bounds and the resulting profiles are in internal optimizer coordinates.

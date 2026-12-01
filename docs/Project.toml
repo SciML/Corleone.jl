@@ -46,7 +46,7 @@ CorleoneOED = {path = "../lib/CorleoneOED"}
 [compat]
 Distributions = "0.25"
 LinearAlgebra = "1"
-LikelihoodProfiler = "1.6.1"
+LikelihoodProfiler = "1.6.2"
 OptimizationOptimJL = "0.4.13"
 OptimizationOptimisers = "0.3"
 OrdinaryDiffEqBDF = "2"
