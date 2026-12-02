@@ -457,16 +457,20 @@ optimizer constraint buffers. This discrete metadata calculation is not differen
 get_number_of_shooting_constraints(layer::ShootingLayer, ps, st) =
     shooting_constraint_count(layer.initialcondition, layer.parameter, layer.problem, st)
 
-function shooting_constraint_count(initialcondition, parameter, problem, st)
+function state_matching_count(initialcondition, st, time, problem_start)
+    time == problem_start && return 0
     n = 0
     for name in keys(initialcondition.initialconditions)
         ic = initialcondition.initialconditions[name]
         ic isa InitialCondition || continue
-        state = st.initialcondition.initialconditions[name]
-        for i in firstindex(st.timestops):(lastindex(st.timestops) - 1)
-            st.timestops[i] == first(problem.tspan) && continue
-            n += resets_variable(ic, state, st.timestops[i]) * number_of_tunable_collections(ic.parameter)
-        end
+        resets_variable(ic, st.initialconditions[name], time) && (n += number_of_tunable_collections(ic.parameter))
+    end
+    return n
+end
+
+function shooting_constraint_count(initialcondition, parameter, problem, st)
+    n = sum(firstindex(st.timestops):(lastindex(st.timestops) - 1); init = 0) do i
+        state_matching_count(initialcondition, st.initialcondition, st.timestops[i], first(problem.tspan))
     end
     return n + number_of_parameter_constraints(parameter, st.parameter)
 end

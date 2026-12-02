@@ -72,6 +72,8 @@ include("layers/evaluation.jl")
 export EvaluationLayer
 include("dynprob.jl")
 export CorleoneDynamicOptProblem, optimization_objective, optimization_constraints, optimization_constraints!
+include("layout.jl")
+@public get_constraint_layout
 include("optimization_bridge.jl")
 export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessian_sparsity
 # Supported hooks for sublibraries that wrap shooting layers; see the API reference.
