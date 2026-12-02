@@ -77,6 +77,9 @@ else
             @safetestset "Parameter packing" begin
                 include("core/parameter_packing.jl")
             end
+            @safetestset "Optimization layouts" begin
+                include("core/layout.jl")
+            end
             @safetestset "Parameter shooting segments" begin
                 include("core/parameter_segments.jl")
             end

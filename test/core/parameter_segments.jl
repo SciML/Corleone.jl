@@ -1,42 +1,5 @@
 using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
 
-@testset "Constraint layout indexes the packed residuals" begin
-    ode = ODEProblem((u, p, t) -> [p[1], 2.0], [1.0, 0.0], (0.0, 3.0), [2.0])
-    layer = ShootingLayer(ode, Tsit5(),
-        Tunable(1; kind = Val(:variable)) => [0.0, 0.5, 1.0, 2.0, 3.0],
-        Tunable(2; kind = Val(:variable)) => [1.0, 2.0],
-        Tunable(1; kind = Val(:parameter)) => nothing)
-    ps, st = LuxCore.setup(MersenneTwister(1), layer)
-    ps, st = add_parameter_segments!(layer, ps, st)
-    ps.parameter.parameters.p₁.parameter.ps .= [2.0, 5.0, 9.0]
-    ev = EvaluationLayer(layer, :gain, :gain, traj -> last(traj.u); gain = 3.0)
-    eps, est = LuxCore.setup(MersenneTwister(1), ev)
-    eps, est = merge(eps, (; shooting = ps)), merge(est, (; shooting = st))
-    prob = CorleoneDynamicOptProblem(ev; ps = eps, st = est,
-        lcons = (0.0, [-Inf, -Inf]), ucons = (Inf, [Inf, Inf]))
-    layout, state = Corleone.get_constraint_layout(prob)
-    @test state === est
-    @test layout == (; user = 1:3, state = (;
-        interval_1 = (; u0 = 4:3, interior = 4:4),
-        interval_2 = (; u0 = 5:6, interior = 7:6),
-        interval_3 = (; u0 = 7:8, interior = 9:8)), parameter = 9:10)
-    @test first(Corleone.get_constraint_layout(prob.layer, eps, est)) == layout
-    @test first(Corleone.get_constraint_layout(ev, eps, est; nuser = 3)) == layout
-    @test first(Corleone.get_constraint_layout(layer, ps, st; nuser = 3)) == layout
-    traj, _ = layer(nothing, ps, st)
-    rows = optimization_constraints(prob)
-    @test rows[layout.user] ≈ vcat(3.0, last(traj.u))
-    @test rows[layout.state.interval_1.interior] ≈ traj.residuals[2]
-    @test rows[layout.state.interval_2.u0] ≈ traj.residuals[3]
-    @test rows[layout.state.interval_3.u0] ≈ traj.residuals[4]
-    @test rows[layout.parameter] ≈ [3.0, 4.0]
-
-    plain = ShootingLayer(ode, Tsit5())
-    params, state = LuxCore.setup(MersenneTwister(1), plain)
-    empty_layout, _ = Corleone.get_constraint_layout(plain, params, state)
-    @test empty_layout == (; user = 1:0, state = (; interval_1 = (; u0 = 1:0, interior = 1:0)), parameter = 1:0)
-end
-
 @testset "Split parameters at full-state shooting boundaries" begin
     for ensemblealg in (EnsembleSerial(), EnsembleThreads())
         prob = ODEProblem((u, p, t) -> [p[1], p[2]], [0.0, 0.0], (0.0, 4.0), [2.0, 10.0, 7.0])
