@@ -27,6 +27,7 @@ using LinearAlgebra: LinearAlgebra, I, Symmetric, UniformScaling, det, eigvals, 
 include("measurements.jl")
 export AbstractMeasurement, DiscreteMeasurement, ContinuousMeasurement
 include("augmentation.jl")
+include("numeric_augmentation.jl")
 include("oed.jl")
 export OEDLayer
 export fisher_information, observed_equations, sensitivities

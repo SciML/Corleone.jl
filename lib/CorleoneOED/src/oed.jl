@@ -85,6 +85,7 @@ function OEDLayer(
         fixed_parameters = nothing, controls = (), quadratures = (), bounds = nothing,
         ensemblealg = EnsembleSerial(), svd = false, ns = nothing,
         threshold_singular_values = 0.95, threshold_singular_vectors = 0.1,
+        numeric = false,
     )
     sys = ControlSymbolCache(problem)
     selected = [key isa Integer ? Int(key) : parameter_index(sys, key) for key in params]
@@ -100,7 +101,7 @@ function OEDLayer(
     augmented, observed, basis = augment_system(
         problem, algorithm; params = selected, continuous_measurements = continuous,
         discrete_measurements = discrete, svd, ns, threshold_singular_values,
-        threshold_singular_vectors,
+        threshold_singular_vectors, numeric,
     )
     points = sort!(unique!(reduce(vcat, map(m -> m.tpoints, discrete); init = eltype(problem.tspan)[])))
     if !isempty(points)
