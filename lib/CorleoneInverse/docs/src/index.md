@@ -127,6 +127,10 @@ LikelihoodProfiler's stepwise profiler requires a backend with an Optimization.j
 `OptimizationCache`, such as OptimizationOptimJL, rather than OptimizationMOI.
 Supply finite `profile_lower` and `profile_upper` bounds if its bounds are infinite;
 these bounds and the resulting profiles are in internal optimizer coordinates.
+Each bound is a scalar for every selected parameter or a vector with one entry
+per selected parameter, in the order of `idxs`: with `idxs = [3, 1]`,
+`profile_lower = [a, b]` sets `a` for index 3 and `b` for index 1. Omitted bounds
+are taken from the optimization bounds of the selected parameters.
 The estimate retains the fitted internal values even when `estimate.x` reports
 transformed natural values. Use the same model and packing for the estimate and
 the optimization problem. Confidence levels are converted to `Float64` at the

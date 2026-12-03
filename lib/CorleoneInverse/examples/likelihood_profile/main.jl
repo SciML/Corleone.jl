@@ -72,7 +72,7 @@ println("Profile interval for a: ", interval)
 # ## Include controls explicitly
 # Controls remain free nuisance parameters in the rate profile. To also produce
 # a profile for the control itself, opt in with `include_controls = true`, or
-# choose it alone with `idxs = 2`. Bounds follow the selected packed order:
+# choose it alone with `idxs = 2`. Vector bounds follow the order of `idxs`:
 # the rate uses log coordinates, while the untransformed control uses its value.
 with_controls = ProfileLikelihoodProblem(
     problem, estimate; include_controls = true,

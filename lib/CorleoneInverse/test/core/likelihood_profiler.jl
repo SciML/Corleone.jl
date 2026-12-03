@@ -34,6 +34,53 @@ end
     @test selected_profile.optpars == estimate.internal_x
 end
 
+@testset "Vector bounds follow the order of idxs" begin
+    # Optimum [0.7, 0.3]; with threshold 0.0225 each profile crosses at ±0.15.
+    problem = OptimizationProblem(
+        OptimizationFunction((q, p) -> sum(abs2, q .- [0.7, 0.3]), AutoForwardDiff()), [0.7, 0.3];
+        lb = zeros(2), ub = ones(2)
+    )
+    estimate = ParameterEstimate(
+        [0.7, 0.3], [1.0 0.0; 0.0 1.0], ones(2), [(0.0, 1.0), (0.0, 1.0)],
+        0.95, 0.0, 1, [0.7, 0.3], nothing
+    )
+    profile = ProfileLikelihoodProblem(
+        problem, estimate; idxs = [2, 1],
+        profile_lower = [0.1, 0.2], profile_upper = [0.9, 0.8], threshold = 0.0225
+    )
+    @test profile.target.idxs == [2, 1]
+    @test profile.target.profile_lower == [0.1, 0.2]
+    @test profile.target.profile_upper == [0.9, 0.8]
+    inherited = ProfileLikelihoodProblem(problem, estimate; idxs = [2, 1])
+    @test inherited.target.profile_lower == [0.0, 0.0]
+    @test inherited.target.profile_upper == [1.0, 1.0]
+    scalar = ProfileLikelihoodProblem(problem, estimate; idxs = [2, 1], profile_lower = 0.1, profile_upper = 0.9)
+    @test scalar.target.profile_lower == [0.1, 0.1]
+    @test scalar.target.profile_upper == [0.9, 0.9]
+    @test_throws DimensionMismatch ProfileLikelihoodProblem(
+        problem, estimate; idxs = 2, profile_lower = [0.1, 0.2], profile_upper = [0.9, 0.8]
+    )
+    @test_throws ArgumentError ProfileLikelihoodProblem(problem, estimate; idxs = [2, 3])
+    @test_throws ArgumentError ProfileLikelihoodProblem(problem, estimate; idxs = :a)
+
+    profiles = solve(
+        profile, OptimizationProfiler(;
+            optimizer = LBFGS(), stepper = FixedStep(initial_step = 0.01),
+            optimizer_opts = (; abstol = 1.0e-10)
+        ); maxiters = 200
+    )
+    for curve in profiles.profiles
+        @test all(q -> all(problem.lb .<= q .<= problem.ub), curve.pars)
+    end
+    second, first = LikelihoodProfiler.endpoints(profiles)
+    @test second.left ≈ 0.15 atol = 1.0e-3
+    @test second.right ≈ 0.45 atol = 1.0e-3
+    @test first.left ≈ 0.55 atol = 1.0e-3
+    # The right crossing at 0.85 lies beyond the requested upper bound of 0.8.
+    @test isnothing(first.right)
+    @test all(x -> x <= 0.8, profiles.profiles[2].x)
+end
+
 @testset "Fitted profile and control selection" begin
     # Both parameters share a grid, but only the second is a control.
     shooting = ShootingLayer(ode, Tsit5(); controls = [2])
