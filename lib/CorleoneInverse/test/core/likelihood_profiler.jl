@@ -116,6 +116,18 @@ end
     # The right crossing at 0.85 lies beyond the requested upper bound of 0.8.
     @test isnothing(first.right)
     @test all(x -> x <= 0.8, result.curves[2].x)
+
+    # Integer bounds are promoted; endpoints keep the floating optimizer type.
+    integer_bounds = profile_likelihood(
+        problem, estimate, profiler(0.01); idxs = [2, 1],
+        profile_lower = [0, 0], profile_upper = [1, 1], threshold = 0.0225, maxiters = 200
+    )
+    @test eltype(integer_bounds.endpoints) == eltype(result.endpoints)
+    second, first = integer_bounds.endpoints
+    @test second.left ≈ 0.15 atol = 1.0e-3
+    @test second.right ≈ 0.45 atol = 1.0e-3
+    @test first.left ≈ 0.55 atol = 1.0e-3
+    @test first.right ≈ 0.85 atol = 1.0e-3
 end
 
 @testset "Fitted profile and control selection" begin
