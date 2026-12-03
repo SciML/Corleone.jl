@@ -41,6 +41,8 @@ include("problem.jl")
 include("statistics.jl")
 include("beale_joint_confidence.jl")
 export ParameterEstimate, mean_squared_residual, beale_joint_confidence, plot_beale_pairs
+include("profile_likelihood.jl")
+export ProfileLikelihoodResult, profile_likelihood
 
 include("precompile.jl")
 

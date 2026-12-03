@@ -50,46 +50,39 @@ println()
 # ## Profile the rate
 # The estimate retains the internal optimum even though `estimate.x` reports
 # natural values. Here `a = exp(q[1])`, so the profile bounds are logarithms.
-# For a negative log-likelihood, use half the chi-squared quantile as the
-# threshold. LikelihoodProfiler's default is the full quantile.
-cutoff = quantile(Chisq(1), estimate.level)
-profile = ProfileLikelihoodProblem(
-    problem, estimate;
-    profile_lower = log(0.2), profile_upper = log(1.5), threshold = cutoff / 2
-)
-@assert profile.target.idxs == [1]
-@assert profile.optpars ≈ fit.u
+# The objective is a negative log-likelihood, so the interval is where it rises
+# by half the chi-squared quantile of the estimate's confidence level.
 method = OptimizationProfiler(;
     optimizer = LBFGS(), stepper = FixedStep(initial_step = 0.025),
     optimizer_opts = (; abstol = 1.0e-10)
 )
-profiles = solve(profile, method; maxiters = 200)
-interval = only(LikelihoodProfiler.endpoints(profiles; xtransform = exp))
+result = profile_likelihood(
+    problem, estimate, method;
+    profile_lower = log(0.2), profile_upper = log(1.5), maxiters = 200
+)
+@assert result.idxs == [1]
+@assert result.threshold ≈ quantile(Chisq(1), estimate.level) / 2
+interval = map(exp, only(result.endpoints))
 @assert !isnothing(interval.left) && !isnothing(interval.right)
 @assert interval.left < estimate.x[1] < interval.right
 println("Profile interval for a: ", interval)
 
 # ## Include controls explicitly
-# Controls remain free nuisance parameters in the rate profile. To also produce
-# a profile for the control itself, opt in with `include_controls = true`, or
-# choose it alone with `idxs = 2`. Vector bounds follow the order of `idxs`:
-# the rate uses log coordinates, while the untransformed control uses its value.
-with_controls = ProfileLikelihoodProblem(
-    problem, estimate; include_controls = true,
-    profile_lower = [log(0.2), -0.5], profile_upper = [log(1.5), 1.0],
-    threshold = cutoff / 2
+# Controls remain free nuisance parameters in the rate profile. To also profile
+# the control, opt in with `include_controls = true`, or choose it alone with
+# `idxs = 2`. Vector bounds follow the order of `idxs`: the rate uses log
+# coordinates, while the untransformed control uses its value.
+with_controls = profile_likelihood(
+    problem, estimate, method; include_controls = true,
+    profile_lower = [log(0.2), -0.5], profile_upper = [log(1.5), 1.0], maxiters = 200
 )
-control_only = ProfileLikelihoodProblem(
-    problem, estimate; idxs = 2,
-    profile_lower = -0.5, profile_upper = 1.0, threshold = cutoff / 2
-)
-@assert with_controls.target.idxs == [1, 2]
-@assert control_only.target.idxs == [2]
+@assert with_controls.idxs == [1, 2]
+println("Profile interval for b: ", with_controls.endpoints[2])
 
 # ## Compare the profile and local uncertainty
 # Plot the likelihood-ratio statistic in natural rate coordinates. The dashed
 # vertical lines show the asymptotic interval from `ParameterEstimate`.
-curve = only(profiles.profiles)
+curve = only(result.curves)
 @assert length(curve.x) > 2
 figure = Figure(; size = (900, 360))
 data_axis = CairoMakie.Axis(figure[1, 1]; xlabel = "Time", ylabel = "Observed state")
@@ -100,8 +93,8 @@ axislegend(data_axis; position = :lt)
 profile_axis = CairoMakie.Axis(
     figure[1, 2]; xlabel = "Rate a", ylabel = "2 Δ negative log-likelihood"
 )
-lines!(profile_axis, exp.(curve.x), 2 .* (curve.obj .- minimum(curve.obj)); label = "Profile")
-hlines!(profile_axis, [cutoff]; color = :red, label = "95% cutoff")
+lines!(profile_axis, exp.(curve.x), 2 .* (curve.objective .- minimum(curve.objective)); label = "Profile")
+hlines!(profile_axis, [2 * result.threshold]; color = :red, label = "95% cutoff")
 vlines!(profile_axis, collect(estimate.confidence_intervals[1]); linestyle = :dash, color = :gray, label = "Asymptotic interval")
 axislegend(profile_axis; position = :ct)
 figure

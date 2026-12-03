@@ -86,55 +86,32 @@ is loaded.
 
 ## Profile likelihoods
 
-Loading LikelihoodProfiler.jl enables a constructor that wraps the original
-optimization problem and a fitted `ParameterEstimate`:
+[`profile_likelihood`](@ref) profiles a fitted model from its original
+optimization problem and `ParameterEstimate`, using the method of a loaded
+profiling backend. Loading LikelihoodProfiler.jl enables its methods:
 
 ```julia
 using Optimization, OptimizationOptimJL, LikelihoodProfiler
-using Distributions: quantile, Chisq
 
 # Known observation noise scales; a Gaussian negative log-likelihood.
 model = CorleoneDynamicOptProblem(shooting, experiment; reducer = x -> sum(x) / 2)
 problem = OptimizationProblem(model, AutoForwardDiff())
 fit = solve(problem, LBFGS())
 estimate = ParameterEstimate(model, fit.u)
-profile = ProfileLikelihoodProblem(problem, estimate;
-    profile_lower = -5.0, profile_upper = 5.0,
-    threshold = quantile(Chisq(1), estimate.level) / 2)
-profiles = solve(profile, OptimizationProfiler(optimizer = LBFGS()))
+result = profile_likelihood(problem, estimate, OptimizationProfiler(optimizer = LBFGS());
+    profile_lower = -5.0, profile_upper = 5.0)
+result.endpoints
 ```
 
-LikelihoodProfiler's default threshold is
-the full chi-squared quantile, so halve it for a negative log-likelihood objective.
-The wrapper passes the objective and threshold through unchanged; choose their
-scaling consistently, especially with unweighted residuals or custom reducers.
+The objective must be the negative log-likelihood; the threshold is then derived
+from the confidence level. Controls are excluded from the profile targets by
+default and remain free nuisance parameters. Bounds, endpoints, and curves are in
+internal optimizer coordinates.
 
-Controls are excluded from the profile targets by default and remain free nuisance
-parameters during reoptimization. Set `include_controls = true` to target all
-tunable values, or use `idxs = [1, 3]` to choose packed indices explicitly,
-including controls. The confidence level defaults to `estimate.level`.
-
-The original optimization problem and its box constraints are retained. Explicit
-profile ranges must stay within the selected parameters' optimization bounds;
-ranges that exceed them are rejected. General constraints, including
-multiple-shooting equalities, are currently rejected: LikelihoodProfiler's
-profilers can violate them or fail during reoptimization. Retaining a constraint
-callback alone does not guarantee a feasible profile.
-Integer constraints are also rejected, including integers that would remain
-nuisance parameters. A mask containing only `false` entries is supported.
-
-LikelihoodProfiler's stepwise profiler requires a backend with an Optimization.jl
+General constraints, including multiple-shooting equalities, are rejected because
+LikelihoodProfiler's profilers can violate them or fail during reoptimization.
+Its stepwise profiler requires a backend with an Optimization.jl
 `OptimizationCache`, such as OptimizationOptimJL, rather than OptimizationMOI.
-Supply finite `profile_lower` and `profile_upper` bounds if its bounds are infinite;
-these bounds and the resulting profiles are in internal optimizer coordinates.
-Each bound is a scalar for every selected parameter or a vector with one entry
-per selected parameter, in the order of `idxs`: with `idxs = [3, 1]`,
-`profile_lower = [a, b]` sets `a` for index 3 and `b` for index 1. Omitted bounds
-are taken from the optimization bounds of the selected parameters.
-The estimate retains the fitted internal values even when `estimate.x` reports
-transformed natural values. Use the same model and packing for the estimate and
-the optimization problem. Confidence levels are converted to `Float64` at the
-LikelihoodProfiler boundary, including when the estimate uses a `Float32` level.
 
 ## Where to go next
 
