@@ -3,9 +3,10 @@
 
 function augment_system(
         prob::SciMLBase.AbstractDEProblem, alg::SciMLBase.AbstractDEAlgorithm;
-        svd = false,
+        svd = false, numeric = false,
         kwargs...
     )
+    numeric && return numeric_augment_system(prob, alg; svd, kwargs...)
     sys = ControlSymbolCache(prob)
     states = collect(SymbolicIndexingInterface.variable_symbols(sys))
     sort!(states, by = Base.Fix1(SymbolicIndexingInterface.variable_index, sys))

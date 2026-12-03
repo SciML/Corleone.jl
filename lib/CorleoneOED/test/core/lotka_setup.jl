@@ -23,7 +23,7 @@ tgrid2 = 0.0:0.15:11.75
 shooting_points = [3.0, 6.0, 9.0]
 function lotka_layer(;
         discrete = false, fixed = false, shooting = false, params = [2, 3], svd = false,
-        grids = (tgrid1, tgrid2)
+        grids = (tgrid1, tgrid2), numeric = false
     )
     control = Tunable(1; default = 0.0, lowerbound = 0.0, upperbound = 1.0) => collect(cgrid[2:end])
     resets = Tunable([1, 2]; kind = Val(:variable), default = u0) => shooting_points
@@ -33,7 +33,7 @@ function lotka_layer(;
         measurement(:w1, collect(grids[1]), (u, p, t) -> u[1]),
         measurement(:w2, collect(grids[2]), (u, p, t) -> u[2]),
     )
-    return OEDLayer(prob, Tsit5(), definitions...; params, measurements, svd)
+    return OEDLayer(prob, Tsit5(), definitions...; params, measurements, svd, numeric)
 end
 # Legacy regression schedules describe the incoming interval at each saved time.
 # Query its left limit; production histories remain right-continuous.
