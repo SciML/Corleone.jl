@@ -128,6 +128,49 @@ end
     @test second.right ≈ 0.45 atol = 1.0e-3
     @test first.left ≈ 0.55 atol = 1.0e-3
     @test first.right ≈ 0.85 atol = 1.0e-3
+
+    # A Float32 threshold gives the same crossings as the Float64 threshold.
+    float32_threshold = profile_likelihood(
+        problem, estimate, profiler(0.01); idxs = [2, 1],
+        profile_lower = [0, 0], profile_upper = [1, 1], threshold = 0.0225f0, maxiters = 200
+    )
+    @test float32_threshold.threshold == Float32(0.0225)
+    for (e32, e64) in zip(float32_threshold.endpoints, integer_bounds.endpoints)
+        @test e32.left ≈ e64.left atol = 1.0e-6
+        @test e32.right ≈ e64.right atol = 1.0e-6
+    end
+end
+
+@testset "Endpoints keep the precision of the profile" begin
+    # Optimum 1e6, where Float32 resolves only steps of 0.0625. The default
+    # threshold for a Float32 level gives crossings at 1e6 ± sqrt(threshold).
+    optimum = [1.0e6, 0.3]
+    problem = OptimizationProblem(
+        OptimizationFunction((q, p) -> sum(abs2, q .- optimum), AutoForwardDiff()), optimum;
+        lb = [0.99e6, 0.0], ub = [1.01e6, 1.0]
+    )
+    estimate = ParameterEstimate(
+        optimum, [1.0 0.0; 0.0 1.0], ones(2), [(0.99e6, 1.01e6), (0.0, 1.0)],
+        0.95, 0.0, 1, optimum, nothing
+    )
+    result = profile_likelihood(
+        problem, estimate, profiler(0.01); idxs = 1, conf_level = 0.9f0,
+        profile_lower = 999998.0f0, profile_upper = 1000002.0f0, maxiters = 1000
+    )
+    @test result.threshold ≈ quantile(Chisq(1), Float64(0.9f0)) / 2
+    interval = only(result.endpoints)
+    @test interval isa @NamedTuple{left::Union{Nothing, Float64}, right::Union{Nothing, Float64}}
+    @test interval.left ≈ 1.0e6 - sqrt(result.threshold) atol = 1.0e-3
+    @test interval.right ≈ 1.0e6 + sqrt(result.threshold) atol = 1.0e-3
+    @test interval == only(LikelihoodProfiler.endpoints(result.solution))
+end
+
+@testset "Documented LikelihoodProfiler methods reach the backend" begin
+    extension = Base.get_extension(CorleoneInverse, :CorleoneInverseLikelihoodProfilerExtension)
+    for method in (OptimizationProfiler, IntegrationProfiler, CICOProfiler, QuadraticApproxProfiler)
+        backend = which(CorleoneInverse.profile_backend, Tuple{method, Vararg{Any, 6}})
+        @test parentmodule(backend) === extension
+    end
 end
 
 @testset "Fitted profile and control selection" begin

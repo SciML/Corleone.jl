@@ -26,7 +26,8 @@ end
 $(SIGNATURES)
 
 Profile the likelihood of a fitted model with the profiling `method` of a loaded
-backend, such as LikelihoodProfiler's `OptimizationProfiler`. `problem` is the
+backend. Loading LikelihoodProfiler enables its `OptimizationProfiler`,
+`IntegrationProfiler`, `CICOProfiler`, and `QuadraticApproxProfiler`. `problem` is the
 `OptimizationProblem` and `estimate` the [`ParameterEstimate`](@ref) of the same
 fitted model and packed layout. Returns a [`ProfileLikelihoodResult`](@ref).
 
@@ -50,8 +51,10 @@ optimization bounds.
 
 The confidence interval is where the objective rises by `threshold` above its
 optimum, by default half the `conf_level` quantile of the chi-squared
-distribution with `df` degrees of freedom. The remaining keywords, such as
-`maxiters`, are passed to the backend's solver.
+distribution with `df` degrees of freedom. The stepwise `OptimizationProfiler`
+locates these crossings directly; other methods approximate them, so their
+endpoints can differ. The remaining keywords, such as `maxiters`, are passed to
+the backend's solver.
 
 General constraints, including multiple-shooting equalities, and active integer
 constraints on profiled or nuisance parameters are rejected.

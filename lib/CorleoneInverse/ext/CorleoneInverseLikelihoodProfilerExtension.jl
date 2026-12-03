@@ -1,25 +1,34 @@
 module CorleoneInverseLikelihoodProfilerExtension
 
 import CorleoneInverse
-using LikelihoodProfiler: LikelihoodProfiler, AbstractProfilerMethod, ParameterTarget,
-    ProfileLikelihoodProblem, endpoints, solve
+using LikelihoodProfiler: LikelihoodProfiler, CICOProfiler, IntegrationProfiler,
+    OptimizationProfiler, ParameterTarget, ProfileLikelihoodProblem,
+    QuadraticApproxProfiler, endpoints, solve
+
+# The documented LikelihoodProfiler methods.
+const ProfilerMethod = Union{
+    OptimizationProfiler, IntegrationProfiler, CICOProfiler, QuadraticApproxProfiler,
+}
 
 # Pass bounds already aligned with `idxs` through an explicit target. The keyword
 # constructor reindexes bound vectors of full packed length, which permutes
 # selection-ordered bounds when every parameter is selected in a different order.
+# LikelihoodProfiler stores the threshold as `Float64`.
 function CorleoneInverse.profile_backend(
-        method::AbstractProfilerMethod, problem, x, idxs, lower, upper, threshold; kwargs...
+        method::ProfilerMethod, problem, x, idxs, lower, upper, threshold; kwargs...
     )
     target = ParameterTarget(; idxs, profile_lower = lower, profile_upper = upper)
-    solution = solve(ProfileLikelihoodProblem(problem, x, target; threshold), method; kwargs...)
-    return profile_results(solution, eltype(target.profile_lower))
+    profile_problem = ProfileLikelihoodProblem(problem, x, target; threshold = Float64(threshold))
+    return profile_results(solve(profile_problem, method; kwargs...))
 end
 
 const Endpoint{T} = @NamedTuple{left::Union{Nothing, T}, right::Union{Nothing, T}}
 
-# Function barrier: `solve` is not inferred upstream. A declared endpoint type
-# keeps the result type independent of whether each crossing was found.
-function profile_results(solution, ::Type{T}) where {T}
+# Function barrier: `solve` is not inferred upstream. The endpoints keep the
+# precision of the profile curves, and the declared endpoint type does not depend
+# on whether each crossing was found.
+function profile_results(solution)
+    T = mapreduce(c -> eltype(c.x), promote_type, solution.profiles)
     intervals = Endpoint{T}[]
     for e in endpoints(solution)
         push!(intervals, (; left = e.left, right = e.right))

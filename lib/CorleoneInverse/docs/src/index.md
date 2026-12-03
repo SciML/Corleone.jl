@@ -103,8 +103,11 @@ result = profile_likelihood(problem, estimate, OptimizationProfiler(optimizer = 
 result.endpoints
 ```
 
-The objective must be the negative log-likelihood; the threshold is then derived
-from the confidence level. Controls are excluded from the profile targets by
+LikelihoodProfiler's `OptimizationProfiler`, `IntegrationProfiler`,
+`CICOProfiler`, and `QuadraticApproxProfiler` are supported; the stepwise
+`OptimizationProfiler` locates the threshold crossings directly, while the others
+approximate them. The objective must be the negative log-likelihood; the
+threshold is then derived from the confidence level. Controls are excluded from the profile targets by
 default and remain free nuisance parameters. Bounds, endpoints, and curves are in
 internal optimizer coordinates.
 
