@@ -1,6 +1,14 @@
 using Markdown
 using TOML
 
+# Literate inserts results that can show as `text/markdown` verbatim, so Documenter
+# processes them like the rest of the page (anchors, `@ref` links, math). A
+# `Markdown.MD` would be inserted as HTML instead, which Literate prefers.
+struct MarkdownOutput
+    text::String
+end
+Base.show(io::IO, ::MIME"text/markdown", output::MarkdownOutput) = print(io, output.text)
+
 """
     extension_docstrings(packages...)
 
@@ -17,7 +25,7 @@ function extension_docstrings(packages::Module...)
         push!(sections, "## $package\n", docstrings...)
     end
     isempty(sections) && error("No extension docstrings found; are the trigger packages loaded?")
-    return Markdown.parse(join(sections, "\n"))
+    return MarkdownOutput(join(sections, "\n"))
 end
 
 function package_docstrings(package::Module)
