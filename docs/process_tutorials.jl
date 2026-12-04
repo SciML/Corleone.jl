@@ -88,17 +88,15 @@ end
 const NOTEBOOK_BADGE = "https://img.shields.io/badge/download-notebook-orange.svg"
 
 # DemoCards generates the page heading and anchor from native frontmatter.
-# Keep that heading, point the source badge at the authoritative script, and add a
-# badge for the notebook generated next to the page.
-function normalize_demo_output(content; notebook = nothing)
+# Keep that heading, and point the source badge at the authoritative script.
+function normalize_demo_output(content)
     edit_url = match(r"EditURL = \"([^\"]+)\"", content).captures[1]
     source_url = replace(replace(edit_url, "github.com" => "raw.githubusercontent.com"), "/blob/" => "/")
     badge_link = r"(\[!\[Source code\]\([^\n)]*\)\]\()[^)]+(\))"
-    notebook_badge = isnothing(notebook) ? "" : " [![Notebook]($NOTEBOOK_BADGE)]($notebook)"
     return replace(
         content, badge_link => m -> begin
             captures = match(badge_link, m).captures
-            captures[1] * source_url * captures[2] * notebook_badge
+            captures[1] * source_url * captures[2]
         end; count = 1
     )
 end
@@ -118,6 +116,26 @@ function tutorial_notebook(staged, title, name)
         Literate.notebook(source, EXAMPLE_OUTPUT; name, execute = false, credit = false)
     end
     return "$name.ipynb"
+end
+
+"""
+    add_notebook!(metadata)
+
+Generate the tutorial's notebook and link it after the source badge of its page.
+Runs after stored pages are restored, so stored pages never contain the badge and
+changing how notebooks are linked does not require executing tutorials again.
+"""
+function add_notebook!(metadata)
+    name = basename(metadata["link"])
+    notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
+    path = joinpath(EXAMPLE_OUTPUT, "$name.md")
+    content = read(path, String)
+    # Pages stored before notebooks were linked separately already carry the badge.
+    occursin("[![Notebook]", content) && return nothing
+    source_badge = r"\[!\[Source code\]\([^\n)]*\)\]\([^)]+\)"
+    occursin(source_badge, content) || error("Missing source badge in the page of $name")
+    content = replace(content, source_badge => badge -> "$badge [![Notebook]($NOTEBOOK_BADGE)]($notebook)"; count = 1)
+    return write(path, content)
 end
 
 function stage_tutorial(entry; execute)
@@ -148,8 +166,7 @@ function finalize_tutorial!(metadata)
     edit_url = "https://github.com/SciML/Corleone.jl/blob/main/" * replace(relpath(metadata["source"], REPOSITORY_ROOT), '\\' => '/')
     content = tutorial_figures(read(path, String), metadata["title"], EXAMPLE_OUTPUT, name)
     content = replace(content, r"```@meta\n.*?```\n"s => ""; count = 1)
-    notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
-    return write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content; notebook))
+    return write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content))
 end
 
 """
@@ -278,6 +295,7 @@ function prepare_tutorials(; draft)
         restore_entry!(store, name, EXAMPLE_OUTPUT) ||
             error("Stored tutorial $name changed during the build; rerun with DOCS_TUTORIAL_STORE=false.")
     end
+    foreach(add_notebook!, tutorials)
     trajectory_covers(tutorials; draft = draft || policy === :any)
     return tutorials
 end
