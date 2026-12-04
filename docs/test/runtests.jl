@@ -190,7 +190,7 @@ end
         @test policy(Dict{String, String}(); draft = true) === :any
         @test policy(Dict("GITHUB_EVENT_NAME" => "pull_request")) === :source
         @test policy(Dict("DOCS_TUTORIAL_POLICY" => "full", "GITHUB_EVENT_NAME" => "pull_request")) === :full
-        @test_throws ArgumentError policy(Dict("DOCS_TUTORIAL_POLICY" => "soruce"))
+        @test_throws ArgumentError policy(Dict("DOCS_TUTORIAL_POLICY" => "strict"))
     end
 
     @testset "Fetching" begin
