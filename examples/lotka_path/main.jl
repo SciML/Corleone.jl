@@ -98,13 +98,14 @@ dynprob = CorleoneDynamicOptProblem(
     :(u₁(12.0) - 1.1 + p₂(0.0));
     lcons = [zeros(npoints), [0.0]], ucons = [fill(Inf, npoints), [Inf]]
 )
-# Ipopt uses the exact Hessian of the Lagrangian from ForwardDiff. With its
-# limited-memory approximation, the path constraints can stall the solver at a
-# suboptimal point that it reports as locally infeasible.
+# The limited-memory Hessian approximation cannot reduce the dual infeasibility
+# far below `1e-6` here. A tighter tolerance sends Ipopt into its restoration
+# phase, which moves away from the optimum and reports local infeasibility.
 opt = OptimizationProblem(dynprob, AutoForwardDiff(); function_kwargs = (;))
 uopt = solve(
     opt, Ipopt.Optimizer();
-    tol = 1.0e-8, max_iter = 1000, print_level = 0
+    tol = 1.0e-6, hessian_approximation = "limited-memory",
+    max_iter = 1000, print_level = 0
 )
 @assert successful_retcode(uopt)
 @assert isapprox(uopt.objective, 1.3655; atol = 1.0e-3)
