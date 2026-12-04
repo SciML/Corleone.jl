@@ -257,7 +257,12 @@ How stored tutorial output may stand in for execution:
 `DOCS_TUTORIAL_POLICY` (`any`, `source`, `full`) overrides the choice.
 """
 function tutorial_policy(; draft, env = ENV)
-    haskey(env, "DOCS_TUTORIAL_POLICY") && return Symbol(env["DOCS_TUTORIAL_POLICY"])
+    if haskey(env, "DOCS_TUTORIAL_POLICY")
+        policy = env["DOCS_TUTORIAL_POLICY"]
+        policy in ("any", "source", "full") ||
+            throw(ArgumentError("DOCS_TUTORIAL_POLICY must be any, source, or full; got $(repr(policy))"))
+        return Symbol(policy)
+    end
     draft && return :any
     get(env, "GITHUB_EVENT_NAME", "") == "pull_request" && return :source
     return :full

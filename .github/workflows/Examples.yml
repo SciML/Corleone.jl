@@ -21,8 +21,10 @@ on:
         required: false
         default: ""
 
-# One run at a time writes the store. A newer pending run replaces an older one,
-# so a burst of pushes collapses into a run on the latest commit.
+# One run at a time writes the store. GitHub keeps at most one pending run per
+# group and cancels older pending ones, so a burst of pushes collapses into a
+# single follow-up run on the latest commit. The running job is deliberately not
+# cancelled: that would discard tutorials it has already executed.
 concurrency:
   group: examples-${{ github.ref }}
   cancel-in-progress: false

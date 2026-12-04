@@ -8,6 +8,11 @@ using .TutorialCache: local_packages, package_closure, imported_packages
 
 const DOCS = dirname(@__DIR__)
 
+# Rendering needs the documentation environment; choosing the policy does not.
+module Rendering
+    include(joinpath(dirname(@__DIR__), "process_tutorials.jl"))
+end
+
 function package(root, directory, name; deps = String[])
     mkpath(joinpath(root, directory, "src"))
     lines = ["name = \"$name\"", "[deps]"]
@@ -177,6 +182,15 @@ end
             @test prune_store!(store, ["plain"]) == ["fit"]
             @test sort!(readdir(store)) == [".writing-leftover", "plain"]
         end
+    end
+
+    @testset "Policy" begin
+        policy(env; draft = false) = Rendering.tutorial_policy(; draft, env)
+        @test policy(Dict{String, String}()) === :full
+        @test policy(Dict{String, String}(); draft = true) === :any
+        @test policy(Dict("GITHUB_EVENT_NAME" => "pull_request")) === :source
+        @test policy(Dict("DOCS_TUTORIAL_POLICY" => "full", "GITHUB_EVENT_NAME" => "pull_request")) === :full
+        @test_throws ArgumentError policy(Dict("DOCS_TUTORIAL_POLICY" => "soruce"))
     end
 
     @testset "Fetching" begin
