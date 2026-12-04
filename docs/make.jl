@@ -29,8 +29,6 @@ bib = CitationBibliography(joinpath(@__DIR__, "src", "assets", "bibliography.bib
 
 makedocs(
     draft = draft,
-    # TEMPORARY (revert before merge): manual pages link to the tutorials removed above.
-    warnonly = [:cross_references],
     root = @__DIR__,
     sitename = "Corleone.jl",
     authors = "Carl Julius Martensen, Christoph Plate, et al.",
