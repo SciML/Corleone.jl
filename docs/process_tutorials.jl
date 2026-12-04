@@ -118,24 +118,52 @@ function tutorial_notebook(staged, title, name)
     return "$name.ipynb"
 end
 
+html_attribute(value) = replace(value, "&" => "&amp;", "\"" => "&quot;", "<" => "&lt;", ">" => "&gt;")
+html_image(alt, source) = "<img src=\"$(html_attribute(source))\" alt=\"$(html_attribute(alt))\">"
+html_link(content, href; download = nothing) = string(
+    "<a href=\"", html_attribute(href), "\"",
+    isnothing(download) ? "" : " download=\"$(html_attribute(download))\"", ">", content, "</a>"
+)
+
+# Markdown badges as HTML: `[![alt](image)](link)` and `![alt](image)`.
+function badges_html(line)
+    badges = String[]
+    for m in eachmatch(r"\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)|!\[([^\]]*)\]\(([^)\s]+)\)", line)
+        push!(
+            badges, isnothing(m.captures[1]) ? html_image(m.captures[4], m.captures[5]) :
+                html_link(html_image(m.captures[1], m.captures[2]), m.captures[3])
+        )
+    end
+    return badges
+end
+
 """
     add_notebook!(metadata)
 
-Generate the tutorial's notebook and link it after the source badge of its page.
-Runs after stored pages are restored, so stored pages never contain the badge and
-changing how notebooks are linked does not require executing tutorials again.
+Generate the tutorial's notebook and add a badge downloading it after the source
+badge of its page. Runs after stored pages are restored, so stored pages never
+contain the badge and changing how notebooks are linked does not require executing
+tutorials again.
+
+GitHub Pages serves notebooks as JSON, which browsers display; only an HTML link
+with a `download` attribute saves them. Documenter escapes inline HTML, so the
+whole badge line becomes a raw HTML block. With pretty URLs the page lives in
+`examples/<name>/`, next to which the notebook is copied.
 """
 function add_notebook!(metadata)
     name = basename(metadata["link"])
     notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
     path = joinpath(EXAMPLE_OUTPUT, "$name.md")
-    content = read(path, String)
-    # Pages stored before notebooks were linked separately already carry the badge.
-    occursin("[![Notebook]", content) && return nothing
-    source_badge = r"\[!\[Source code\]\([^\n)]*\)\]\([^)]+\)"
-    occursin(source_badge, content) || error("Missing source badge in the page of $name")
-    content = replace(content, source_badge => badge -> "$badge [![Notebook]($NOTEBOOK_BADGE)]($notebook)"; count = 1)
-    return write(path, content)
+    lines = split(read(path, String), '\n')
+    index = findfirst(line -> startswith(line, "[![Source code]"), lines)
+    isnothing(index) && error("Missing source badge in the page of $name")
+    # Drop a notebook badge stored in pages by earlier versions of this file.
+    line = replace(lines[index], r"\s*\[!\[Notebook\]\([^)]*\)\]\([^)]*\)" => "")
+    badges = badges_html(line)
+    notebook_badge = html_link(html_image("Notebook", NOTEBOOK_BADGE), "../$notebook"; download = notebook)
+    insert!(badges, 2, notebook_badge)
+    lines[index] = "```@raw html\n<p>" * join(badges, " ") * "</p>\n```"
+    return write(path, join(lines, '\n'))
 end
 
 function stage_tutorial(entry; execute)
