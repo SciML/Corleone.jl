@@ -39,6 +39,7 @@ traj_oed, _ = oed(nothing, ps, st)
         (
             ACriterion(), DCriterion(), ECriterion(),
             FisherACriterion(), FisherDCriterion(), FisherECriterion(),
+            LogDetCriterion(),
         )
     ) do crit
         @test_nowarn @inferred crit(oed, nothing, ps, st)
