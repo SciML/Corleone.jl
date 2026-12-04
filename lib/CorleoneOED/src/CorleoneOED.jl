@@ -29,6 +29,6 @@ export MultiExperimentLayer
 include("criteria.jl")
 include("optimization.jl")
 export AbstractCriterion, ACriterion, DCriterion, ECriterion
-export FisherACriterion, FisherECriterion, FisherDCriterion
+export FisherACriterion, FisherECriterion, FisherDCriterion, LogDetCriterion
 
 end
