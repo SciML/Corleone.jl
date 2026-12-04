@@ -76,6 +76,9 @@ end
     @test_throws ArgumentError record(problem, estimate; idxs = 1, include_controls = true)
     @test_throws TypeError record(problem, estimate; idxs = true)
     @test_throws TypeError record(problem, estimate; idxs = [true, false])
+    @test_throws TypeError record(problem, estimate; idxs = Integer[true, 2])
+    @test_throws ArgumentError record(problem, estimate; idxs = Int32[1, 1])
+    @test_throws ArgumentError record(problem, estimate; idxs = typemax(UInt64))
 end
 
 @testset "Vector bounds follow the order of idxs" begin
@@ -125,6 +128,27 @@ end
     # The right crossing at 0.85 lies beyond the requested upper bound of 0.8.
     @test isnothing(first.right)
     @test all(x -> x <= 0.8, result.curves[2].x)
+
+    # Selectors of any integer type give the same profiles as native indices.
+    int32_vector = profile_likelihood(
+        problem, estimate, profiler(0.01); idxs = Int32[2, 1],
+        profile_lower = [0.1, 0.2], profile_upper = [0.9, 0.8], threshold = 0.0225, maxiters = 200
+    )
+    @test int32_vector.idxs == [2, 1]
+    @test int32_vector.idxs isa Vector{Int}
+    second, first = int32_vector.endpoints
+    @test second.left ≈ 0.15 atol = 1.0e-3
+    @test second.right ≈ 0.45 atol = 1.0e-3
+    @test first.left ≈ 0.55 atol = 1.0e-3
+    @test isnothing(first.right)
+    @test all(x -> x <= 0.8, int32_vector.curves[2].x)
+    int32_scalar = profile_likelihood(
+        problem, estimate, profiler(0.01); idxs = Int32(1),
+        profile_lower = 0.2, profile_upper = 0.9, threshold = 0.0225, maxiters = 200
+    )
+    @test int32_scalar.idxs == [1]
+    @test only(int32_scalar.endpoints).left ≈ 0.55 atol = 1.0e-3
+    @test only(int32_scalar.endpoints).right ≈ 0.85 atol = 1.0e-3
 
     # Integer bounds are promoted; endpoints keep the floating optimizer type.
     integer_bounds = profile_likelihood(

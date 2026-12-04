@@ -61,7 +61,7 @@ constraints on profiled or nuisance parameters are rejected.
 """
 function profile_likelihood(
         problem::SciMLBase.OptimizationProblem, estimate::ParameterEstimate, method;
-        idxs::Union{Nothing, Int, AbstractVector{Int}} = nothing, include_controls::Bool = false,
+        idxs::Union{Nothing, Integer, AbstractVector{<:Integer}} = nothing, include_controls::Bool = false,
         profile_lower = nothing, profile_upper = nothing,
         conf_level::Real = estimate.level, df::Integer = 1,
         threshold::Union{Nothing, Real} = nothing, kwargs...
@@ -94,7 +94,6 @@ function profile_likelihood(
     selected = profile_indices(estimate, idxs, include_controls)
     isempty(selected) && throw(ArgumentError("`idxs` must select at least one parameter."))
     allunique(selected) || throw(ArgumentError("`idxs` must not repeat a parameter."))
-    all(in(1:n), selected) || throw(ArgumentError("Profile indices must lie within 1:$n."))
     lower_bounds = isnothing(problem.lb) ? fill(-Inf, n) : problem.lb
     upper_bounds = isnothing(problem.ub) ? fill(Inf, n) : problem.ub
     lower = selection_bounds(profile_lower, lower_bounds, selected, "profile_lower")
@@ -131,8 +130,14 @@ function profile_indices(estimate, idxs, include_controls)
     isnothing(idxs) || !include_controls || throw(
         ArgumentError("Pass either `idxs` or `include_controls = true`, not both.")
     )
-    idxs isa Int && return [idxs]
-    idxs isa AbstractVector && return collect(idxs)
+    if !isnothing(idxs)
+        any(index -> index isa Bool, idxs) && throw(
+            TypeError(:profile_likelihood, "idxs", Union{Signed, Unsigned}, true)
+        )
+        n = length(estimate.internal_x)
+        all(in(1:n), idxs) || throw(ArgumentError("Profile indices must lie within 1:$n."))
+        return idxs isa Integer ? [Int(idxs)] : Int.(collect(idxs))
+    end
     include_controls && return collect(eachindex(estimate.internal_x))
     isnothing(estimate.control_indices) && throw(
         ArgumentError(
