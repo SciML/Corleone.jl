@@ -58,6 +58,10 @@ name = "inverse_lotka_plain"
 # source = "lib/CorleoneInverse/examples/lotka_multiexperiment/main.jl"
 # name = "inverse_lotka_multiexperiment"
 
+[[tutorials]]
+source = "lib/CorleoneInverse/examples/experiment_layers/main.jl"
+name = "inverse_experiment_layers"
+
 # [[tutorials]]
 # source = "lib/CorleoneInverse/examples/lotka_oed_control/main.jl"
 # name = "inverse_lotka_oed_control"
@@ -94,3 +98,16 @@ name = "inverse_lotka_plain"
 [[tutorials]]
 source = "lib/CorleoneOED/examples/compartmental_oed/main.jl"
 name = "compartmental_oed_problem"
+
+# Manual pages executed like tutorials, so the documentation environment does not
+# need their packages. `page = true` renders docs/src/<name>.md outside the gallery.
+
+[[tutorials]]
+source = "docs/manual/modelingtoolkit/main.jl"
+name = "modelingtoolkit"
+page = true
+
+[[tutorials]]
+source = "docs/manual/extensions/main.jl"
+name = "extensions"
+page = true

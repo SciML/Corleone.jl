@@ -69,6 +69,7 @@ makedocs(
             ],
             "Parameter estimation" => [
                 "Lotka–Volterra parameter estimation" => "examples/inverse_lotka_plain.md",
+                "Experiment-local annotations" => "examples/inverse_experiment_layers.md",
                 # TEMPORARY: "Joint Lotka–Volterra experiments" => "examples/inverse_lotka_multiexperiment.md",
                 # TEMPORARY: "Controls from experimental design" => "examples/inverse_lotka_oed_control.md",
                 # TEMPORARY: "Multiple-shooting parameter estimation" => "examples/inverse_multiple_shooting.md",
@@ -115,7 +116,10 @@ makedocs(
             ],
         ],
         "References" => "references.md",
-        "API reference" => "api.md",
+        "API reference" => [
+            "Core" => "api.md",
+            "Extensions" => "extensions.md",
+        ],
         hide("Tutorials" => "tutorials.md"),
         hide("Historical validation" => "automatic_differentiation_history.md"),
         hide("Deprecated constructors" => "legacy_constructors.md"),

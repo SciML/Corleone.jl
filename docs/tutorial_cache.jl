@@ -15,7 +15,7 @@ export valid_entry, read_entry, save_entry!, restore_entry!, prune_store!, fetch
 const CACHE_VERSION = 1
 
 # Files outside example directories whose changes alter every rendered tutorial.
-const SHARED_INPUTS = ("docs/Project.toml", "docs/process_tutorials.jl", "docs/tutorial_cache.jl")
+const SHARED_INPUTS = ("docs/examples/Project.toml", "docs/process_tutorials.jl", "docs/tutorial_cache.jl")
 
 file_digest(path) = bytes2hex(open(sha256, path))
 
@@ -95,8 +95,9 @@ end
     load_tutorials(root)
 
 Read `docs/tutorials.toml`. Each entry has a repository-relative `source`, an output
-`name`, and optionally `dependencies`: further repository-relative files or
-directories the tutorial reads, e.g. through `include`.
+`name`, optionally `dependencies`: further repository-relative files or directories
+the tutorial reads, e.g. through `include`, and optionally `page = true` for a
+manual page rendered outside the gallery.
 """
 function load_tutorials(root)
     entries = TOML.parsefile(joinpath(root, "docs", "tutorials.toml"))["tutorials"]
@@ -109,6 +110,7 @@ function load_tutorials(root)
         dependencies = get(entry, "dependencies", String[])
         dependencies isa AbstractVector && all(path -> path isa AbstractString, dependencies) ||
             throw(ArgumentError("dependencies of $name must be a list of repository-relative paths."))
+        get(entry, "page", false) isa Bool || throw(ArgumentError("page of $name must be true or false."))
     end
     return entries
 end
@@ -118,10 +120,10 @@ end
 
 Return `(source = ..., full = ...)`. The source key covers the tutorial's example
 directory and declared dependencies. The full key also covers the local packages the
-tutorial imports, their local dependencies, the shared rendering code, and the Julia
-minor version. Resolved third-party versions are deliberately excluded: the
-documentation manifest is not committed, so they would change with every upstream
-release. The scheduled examples run refreshes them instead.
+tutorial imports, their local dependencies, the examples environment, the shared
+rendering code, and the Julia minor version. Resolved third-party versions are
+deliberately excluded: the examples manifest is not committed, so they would change
+with every upstream release. The scheduled examples run refreshes them instead.
 """
 function tutorial_keys(root, entry; packages = local_packages(root))
     source = joinpath(root, entry["source"])

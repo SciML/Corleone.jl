@@ -10,6 +10,11 @@ const TUTORIAL_SECTIONS = (
 )
 # Explicit output names keep published tutorial URLs stable when titles change.
 const EXAMPLE_OUTPUT = joinpath(@__DIR__, "src", "examples")
+# Registry entries with `page = true` are manual pages, rendered to docs/src/<name>.md.
+const PAGE_OUTPUT = joinpath(@__DIR__, "src")
+# Tutorials and pages execute in their own environment, never in the documentation
+# build's process, which therefore does not load their packages.
+const EXAMPLES_PROJECT = joinpath(@__DIR__, "examples")
 const DEMO_SOURCE = joinpath(@__DIR__, ".democards", "gallery")
 const GALLERY_OUTPUT = joinpath(@__DIR__, "src", "gallery")
 # Executed tutorials, stored on a separate branch by the examples workflow.
@@ -127,7 +132,8 @@ becomes a raw HTML block. With pretty URLs the page lives in `examples/<name>/`,
 next to which both files are copied.
 """
 function add_downloads!(metadata)
-    name = basename(metadata["link"])
+    get(metadata, "page", false) && return nothing
+    name = metadata["name"]
     script = "$name.jl"
     cp(metadata["source"], joinpath(EXAMPLE_OUTPUT, script); force = true)
     notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
@@ -163,29 +169,68 @@ function stage_tutorial(entry; execute)
     staged = joinpath(DEMO_SOURCE, category, "$name.jl")
     write(staged, content)
     metadata["staged"] = staged
+    metadata["name"] = name
+    metadata["output"] = EXAMPLE_OUTPUT
     metadata["source"] = path
     metadata["link"] = joinpath(".", "examples", name)
     metadata["executed"] = execute
     return metadata
 end
 
+is_page(entry) = get(entry, "page", false)
+
 function finalize_tutorial!(metadata)
-    name = basename(metadata["link"])
-    path = joinpath(EXAMPLE_OUTPUT, "$name.md")
+    name = metadata["name"]
+    output = metadata["output"]
+    path = joinpath(output, "$name.md")
     edit_url = "https://github.com/SciML/Corleone.jl/blob/main/" * replace(relpath(metadata["source"], REPOSITORY_ROOT), '\\' => '/')
-    content = tutorial_figures(read(path, String), metadata["title"], EXAMPLE_OUTPUT, name)
+    content = tutorial_figures(read(path, String), metadata["title"], output, name)
     content = replace(content, r"```@meta\n.*?```\n"s => ""; count = 1)
     return write(path, "```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content)
 end
 
 """
+    render_page(entry; execute)
+
+Render a manual page from a Literate script to `docs/src/<name>.md`. Without
+execution, code is shown in plain Julia blocks, so that Documenter does not run it
+either: the page is replaced by its stored output.
+"""
+function render_page(entry; execute)
+    name = entry["name"]
+    path = joinpath(REPOSITORY_ROOT, entry["source"])
+    isfile(path) || error("Missing page source: $path")
+    title = match(r"^# # (?:\[([^\]]+)\]\(@id [^)]+\)|(.+))$"m, read(path, String))
+    isnothing(title) && error("$path must start with a `# # Title` heading")
+    for file in readdir(PAGE_OUTPUT)
+        TutorialCache.artifact_name(file, name) && rm(joinpath(PAGE_OUTPUT, file))
+    end
+    options = execute ? (; execute = true) : (; codefence = "````julia" => "````")
+    Literate.markdown(path, PAGE_OUTPUT; name, credit = false, options...)
+    cp(path, joinpath(PAGE_OUTPUT, "$name.jl"); force = true)
+    metadata = Dict(
+        "name" => name, "title" => something(title.captures...), "source" => path,
+        "output" => PAGE_OUTPUT, "page" => true, "executed" => execute,
+    )
+    finalize_tutorial!(metadata)
+    return metadata
+end
+
+"""
     render_tutorials(entries; execute)
 
-Generate the gallery and the pages of `entries` into `docs/src`. `execute(entry)`
-decides whether a tutorial runs; the others are rendered without output, to be
-replaced by stored output. Returns the metadata of each tutorial.
+Generate the gallery, the tutorial pages, and the manual pages of `entries` into
+`docs/src`. `execute(entry)` decides whether an entry runs; the others are rendered
+without output, to be replaced by stored output. Returns the metadata of each entry.
 """
 function render_tutorials(entries; execute)
+    pages = [render_page(entry; execute = execute(entry)) for entry in entries if is_page(entry)]
+    gallery = filter(!is_page, entries)
+    isempty(gallery) && return pages
+    return vcat(render_gallery(gallery; execute), pages)
+end
+
+function render_gallery(entries; execute)
     for path in (EXAMPLE_OUTPUT, DEMO_SOURCE, GALLERY_OUTPUT)
         isdir(path) && rm(path; recursive = true)
     end
@@ -225,8 +270,11 @@ function trajectory_covers(tutorials; draft = false)
     gallery_path = joinpath(GALLERY_OUTPUT, "index.md")
     gallery = read(gallery_path, String)
     for metadata in tutorials
-        name = basename(metadata["link"])
+        get(metadata, "page", false) && continue
+        name = metadata["name"]
         figure = get(metadata, "cover_figure", 1)
+        # `cover_figure: false` keeps the default cover for tutorials without plots.
+        figure === false && continue
         image = joinpath(EXAMPLE_OUTPUT, "$name-figure-$figure.png")
         if !isfile(image)
             draft && continue
@@ -287,27 +335,44 @@ function tutorial_store!(; env = ENV)
     return TUTORIAL_STORE
 end
 
-"Render all registered tutorials for the documentation, reusing stored output."
+"""
+    execute_tutorials(names)
+
+Execute `names` in the examples environment and store their output in
+`docs/.cache/tutorials`, in a separate process running `docs/build_examples.jl`.
+"""
+function execute_tutorials(names)
+    julia = Base.julia_cmd()
+    project = "--project=$EXAMPLES_PROJECT"
+    run(`$julia $project --startup-file=no -e "using Pkg; Pkg.instantiate()"`)
+    run(`$julia $project --startup-file=no $(joinpath(@__DIR__, "build_examples.jl")) $(join(names, ","))`)
+    return TUTORIAL_STORE
+end
+
+"Render all registered tutorials and pages for the documentation from stored output."
 function prepare_tutorials(; draft)
     entries = load_tutorials(REPOSITORY_ROOT)
     store = tutorial_store!()
     policy = tutorial_policy(; draft)
     packages = TutorialCache.local_packages(REPOSITORY_ROOT)
-    reuse = Dict(
+    usable = Dict(
         entry["name"] => !isnothing(store) &&
             valid_entry(store, entry["name"], tutorial_keys(REPOSITORY_ROOT, entry; packages); policy)
             for entry in entries
     )
+    stale = draft ? String[] : [entry["name"] for entry in entries if !usable[entry["name"]]]
     for entry in entries
-        status = reuse[entry["name"]] ? "stored" : (draft ? "not executed" : "executed")
-        @info "Tutorial" name = entry["name"] status policy
+        name = entry["name"]
+        status = usable[name] ? "stored" : (draft ? "not executed" : "executed")
+        @info "Tutorial" name status policy
     end
-    tutorials = render_tutorials(entries; execute = entry -> !draft && !reuse[entry["name"]])
+    isempty(stale) || (store = execute_tutorials(stale))
+    tutorials = render_tutorials(entries; execute = _ -> false)
     for metadata in tutorials
-        name = basename(metadata["link"])
-        reuse[name] || continue
-        restore_entry!(store, name, EXAMPLE_OUTPUT) ||
-            error("Stored tutorial $name changed during the build; rerun with DOCS_TUTORIAL_STORE=false.")
+        name = metadata["name"]
+        usable[name] || name in stale || continue
+        restore_entry!(store, name, metadata["output"]) ||
+            error("Stored tutorial $name is missing or changed during the build; rerun with DOCS_TUTORIAL_STORE=false.")
     end
     foreach(add_downloads!, tutorials)
     trajectory_covers(tutorials; draft = draft || policy === :any)

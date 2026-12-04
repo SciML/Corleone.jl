@@ -5,15 +5,24 @@ packages. All commands run from the repository root.
 
 ## Setup
 
-Develop the local packages into the documentation environment once:
+There are two environments, both using the checked-out packages through their
+`[sources]`:
+
+- `docs/` builds the site: Documenter and the packages used by the manual's own
+  `@example` blocks.
+- `docs/examples/` executes the tutorials and the manual pages generated from
+  `docs/manual/` (see [Stored tutorials](#stored-tutorials)). The documentation
+  build only starts it, in a separate process, when a tutorial has to run.
+
+Instantiate them once:
 
 ```sh
-julia --project=docs -e 'using Pkg; Pkg.develop([PackageSpec(path="."), PackageSpec(path="lib/CorleoneOED"), PackageSpec(path="lib/CorleoneInverse")]); Pkg.instantiate()'
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs/examples -e 'using Pkg; Pkg.instantiate()'
 ```
 
-`make.jl` uses this environment as is and never resolves packages itself. If a
-manifest from an older checkout fails to load, delete `docs/Manifest.toml` and run
-the setup again.
+`make.jl` uses `docs/` as is and never resolves packages itself. If a manifest from
+an older checkout fails to load, delete it and instantiate again.
 
 ## Building
 
@@ -36,7 +45,8 @@ Useful environment variables:
 
 On GitHub pull requests, the build is a draft unless the PR changes `examples/`,
 `lib/CorleoneOED/examples/`, `lib/CorleoneInverse/examples/`,
-`docs/process_tutorials.jl`, `docs/tutorial_cache.jl`, or `docs/tutorials.toml`.
+`docs/process_tutorials.jl`, `docs/tutorial_cache.jl`, `docs/tutorials.toml`,
+`docs/examples/`, or `docs/manual/`.
 Builds on `main`, tags, and local builds execute everything unless `DOCS_DRAFT` is
 set. Tutorials are an exception: see the next section.
 
@@ -46,7 +56,14 @@ Executing the tutorials takes most of a full build, so they run in a separate
 workflow, `.github/workflows/Examples.yml`. It executes the tutorials whose inputs
 changed and stores their rendered pages and figures on the `docs-examples` branch.
 The documentation build fetches that branch and only executes tutorials without
-usable stored output.
+usable stored output, through `docs/build_examples.jl` in the `docs/examples`
+environment.
+
+Manual pages whose code needs packages the rest of the manual doesn't, such as the
+ModelingToolkit guide, are handled the same way: write them as Literate scripts
+under `docs/manual/<name>/main.jl` and register them in `docs/tutorials.toml` with
+`page = true`. They are rendered to `docs/src/<name>.md` outside the gallery, without
+notebooks or download badges.
 
 Each stored tutorial carries two keys:
 
@@ -76,7 +93,7 @@ Locally, the same steps are:
 
 ```sh
 julia --startup-file=no docs/plan_examples.jl            # fetch the store, list stale tutorials
-julia --project=docs docs/build_examples.jl name,name     # execute them into docs/.cache/tutorials
+julia --project=docs/examples docs/build_examples.jl name,name  # execute them into docs/.cache/tutorials
 DOCS_TUTORIAL_STORE=local julia --project=docs docs/make.jl
 ```
 
@@ -114,6 +131,7 @@ Git. Edit the sources instead:
 | `docs/src/examples/`, `docs/src/gallery/` | `examples/*/main.jl`, `lib/CorleoneInverse/examples/*/main.jl`, `lib/CorleoneOED/examples/*/main.jl` |
 | `docs/src/oed/` | `lib/CorleoneOED/docs/src/` (also used by CorleoneOED's own manual) |
 | `docs/src/inverse/` | `lib/CorleoneInverse/docs/src/` |
+| `docs/src/modelingtoolkit.md` | `docs/manual/modelingtoolkit/main.jl` |
 
 All other pages in `docs/src` are handwritten. When copying the OED pages, the build
 rewrites their GitHub links to Corleone guides into local links.
@@ -141,7 +159,8 @@ To add one:
    `generate_cover: false` so each tutorial executes only once. Optional keys:
    `category` (`optimal_control`, `parameter_estimation`, or
    `experimental_design`; the default depends on the folder) and `cover_figure`
-   (which plot to use as the gallery cover, default 1).
+   (which plot to use as the gallery cover, default 1; `false` keeps the default
+   cover for tutorials without plots).
 2. Add the script and its output name to `docs/tutorials.toml`. The output name
    fixes the page URL, so don't change it once published. List files the tutorial
    reads outside its own directory under `dependencies`.
@@ -151,8 +170,9 @@ Each tutorial runs once through Literate, and its plots are saved as PNG files
 next to the page. Badges at the top of each page download the tutorial's script
 and an unexecuted Jupyter notebook generated from it. Every build writes both, so
 they are not stored. A new tutorial runs in the documentation build of its pull
-request, and in the examples workflow once merged. The build appends a dependency and system summary
-to every tutorial.
+request, and in the examples workflow once merged. The build appends a dependency
+and system summary to every tutorial. Add packages a tutorial needs to
+`docs/examples/Project.toml`, not `docs/Project.toml`.
 
 ## Other configuration
 

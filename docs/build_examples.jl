@@ -1,8 +1,11 @@
-# Execute tutorials and store their rendered output in docs/.cache/tutorials:
+# Execute tutorials and manual pages and store their rendered output in
+# docs/.cache/tutorials:
 #
-#     julia --project=docs docs/build_examples.jl name,name,...
+#     julia --project=docs/examples docs/build_examples.jl name,name,...
 #
 # Run docs/plan_examples.jl first; it fetches the store and lists stale tutorials.
+# The documentation build also runs this script, in a separate process, for
+# tutorials without usable stored output.
 # Each tutorial runs separately, so one failure does not discard the others. The
 # store keeps only registered tutorials. Exits with an error if any tutorial failed.
 using DemoCards
@@ -21,8 +24,8 @@ function build_examples(names)
         entry = entries[name]
         @info "Executing tutorial" name
         try
-            elapsed = @elapsed render_tutorials([entry]; execute = _ -> true)
-            save_entry!(TUTORIAL_STORE, name, tutorial_keys(REPOSITORY_ROOT, entry; packages), EXAMPLE_OUTPUT)
+            elapsed = @elapsed (metadata = only(render_tutorials([entry]; execute = _ -> true)))
+            save_entry!(TUTORIAL_STORE, name, tutorial_keys(REPOSITORY_ROOT, entry; packages), metadata["output"])
             @info "Stored tutorial" name seconds = round(elapsed; digits = 1)
         catch exception
             exception isa InterruptException && rethrow()

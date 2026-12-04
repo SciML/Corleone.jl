@@ -6,7 +6,7 @@
 **/Manifest.toml
 /docs/Manifest.toml
 /docs/build/
-examples/Project.toml
+/examples/Project.toml
 docs/src/examples
 /newdocs/build/
 /newdocs/Manifest.toml
@@ -23,3 +23,9 @@ docs/src/examples
 /docs/src/democards/
 
 /docs/.cache/
+# Manual pages generated from docs/manual (see docs/tutorials.toml).
+/docs/src/modelingtoolkit.md
+/docs/src/modelingtoolkit.jl
+/docs/src/modelingtoolkit-*.png
+/docs/src/extensions.md
+/docs/src/extensions.jl

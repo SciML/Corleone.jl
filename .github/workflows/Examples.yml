@@ -74,17 +74,17 @@ jobs:
           REBUILD: ${{ github.event_name == 'schedule' && 'all' || inputs.rebuild }}
         run: julia --color=yes --startup-file=no docs/plan_examples.jl "$REBUILD"
 
-      # Same command as the SciML documentation job.
+      # Only the examples environment: tutorials never need the Documenter stack.
       - name: "Install dependencies"
         if: steps.plan.outputs.tutorials != ''
-        run: julia --color=yes --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+        run: julia --color=yes --project=docs/examples -e 'using Pkg; Pkg.instantiate()'
 
       - name: "Execute tutorials"
         id: build
         if: steps.plan.outputs.tutorials != ''
         env:
           TUTORIALS: ${{ steps.plan.outputs.tutorials }}
-        run: julia --color=yes --project=docs/ docs/build_examples.jl "$TUTORIALS"
+        run: julia --color=yes --project=docs/examples docs/build_examples.jl "$TUTORIALS"
 
       # Store whatever succeeded, also when another tutorial failed.
       - name: "Publish stored tutorials"
