@@ -73,6 +73,7 @@ end
     @test_throws ArgumentError record(problem, estimate; idxs = 1, df = 0)
     @test_throws ArgumentError record(problem, estimate; idxs = Int[])
     @test_throws ArgumentError record(problem, estimate; idxs = [1, 1])
+    @test_throws ArgumentError record(problem, estimate; idxs = 1, include_controls = true)
 end
 
 @testset "Vector bounds follow the order of idxs" begin
@@ -345,8 +346,10 @@ end
     wide_profile = record(unbounded, estimate; profile_lower = 0.4, profile_upper = 1.0)
     @test wide_profile.lower == [0.4]
     @test wide_profile.upper == [1.0]
-    # Infinite optimization bounds require explicit profile bounds.
+    # Infinite optimization bounds require explicit profile bounds, named by side.
     @test_throws ArgumentError record(unbounded, estimate)
+    @test_throws "finite profile_upper" record(unbounded, estimate; profile_lower = 0.4)
+    @test_throws "finite profile_lower" record(unbounded, estimate; profile_upper = 1.0)
 end
 
 @testset "Piecewise controls and finite optimization bounds" begin

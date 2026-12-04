@@ -100,8 +100,11 @@ function profile_likelihood(
     lower = selection_bounds(profile_lower, lower_bounds, selected, "profile_lower")
     upper = selection_bounds(profile_upper, upper_bounds, selected, "profile_upper")
     for (index, lo, hi) in zip(selected, lower, upper)
-        isfinite(lo) && isfinite(hi) || throw(
-            ArgumentError("Profile bounds for packed index $index must be finite; pass profile_lower and profile_upper.")
+        isfinite(lo) || throw(
+            ArgumentError("The lower profile bound for packed index $index must be finite; pass a finite profile_lower.")
+        )
+        isfinite(hi) || throw(
+            ArgumentError("The upper profile bound for packed index $index must be finite; pass a finite profile_upper.")
         )
         lower_bounds[index] <= lo <= hi <= upper_bounds[index] || throw(
             ArgumentError("Profile bounds for packed index $index must lie within its optimization bounds.")
@@ -124,6 +127,9 @@ function profile_backend(method, problem, x, idxs, lower, upper, threshold; kwar
 end
 
 function profile_indices(estimate, idxs, include_controls)
+    isnothing(idxs) || !include_controls || throw(
+        ArgumentError("Pass either `idxs` or `include_controls = true`, not both.")
+    )
     idxs isa Integer && return [Int(idxs)]
     idxs isa AbstractVector{<:Integer} && return Int.(collect(idxs))
     isnothing(idxs) || throw(
@@ -144,7 +150,7 @@ function profile_indices(estimate, idxs, include_controls)
     return selected
 end
 
-selection_bounds(::Nothing, bounds, selected, name) = bounds[selected]
+selection_bounds(::Nothing, bounds, selected, name) = collect(bounds[selected])
 selection_bounds(value::Real, bounds, selected, name) = fill(value, length(selected))
 function selection_bounds(values::AbstractVector{<:Real}, bounds, selected, name)
     length(values) == length(selected) || throw(
