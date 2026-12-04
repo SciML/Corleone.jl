@@ -27,7 +27,8 @@ $(SIGNATURES)
 
 Profile the likelihood of a fitted model with the profiling `method` of a loaded
 backend. Loading LikelihoodProfiler enables its `OptimizationProfiler`,
-`IntegrationProfiler`, `CICOProfiler`, and `QuadraticApproxProfiler`. `problem` is the
+`IntegrationProfiler`, `CICOProfiler`, and `QuadraticApproxProfiler`; `CICOProfiler`
+also requires loading CICOBase. `problem` is the
 `OptimizationProblem` and `estimate` the [`ParameterEstimate`](@ref) of the same
 fitted model and packed layout. Returns a [`ProfileLikelihoodResult`](@ref).
 

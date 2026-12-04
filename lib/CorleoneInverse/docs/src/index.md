@@ -104,7 +104,8 @@ result.endpoints
 ```
 
 LikelihoodProfiler's `OptimizationProfiler`, `IntegrationProfiler`,
-`CICOProfiler`, and `QuadraticApproxProfiler` are supported; the stepwise
+`CICOProfiler` (which also requires loading CICOBase), and
+`QuadraticApproxProfiler` are supported; the stepwise
 `OptimizationProfiler` locates the threshold crossings directly, while the others
 approximate them. The objective must be the negative log-likelihood; the
 threshold is then derived from the confidence level. Controls are excluded from the profile targets by
