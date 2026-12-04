@@ -13,15 +13,17 @@ using DocumenterLandingPage
 using MaterialDocs
 using Literate
 using DemoCards
-using Dates
 using YAML
 
 include("material_citations.jl")
 include("material_images.jl")
 include("draft.jl")
 draft = documentation_draft()
-@info "Documentation build" draft
+# Package images are only reused on compatible CPUs; log what this runner has.
+@info "Documentation build" draft cpu = Sys.cpu_info()[1].model cpu_target = get(ENV, "JULIA_CPU_TARGET", "native")
 include("process_tutorials.jl")
+prepare_tutorials(; draft)
+copy_sublibrary_pages()
 include("interlinks.jl")
 bib = CitationBibliography(joinpath(@__DIR__, "src", "assets", "bibliography.bib"))
 
@@ -67,6 +69,7 @@ makedocs(
                 "Lotka–Volterra parameter estimation" => "examples/inverse_lotka_plain.md",
                 "Profile likelihoods with fitted controls" => "examples/inverse_likelihood_profile.md",
                 "Joint Lotka–Volterra experiments" => "examples/inverse_lotka_multiexperiment.md",
+                "Experiment-local annotations" => "examples/inverse_experiment_layers.md",
                 "Controls from experimental design" => "examples/inverse_lotka_oed_control.md",
                 "Multiple-shooting parameter estimation" => "examples/inverse_multiple_shooting.md",
                 "SIR estimation across two regions" => "examples/inverse_sir_multicity.md",
@@ -112,7 +115,10 @@ makedocs(
             ],
         ],
         "References" => "references.md",
-        "API reference" => "api.md",
+        "API reference" => [
+            "Core" => "api.md",
+            "Extensions" => "extensions.md",
+        ],
         hide("Tutorials" => "tutorials.md"),
         hide("Historical validation" => "automatic_differentiation_history.md"),
         hide("Deprecated constructors" => "legacy_constructors.md"),

@@ -1,13 +1,14 @@
 name: "Documentation"
 
+# Builds on `main` are started by the Examples workflow once the stored tutorials
+# are up to date (see Examples.yml), not by pushes.
 on:
   push:
-    branches:
-      - main
     tags: '*'
-  pull_request:    
+  pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,4 +20,6 @@ jobs:
     uses: "SciML/.github/.github/workflows/documentation.yml@v1"
     with:
       cache: true
+      # Coverage instrumentation slows tutorial execution several-fold.
+      coverage: false
     secrets: "inherit"
