@@ -78,7 +78,8 @@ with_controls = profile_likelihood(
     profile_lower = [log(0.2), -0.5], profile_upper = [log(1.5), 1.0], maxiters = 200
 )
 @assert with_controls.idxs == [1, 2]
-println("Profile interval for b: ", with_controls.endpoints[2])
+control_interval = with_controls.endpoints[2]
+println("Profile interval for b: ", (left = control_interval.left, right = control_interval.right))
 
 # ## Compare the profile and local uncertainty
 # Plot the likelihood-ratio statistic in natural rate coordinates. The dashed

@@ -61,7 +61,7 @@ constraints on profiled or nuisance parameters are rejected.
 """
 function profile_likelihood(
         problem::SciMLBase.OptimizationProblem, estimate::ParameterEstimate, method;
-        idxs = nothing, include_controls::Bool = false,
+        idxs::Union{Nothing, Int, AbstractVector{Int}} = nothing, include_controls::Bool = false,
         profile_lower = nothing, profile_upper = nothing,
         conf_level::Real = estimate.level, df::Integer = 1,
         threshold::Union{Nothing, Real} = nothing, kwargs...
@@ -119,22 +119,20 @@ end
 # Backends implement this for their method types and return the endpoints and
 # curves in selection order together with their raw solution.
 function profile_backend(method, problem, x, idxs, lower, upper, threshold; kwargs...)
-    throw(
-        ArgumentError(
-            "No likelihood-profiling backend supports $(typeof(method)). Load LikelihoodProfiler and pass one of its methods, such as `OptimizationProfiler`."
-        )
-    )
+    hint = if isnothing(Base.get_extension(@__MODULE__, :CorleoneInverseLikelihoodProfilerExtension))
+        "Load LikelihoodProfiler and pass one of its methods, such as `OptimizationProfiler`."
+    else
+        "LikelihoodProfiler supports `OptimizationProfiler`, `IntegrationProfiler`, `CICOProfiler`, and `QuadraticApproxProfiler`."
+    end
+    throw(ArgumentError("No likelihood-profiling backend supports $(typeof(method)). $hint"))
 end
 
 function profile_indices(estimate, idxs, include_controls)
     isnothing(idxs) || !include_controls || throw(
         ArgumentError("Pass either `idxs` or `include_controls = true`, not both.")
     )
-    idxs isa Integer && return [Int(idxs)]
-    idxs isa AbstractVector{<:Integer} && return Int.(collect(idxs))
-    isnothing(idxs) || throw(
-        ArgumentError("`idxs` must be a packed integer index or a vector of packed integer indices.")
-    )
+    idxs isa Int && return [idxs]
+    idxs isa AbstractVector && return collect(idxs)
     include_controls && return collect(eachindex(estimate.internal_x))
     isnothing(estimate.control_indices) && throw(
         ArgumentError(

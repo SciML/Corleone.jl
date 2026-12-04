@@ -55,7 +55,7 @@ end
         zeros(2), [1.0 0.0; 0.0 1.0], ones(2), [(-1.0, 1.0), (-1.0, 1.0)],
         0.95, 0.0, 1, zeros(2), nothing
     )
-    @test_throws ArgumentError profile_likelihood(problem, estimate, :unknown; idxs = 1)
+    @test_throws "OptimizationProfiler" profile_likelihood(problem, estimate, :unknown; idxs = 1)
     result = profile_likelihood(problem, estimate, RecordingMethod(); idxs = 1, maxiters = 7)
     @inferred profile_likelihood(problem, estimate, RecordingMethod(); idxs = [2, 1], threshold = 1.0)
     @test result isa ProfileLikelihoodResult
@@ -74,6 +74,8 @@ end
     @test_throws ArgumentError record(problem, estimate; idxs = Int[])
     @test_throws ArgumentError record(problem, estimate; idxs = [1, 1])
     @test_throws ArgumentError record(problem, estimate; idxs = 1, include_controls = true)
+    @test_throws TypeError record(problem, estimate; idxs = true)
+    @test_throws TypeError record(problem, estimate; idxs = [true, false])
 end
 
 @testset "Vector bounds follow the order of idxs" begin
@@ -103,7 +105,7 @@ end
         problem, estimate; idxs = 2, profile_lower = [0.1, 0.2], profile_upper = [0.9, 0.8]
     )
     @test_throws ArgumentError record(problem, estimate; idxs = [2, 3])
-    @test_throws ArgumentError record(problem, estimate; idxs = :a)
+    @test_throws TypeError record(problem, estimate; idxs = :a)
 
     result = profile_likelihood(
         problem, estimate, profiler(0.01); idxs = [2, 1],
@@ -170,6 +172,28 @@ end
     @test interval.left ≈ 1.0e6 - sqrt(result.threshold) atol = 1.0e-3
     @test interval.right ≈ 1.0e6 + sqrt(result.threshold) atol = 1.0e-3
     @test interval == only(LikelihoodProfiler.endpoints(result.solution))
+end
+
+@testset "Quadratic approximation through the wrapper" begin
+    # The approximation is symmetric about the optimum; its width is upstream's.
+    problem = OptimizationProblem(
+        OptimizationFunction((q, p) -> sum(abs2, q .- [0.7, 0.3]), AutoForwardDiff()), [0.7, 0.3];
+        lb = zeros(2), ub = ones(2)
+    )
+    estimate = ParameterEstimate(
+        [0.7, 0.3], [1.0 0.0; 0.0 1.0], ones(2), [(0.0, 1.0), (0.0, 1.0)],
+        0.95, 0.0, 1, [0.7, 0.3], nothing
+    )
+    result = profile_likelihood(
+        problem, estimate, QuadraticApproxProfiler(); idxs = [2, 1],
+        profile_lower = 0.0f0, profile_upper = 1.0f0, threshold = 0.0225
+    )
+    @test eltype(result.endpoints) == @NamedTuple{left::Union{Nothing, Float64}, right::Union{Nothing, Float64}}
+    @test result.endpoints == LikelihoodProfiler.endpoints(result.solution)
+    for (endpoint, optimum) in zip(result.endpoints, (0.3, 0.7))
+        @test endpoint.left < optimum < endpoint.right
+        @test endpoint.right - optimum ≈ optimum - endpoint.left
+    end
 end
 
 @testset "Documented LikelihoodProfiler methods reach the backend" begin
