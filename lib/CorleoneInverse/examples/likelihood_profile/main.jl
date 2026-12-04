@@ -62,8 +62,9 @@ result = profile_likelihood(
 )
 @assert result.idxs == [1]
 @assert result.threshold ≈ quantile(Chisq(1), estimate.level) / 2
-interval = map(exp, only(result.endpoints))
-@assert !isnothing(interval.left) && !isnothing(interval.right)
+log_interval = only(result.endpoints)
+@assert !isnothing(log_interval.left) && !isnothing(log_interval.right)
+interval = map(exp, log_interval)
 @assert interval.left < estimate.x[1] < interval.right
 println("Profile interval for a: ", interval)
 

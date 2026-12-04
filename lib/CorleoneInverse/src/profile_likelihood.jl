@@ -64,7 +64,7 @@ function profile_likelihood(
         idxs = nothing, include_controls::Bool = false,
         profile_lower = nothing, profile_upper = nothing,
         conf_level::Real = estimate.level, df::Integer = 1,
-        threshold::Real = quantile(Chisq(df), conf_level) / 2, kwargs...
+        threshold::Union{Nothing, Real} = nothing, kwargs...
     )
     isnothing(estimate.internal_x) && throw(
         ArgumentError(
@@ -87,8 +87,13 @@ function profile_likelihood(
             "Likelihood profiling does not support integer constraints on profiled or nuisance parameters."
         )
     )
+    0 < conf_level < 1 || throw(ArgumentError("`conf_level` must lie in (0, 1)."))
+    df > 0 || throw(ArgumentError("`df` must be positive."))
+    threshold = float(something(threshold, quantile(Chisq(df), conf_level) / 2))
     threshold > 0 || throw(ArgumentError("`threshold` must be positive."))
     selected = profile_indices(estimate, idxs, include_controls)
+    isempty(selected) && throw(ArgumentError("`idxs` must select at least one parameter."))
+    allunique(selected) || throw(ArgumentError("`idxs` must not repeat a parameter."))
     all(in(1:n), selected) || throw(ArgumentError("Profile indices must lie within 1:$n."))
     lower_bounds = isnothing(problem.lb) ? fill(-Inf, n) : problem.lb
     upper_bounds = isnothing(problem.ub) ? fill(Inf, n) : problem.ub
@@ -103,9 +108,9 @@ function profile_likelihood(
         )
     end
     endpoints, curves, solution = profile_backend(
-        method, problem, copy(estimate.internal_x), selected, lower, upper, float(threshold); kwargs...
+        method, problem, copy(estimate.internal_x), selected, lower, upper, threshold; kwargs...
     )
-    return ProfileLikelihoodResult(selected, endpoints, curves, float(threshold), conf_level, solution)
+    return ProfileLikelihoodResult(selected, endpoints, curves, threshold, conf_level, solution)
 end
 
 # Backends implement this for their method types and return the endpoints and

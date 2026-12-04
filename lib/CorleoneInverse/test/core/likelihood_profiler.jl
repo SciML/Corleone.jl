@@ -67,6 +67,12 @@ end
     @test record(problem, estimate; idxs = 1, conf_level = 0.9).threshold ≈ quantile(Chisq(1), 0.9) / 2
     @test record(problem, estimate; idxs = 1, threshold = 1.0).threshold == 1.0
     @test_throws ArgumentError record(problem, estimate; idxs = 1, threshold = 0.0)
+    for conf_level in (0, 1, 1.5)
+        @test_throws ArgumentError record(problem, estimate; idxs = 1, conf_level)
+    end
+    @test_throws ArgumentError record(problem, estimate; idxs = 1, df = 0)
+    @test_throws ArgumentError record(problem, estimate; idxs = Int[])
+    @test_throws ArgumentError record(problem, estimate; idxs = [1, 1])
 end
 
 @testset "Vector bounds follow the order of idxs" begin
