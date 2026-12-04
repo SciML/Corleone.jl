@@ -19,7 +19,8 @@ include("material_citations.jl")
 include("material_images.jl")
 include("draft.jl")
 draft = documentation_draft()
-@info "Documentation build" draft
+# Package images are only reused on compatible CPUs; log what this runner has.
+@info "Documentation build" draft cpu = Sys.cpu_info()[1].model cpu_target = get(ENV, "JULIA_CPU_TARGET", "native")
 include("process_tutorials.jl")
 prepare_tutorials(; draft)
 copy_sublibrary_pages()

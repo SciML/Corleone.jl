@@ -33,6 +33,11 @@ permissions:
 
 env:
   STORE_BRANCH: docs-examples
+  # Hosted runners differ in CPU model, and Julia rejects package images compiled
+  # for another CPU than the one it runs on (the default `native` target). Compile
+  # for the same multi-versioned targets as the official Julia binaries instead, so
+  # cached package images load on every runner.
+  JULIA_CPU_TARGET: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1)"
 
 jobs:
   examples:
@@ -48,14 +53,12 @@ jobs:
         with:
           version: "1"
 
-      # Share the documentation job's depot cache, so this workflow neither
-      # precompiles the documentation environment from scratch nor evicts the
-      # documentation job's cache.
+      # A cache of its own: the documentation job compiles for the `native` CPU
+      # target, whose package images this job cannot use.
       - uses: julia-actions/cache@v3
         with:
-          cache-name: "julia-cache;workflow=Documentation;job=tests"
+          cache-name: "julia-cache;workflow=Examples;job=examples;cpu-target=multiversioned-v1"
           include-matrix: false
-          delete-old-caches: false
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: "Test tutorial store"
@@ -68,7 +71,7 @@ jobs:
           REBUILD: ${{ github.event_name == 'schedule' && 'all' || inputs.rebuild }}
         run: julia --color=yes --startup-file=no docs/plan_examples.jl "$REBUILD"
 
-      # Same command as the SciML documentation job, so the cached depot matches.
+      # Same command as the SciML documentation job.
       - name: "Install dependencies"
         if: steps.plan.outputs.tutorials != ''
         run: julia --color=yes --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'

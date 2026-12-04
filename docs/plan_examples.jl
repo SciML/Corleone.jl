@@ -43,6 +43,8 @@ function plan(arguments; env = ENV)
     return selected
 end
 
+# Package images are only reused on compatible CPUs; log what this runner has.
+@info "Runner" cpu = Sys.cpu_info()[1].model threads = Sys.CPU_THREADS cpu_target = get(ENV, "JULIA_CPU_TARGET", "native")
 selected = plan(ARGS)
 foreach(println, selected)
 if haskey(ENV, "GITHUB_OUTPUT")
