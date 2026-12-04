@@ -70,10 +70,10 @@ Each stored tutorial carries two keys:
 - the **source key** covers its example directory and the `dependencies` listed in
   `docs/tutorials.toml`;
 - the **full key** also covers the local packages it imports (found from its
-  `using`/`import` lines, plus their local dependencies), `docs/Project.toml`, the
+  `using`/`import` lines, plus their local dependencies), `docs/examples/Project.toml`, the
   rendering code, and the Julia minor version.
 
-Third-party package versions are not part of either key, as the documentation
+Third-party package versions are not part of either key, as the examples
 manifest is not committed. A weekly scheduled run of the examples workflow
 re-executes every tutorial instead.
 
