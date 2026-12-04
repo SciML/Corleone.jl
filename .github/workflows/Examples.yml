@@ -37,9 +37,10 @@ env:
   STORE_BRANCH: docs-examples
   # Hosted runners differ in CPU model, and Julia rejects package images compiled
   # for another CPU than the one it runs on (the default `native` target). Compile
-  # for the same multi-versioned targets as the official Julia binaries instead, so
-  # cached package images load on every runner.
-  JULIA_CPU_TARGET: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1)"
+  # for one feature level all hosted runners support (AVX2) instead, so cached
+  # package images load on every runner. Multi-versioned targets, as in the official
+  # Julia binaries, also work but more than double precompilation time.
+  JULIA_CPU_TARGET: "x86-64-v3"
 
 jobs:
   examples:
@@ -59,7 +60,7 @@ jobs:
       # target, whose package images this job cannot use.
       - uses: julia-actions/cache@v3
         with:
-          cache-name: "julia-cache;workflow=Examples;job=examples;cpu-target=multiversioned-v1"
+          cache-name: "julia-cache;workflow=Examples;job=examples;cpu-target=x86-64-v3"
           include-matrix: false
           token: ${{ secrets.GITHUB_TOKEN }}
 
