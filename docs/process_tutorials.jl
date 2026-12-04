@@ -85,18 +85,39 @@ function preprocess_script(content)
 end
 
 
+const NOTEBOOK_BADGE = "https://img.shields.io/badge/download-notebook-orange.svg"
+
 # DemoCards generates the page heading and anchor from native frontmatter.
-# Keep that heading, and point the source badge at the authoritative script.
-function normalize_demo_output(content)
+# Keep that heading, point the source badge at the authoritative script, and add a
+# badge for the notebook generated next to the page.
+function normalize_demo_output(content; notebook = nothing)
     edit_url = match(r"EditURL = \"([^\"]+)\"", content).captures[1]
     source_url = replace(replace(edit_url, "github.com" => "raw.githubusercontent.com"), "/blob/" => "/")
     badge_link = r"(\[!\[Source code\]\([^\n)]*\)\]\()[^)]+(\))"
+    notebook_badge = isnothing(notebook) ? "" : " [![Notebook]($NOTEBOOK_BADGE)]($notebook)"
     return replace(
         content, badge_link => m -> begin
             captures = match(badge_link, m).captures
-            captures[1] * source_url * captures[2]
-        end
+            captures[1] * source_url * captures[2] * notebook_badge
+        end; count = 1
     )
+end
+
+"""
+    tutorial_notebook(staged, title, name)
+
+Write `docs/src/examples/<name>.ipynb` from the staged tutorial script, without
+executing it: readers run notebooks themselves, and execution would double the
+tutorial's cost. The DemoCards frontmatter is replaced by the title.
+"""
+function tutorial_notebook(staged, title, name)
+    script = replace(read(staged, String), r"\A# ---\r?\n(?:# .*\r?\n)*# ---\r?\n" => "# # $title\n"; count = 1)
+    mktempdir() do directory
+        source = joinpath(directory, "$name.jl")
+        write(source, script)
+        Literate.notebook(source, EXAMPLE_OUTPUT; name, execute = false, credit = false)
+    end
+    return "$name.ipynb"
 end
 
 function stage_tutorial(entry; execute)
@@ -112,7 +133,9 @@ function stage_tutorial(entry; execute)
     # Each tutorial disables cover/notebook execution in its native frontmatter;
     # only Literate execution of the page itself is switched here.
     content = replace(content, "# ---\n" => "# ---\n# execute: $execute\n"; count = 1)
-    write(joinpath(DEMO_SOURCE, category, "$name.jl"), content)
+    staged = joinpath(DEMO_SOURCE, category, "$name.jl")
+    write(staged, content)
+    metadata["staged"] = staged
     metadata["source"] = path
     metadata["link"] = joinpath(".", "examples", name)
     metadata["executed"] = execute
@@ -125,7 +148,8 @@ function finalize_tutorial!(metadata)
     edit_url = "https://github.com/SciML/Corleone.jl/blob/main/" * replace(relpath(metadata["source"], REPOSITORY_ROOT), '\\' => '/')
     content = tutorial_figures(read(path, String), metadata["title"], EXAMPLE_OUTPUT, name)
     content = replace(content, r"```@meta\n.*?```\n"s => ""; count = 1)
-    return write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content))
+    notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
+    return write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content; notebook))
 end
 
 """

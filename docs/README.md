@@ -148,7 +148,9 @@ To add one:
 3. Add the page to the navigation in `docs/make.jl`.
 
 Each tutorial runs once through Literate, and its plots are saved as PNG files
-next to the page. A new tutorial runs in the documentation build of its pull
+next to the page. Every build also generates an unexecuted Jupyter notebook of each
+tutorial, linked from a badge at the top of its page; notebooks are cheap to
+generate, so they are not stored. A new tutorial runs in the documentation build of its pull
 request, and in the examples workflow once merged. The build appends a dependency and system summary
 to every tutorial.
 
