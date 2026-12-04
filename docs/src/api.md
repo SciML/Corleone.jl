@@ -1,7 +1,9 @@
 # [API reference](@id core_api)
 
 For workflows, use the [Manual](shooting.md). This page includes docstrings for
-exported APIs and supporting layer types.
+exported APIs and supporting layer types. Methods added by package extensions, such
+as building problems from ModelingToolkit systems, are documented in
+[Extensions](@ref extensions_api).
 
 ## Shooting layers
 

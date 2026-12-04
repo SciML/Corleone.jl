@@ -67,12 +67,8 @@ In the parameter tree, `ps.shared` holds the shared tunables and
 correlations between shared and local values, and `mean_squared_residual(model)`
 averages the squared, noise-scaled residuals.
 
-The following script builds and fits such a batch end to end:
-
-```@example experiment_layers
-using CorleoneInverse
-include(joinpath(pkgdir(CorleoneInverse), "examples", "experiment_layers", "main.jl"))
-```
+The [experiment-local annotations tutorial](@ref inverse_experiment_layers) builds
+and fits such a batch end to end.
 
 ## Reusing a fit
 
