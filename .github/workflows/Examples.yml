@@ -1,0 +1,102 @@
+name: "Examples"
+
+# Executes documentation tutorials whose inputs changed and stores their rendered
+# output on the `docs-examples` branch. The documentation build then only reads
+# that branch. This workflow is the only trigger of documentation builds on `main`,
+# so each push deploys once, after the stored tutorials are up to date.
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    # Weekly full refresh: resolved third-party versions are not part of the cache
+    # keys, so this picks up upstream releases.
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: "Tutorials to execute regardless of stored output: comma-separated names, or `all`"
+        required: false
+        default: ""
+
+# One run at a time writes the store. A newer pending run replaces an older one,
+# so a burst of pushes collapses into a run on the latest commit.
+concurrency:
+  group: examples-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: write
+
+env:
+  STORE_BRANCH: docs-examples
+
+jobs:
+  examples:
+    name: "Execute stale tutorials"
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1"
+
+      # Share the documentation job's depot cache, so this workflow neither
+      # precompiles the documentation environment from scratch nor evicts the
+      # documentation job's cache.
+      - uses: julia-actions/cache@v3
+        with:
+          cache-name: "julia-cache;workflow=Documentation;job=tests"
+          include-matrix: false
+          delete-old-caches: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Test tutorial store"
+        run: julia --color=yes --startup-file=no docs/test/runtests.jl
+
+      - name: "Plan"
+        id: plan
+        env:
+          DOCS_TUTORIAL_BRANCH: ${{ env.STORE_BRANCH }}
+          REBUILD: ${{ github.event_name == 'schedule' && 'all' || inputs.rebuild }}
+        run: julia --color=yes --startup-file=no docs/plan_examples.jl "$REBUILD"
+
+      # Same command as the SciML documentation job, so the cached depot matches.
+      - name: "Install dependencies"
+        if: steps.plan.outputs.tutorials != ''
+        run: julia --color=yes --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+
+      - name: "Execute tutorials"
+        id: build
+        if: steps.plan.outputs.tutorials != ''
+        env:
+          TUTORIALS: ${{ steps.plan.outputs.tutorials }}
+        run: julia --color=yes --project=docs/ docs/build_examples.jl "$TUTORIALS"
+
+      # Store whatever succeeded, also when another tutorial failed.
+      - name: "Publish stored tutorials"
+        if: ${{ !cancelled() && steps.plan.outputs.tutorials != '' && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: docs/.cache/tutorials
+        run: |
+          git init --quiet --initial-branch="$STORE_BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit --quiet --message "Tutorial outputs for ${GITHUB_SHA}"
+          # A single commit, force-pushed, keeps the repository from growing.
+          git push --force --quiet "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${STORE_BRANCH}"
+
+      # `workflow_dispatch` is the one event a GITHUB_TOKEN may start a workflow
+      # with, and Documenter deploys on it.
+      - name: "Build documentation"
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run Documentation.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

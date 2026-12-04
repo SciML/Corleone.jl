@@ -13,7 +13,6 @@ using DocumenterLandingPage
 using MaterialDocs
 using Literate
 using DemoCards
-using Dates
 using YAML
 
 include("material_citations.jl")
@@ -22,6 +21,8 @@ include("draft.jl")
 draft = documentation_draft()
 @info "Documentation build" draft
 include("process_tutorials.jl")
+prepare_tutorials(; draft)
+copy_sublibrary_pages()
 include("interlinks.jl")
 bib = CitationBibliography(joinpath(@__DIR__, "src", "assets", "bibliography.bib"))
 

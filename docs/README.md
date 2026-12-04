@@ -31,10 +31,56 @@ Useful environment variables:
 | `DOCS_LINKCHECK=true` | Also checks external URLs. |
 | `CI=false` | Never deploy. Deployment only runs when `CI=true`. |
 
+| `DOCS_TUTORIAL_STORE` | `remote` (default) fetches stored tutorials, `local` uses `docs/.cache/tutorials` as is, `false` ignores stored output. |
+| `DOCS_TUTORIAL_POLICY` | Overrides when stored output replaces execution: `full`, `source`, or `any` (see below). |
+
 On GitHub pull requests, the build is a draft unless the PR changes `examples/`,
-`lib/CorleoneOED/examples/`, `lib/CorleoneInverse/examples/`, or
-`docs/process_tutorials.jl`. Builds on `main`, tags, and local builds execute
-everything unless `DOCS_DRAFT` is set.
+`lib/CorleoneOED/examples/`, `lib/CorleoneInverse/examples/`,
+`docs/process_tutorials.jl`, `docs/tutorial_cache.jl`, or `docs/tutorials.toml`.
+Builds on `main`, tags, and local builds execute everything unless `DOCS_DRAFT` is
+set. Tutorials are an exception: see the next section.
+
+## Stored tutorials
+
+Executing the tutorials takes most of a full build, so they run in a separate
+workflow, `.github/workflows/Examples.yml`. It executes the tutorials whose inputs
+changed and stores their rendered pages and figures on the `docs-examples` branch.
+The documentation build fetches that branch and only executes tutorials without
+usable stored output.
+
+Each stored tutorial carries two keys:
+
+- the **source key** covers its example directory and the `dependencies` listed in
+  `docs/tutorials.toml`;
+- the **full key** also covers the local packages it imports (found from its
+  `using`/`import` lines, plus their local dependencies), `docs/Project.toml`, the
+  rendering code, and the Julia minor version.
+
+Third-party package versions are not part of either key, as the documentation
+manifest is not committed. A weekly scheduled run of the examples workflow
+re-executes every tutorial instead.
+
+| Build | Policy | Executes a tutorial when |
+|---|---|---|
+| `main`, tags, local | `full` | its full key changed |
+| Pull request | `source` | its own files changed |
+| Draft | `any` | never; shows any stored output |
+
+On `main`, the examples workflow is the only trigger of the documentation workflow:
+each push runs it, it executes stale tutorials (if any), pushes the store, and then
+starts the documentation build with `workflow_dispatch`. So every push deploys once,
+from up-to-date tutorials. To re-execute tutorials by hand, run the Examples
+workflow with `rebuild` set to comma-separated names or `all`.
+
+Locally, the same steps are:
+
+```sh
+julia --startup-file=no docs/plan_examples.jl            # fetch the store, list stale tutorials
+julia --project=docs docs/build_examples.jl name,name     # execute them into docs/.cache/tutorials
+DOCS_TUTORIAL_STORE=local julia --project=docs docs/make.jl
+```
+
+Tests of the store run with `julia --startup-file=no docs/test/runtests.jl`.
 
 ## Previewing
 
@@ -96,12 +142,14 @@ To add one:
    `category` (`optimal_control`, `parameter_estimation`, or
    `experimental_design`; the default depends on the folder) and `cover_figure`
    (which plot to use as the gallery cover, default 1).
-2. Add the script and its output name to the list in `docs/process_tutorials.jl`.
-   The output name fixes the page URL, so don't change it once published.
+2. Add the script and its output name to `docs/tutorials.toml`. The output name
+   fixes the page URL, so don't change it once published. List files the tutorial
+   reads outside its own directory under `dependencies`.
 3. Add the page to the navigation in `docs/make.jl`.
 
-Each tutorial runs once through Literate during the build, and its plots are saved
-as PNG files next to the page. The build appends a dependency and system summary
+Each tutorial runs once through Literate, and its plots are saved as PNG files
+next to the page. A new tutorial runs in the documentation build of its pull
+request, and in the examples workflow once merged. The build appends a dependency and system summary
 to every tutorial.
 
 ## Other configuration

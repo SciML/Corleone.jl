@@ -1,4 +1,19 @@
 using Base64: base64decode
+include("tutorial_cache.jl")
+using .TutorialCache
+
+const REPOSITORY_ROOT = normpath(joinpath(@__DIR__, ".."))
+const TUTORIAL_SECTIONS = (
+    ("optimal_control", "Optimal control"),
+    ("parameter_estimation", "Parameter estimation"),
+    ("experimental_design", "Optimal experimental design"),
+)
+# Explicit output names keep published tutorial URLs stable when titles change.
+const EXAMPLE_OUTPUT = joinpath(@__DIR__, "src", "examples")
+const DEMO_SOURCE = joinpath(@__DIR__, ".democards", "gallery")
+const GALLERY_OUTPUT = joinpath(@__DIR__, "src", "gallery")
+# Executed tutorials, stored on a separate branch by the examples workflow.
+const TUTORIAL_STORE = joinpath(@__DIR__, ".cache", "tutorials")
 
 function extract_metadata(file_path)
     content = read(file_path, String)
@@ -32,7 +47,7 @@ end
 
 function preprocess_script(content)
     content = replace(
-        content, "TODAY" => string(Date(now())),
+        content,
         "[`OptimizationLBFGSB.LBFGSB`](@extref)" =>
             "[`OptimizationLBFGSB.LBFGSB`](https://docs.sciml.ai/Optimization/stable/optimization_packages/lbfgsb/)",
         # Tutorial anchors referenced here live in the sublibrary's own tutorial tree,
@@ -84,115 +99,91 @@ function normalize_demo_output(content)
     )
 end
 
-function make_tutorial(path; name = nothing, draft = false)
-    isfile(path) || return nothing
-    metadata = extract_metadata(path)
-    _..., scriptname = splitpath(path)
-    title = get(something(metadata, Dict()), "title", first(splitext(scriptname)))
-    fname = isnothing(name) ? replace(lowercase(title), " " => "_") : name
-    outpath = joinpath(@__DIR__, "src", "examples")
-    isdir(outpath) || mkdir(outpath)
+function stage_tutorial(entry; execute)
+    path = joinpath(REPOSITORY_ROOT, entry["source"])
+    isfile(path) || error("Missing tutorial source: $path")
+    name = entry["name"]
+    metadata = something(extract_metadata(path), Dict("title" => name))
     category = get(
-        something(metadata, Dict()), "category",
+        metadata, "category",
         occursin("CorleoneOED", path) ? "experimental_design" : "optimal_control"
     )
-    staged = joinpath(demo_source, category, "$fname.jl")
     content = preprocess_script(read(path, String))
-    # Each tutorial disables cover/notebook execution in its native frontmatter.
-    # Only the documentation build's draft mode needs a staging-time override.
-    content = replace(content, "# ---\n" => "# ---\n# execute: $(!draft)\n"; count = 1)
-    write(staged, content)
-    metadata = something(metadata, Dict("title" => fname))
+    # Each tutorial disables cover/notebook execution in its native frontmatter;
+    # only Literate execution of the page itself is switched here.
+    content = replace(content, "# ---\n" => "# ---\n# execute: $execute\n"; count = 1)
+    write(joinpath(DEMO_SOURCE, category, "$name.jl"), content)
     metadata["source"] = path
-    metadata["link"] = joinpath(".", "examples", fname)
+    metadata["link"] = joinpath(".", "examples", name)
+    metadata["executed"] = execute
     return metadata
 end
 
-# Explicit output names keep published tutorial URLs stable when titles change.
-example_output = joinpath(@__DIR__, "src", "examples")
-isdir(example_output) && rm(example_output; recursive = true)
-
-demo_source = joinpath(@__DIR__, ".democards", "gallery")
-isdir(demo_source) && rm(demo_source; recursive = true)
-for (folder, title) in (("optimal_control", "Optimal control"), ("parameter_estimation", "Parameter estimation"), ("experimental_design", "Optimal experimental design"))
-    mkpath(joinpath(demo_source, folder))
-    write(joinpath(demo_source, folder, "config.json"), "{\"title\":\"$title\"}")
-end
-write(joinpath(demo_source, "config.json"), "{\"title\":\"Tutorials\",\"theme\":\"bokehlist\",\"order\":[\"optimal_control\",\"parameter_estimation\",\"experimental_design\"]}")
-
-tutorials = map(
-    [
-        (joinpath(@__DIR__, "..", "examples", "linear_quadratic", "main.jl"), "the_linear_quadratic_regulator"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_fishing_optimal_control", "main.jl"), "the_lotka_volterra_fishing_problem"),
-        (joinpath(@__DIR__, "..", "examples", "mtk_lotka", "main.jl"), "modelingtoolkit_integration"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_universal_differential_equation", "main.jl"), "lotka_volterra_universal_differential_equation"),
-        (joinpath(@__DIR__, "..", "examples", "mtk_lti", "main.jl"), "lti_control_with_unknown_coefficients"),
-        (joinpath(@__DIR__, "..", "examples", "two_stage_reactor", "main.jl"), "optimal_control_of_a_two_stage_reactor_system"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_path", "main.jl"), "lotka_volterra_path_constraints"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_min_time", "main.jl"), "minimal_time_lotka_volterra"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_dae", "main.jl"), "lotka_volterra_fishing_dae"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_multistage", "main.jl"), "multistage_lotka_volterra"),
-        (joinpath(@__DIR__, "..", "examples", "lotka_sto", "main.jl"), "lotka_volterra_switching_times"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "lotka_plain", "main.jl"), "inverse_lotka_plain"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "lotka_multiexperiment", "main.jl"), "inverse_lotka_multiexperiment"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "lotka_oed_control", "main.jl"), "inverse_lotka_oed_control"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "multiple_shooting", "main.jl"), "inverse_multiple_shooting"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "sir_multicity", "main.jl"), "inverse_sir_multicity"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "rober_dae", "main.jl"), "inverse_rober_dae"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "ude_growth", "main.jl"), "inverse_ude_growth"),
-        (joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "examples", "egf_signaling", "main.jl"), "inverse_egf_signaling"),
-        (
-            joinpath(@__DIR__, "..", "lib", "CorleoneOED", "examples", "lotka_oed", "main.jl"),
-            "the_lotka_volterra_optimal_experimental_design_problem",
-        ),
-        (
-            joinpath(@__DIR__, "..", "lib", "CorleoneOED", "examples", "lotka_multiexperiments", "main.jl"),
-            "the_lotka_volterra_multiexperiment_problem",
-        ),
-        (
-            joinpath(@__DIR__, "..", "lib", "CorleoneOED", "examples", "compartmental_oed", "main.jl"),
-            "compartmental_oed_problem",
-        ),
-    ]
-) do (path, name)
-    make_tutorial(path; name, draft)
-end
-
-# DemoCards owns Julia/Literate generation; retain published tutorial URLs.
-demo_pages, demo_postprocess, demo_assets = DemoCards.makedemos(
-    demo_source; root = @__DIR__, credit = false, throw_error = true,
-    edit_branch = "main",
-)
-generated = joinpath(@__DIR__, "src", "gallery")
-for folder in ("optimal_control", "experimental_design", "parameter_estimation")
-    for file in readdir(joinpath(generated, folder); join = true)
-        mv(file, joinpath(example_output, basename(file)); force = true)
-    end
-end
-# Keep DemoCards' metadata-driven list while preserving published tutorial URLs.
-for metadata in tutorials
+function finalize_tutorial!(metadata)
     name = basename(metadata["link"])
-    path = joinpath(example_output, "$name.md")
-    edit_url = "https://github.com/SciML/Corleone.jl/blob/main/" * replace(relpath(metadata["source"], joinpath(@__DIR__, "..")), '\\' => '/')
-    content = tutorial_figures(read(path, String), metadata["title"], example_output, name)
+    path = joinpath(EXAMPLE_OUTPUT, "$name.md")
+    edit_url = "https://github.com/SciML/Corleone.jl/blob/main/" * replace(relpath(metadata["source"], REPOSITORY_ROOT), '\\' => '/')
+    content = tutorial_figures(read(path, String), metadata["title"], EXAMPLE_OUTPUT, name)
     content = replace(content, r"```@meta\n.*?```\n"s => ""; count = 1)
-    write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content))
+    return write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content))
+end
+
+"""
+    render_tutorials(entries; execute)
+
+Generate the gallery and the pages of `entries` into `docs/src`. `execute(entry)`
+decides whether a tutorial runs; the others are rendered without output, to be
+replaced by stored output. Returns the metadata of each tutorial.
+"""
+function render_tutorials(entries; execute)
+    for path in (EXAMPLE_OUTPUT, DEMO_SOURCE, GALLERY_OUTPUT)
+        isdir(path) && rm(path; recursive = true)
+    end
+    mkpath(EXAMPLE_OUTPUT)
+    for (folder, title) in TUTORIAL_SECTIONS
+        mkpath(joinpath(DEMO_SOURCE, folder))
+        write(joinpath(DEMO_SOURCE, folder, "config.json"), "{\"title\":\"$title\"}")
+    end
+    tutorials = [stage_tutorial(entry; execute = execute(entry)) for entry in entries]
+
+    sections = [
+        folder for (folder, _) in TUTORIAL_SECTIONS
+            if any(file -> endswith(file, ".jl"), readdir(joinpath(DEMO_SOURCE, folder)))
+    ]
+    for (folder, _) in TUTORIAL_SECTIONS
+        folder in sections || rm(joinpath(DEMO_SOURCE, folder); recursive = true)
+    end
+    order = join(["\"$folder\"" for folder in sections], ",")
+    write(joinpath(DEMO_SOURCE, "config.json"), "{\"title\":\"Tutorials\",\"theme\":\"bokehlist\",\"order\":[$order]}")
+
+    # DemoCards owns Julia/Literate generation; retain published tutorial URLs.
+    DemoCards.makedemos(
+        DEMO_SOURCE; root = @__DIR__, credit = false, throw_error = true,
+        edit_branch = "main",
+    )
+    for folder in sections
+        for file in readdir(joinpath(GALLERY_OUTPUT, folder); join = true)
+            mv(file, joinpath(EXAMPLE_OUTPUT, basename(file)); force = true)
+        end
+    end
+    foreach(finalize_tutorial!, tutorials)
+    return tutorials
 end
 
 # Reuse executed trajectory figures rather than running examples for covers.
-function trajectory_covers(tutorials, example_output, generated; draft = false)
-    gallery_path = joinpath(generated, "index.md")
+function trajectory_covers(tutorials; draft = false)
+    gallery_path = joinpath(GALLERY_OUTPUT, "index.md")
     gallery = read(gallery_path, String)
     for metadata in tutorials
         name = basename(metadata["link"])
         figure = get(metadata, "cover_figure", 1)
-        image = joinpath(example_output, "$name-figure-$figure.png")
+        image = joinpath(EXAMPLE_OUTPUT, "$name-figure-$figure.png")
         if !isfile(image)
             draft && continue
             error("Missing trajectory cover for $name: $image")
         end
         id = metadata["id"]
-        cp(image, joinpath(generated, "covers", "$name.png"); force = true)
+        cp(image, joinpath(GALLERY_OUTPUT, "covers", "$name.png"); force = true)
         gallery = replace(
             gallery,
             "![bokeh-list-card-cover-image](covers/democards_logo.svg)](@ref $id)" =>
@@ -201,41 +192,108 @@ function trajectory_covers(tutorials, example_output, generated; draft = false)
     end
     return write(gallery_path, gallery)
 end
-trajectory_covers(tutorials, example_output, generated; draft)
 
-# Remove pages generated by older documentation builds.
-benchmark_output = joinpath(@__DIR__, "src", "benchmarks")
-isdir(benchmark_output) && rm(benchmark_output; recursive = true)
+"""
+    tutorial_policy(; draft, env = ENV)
+
+How stored tutorial output may stand in for execution:
+
+- `:any`: draft builds execute nothing and show any stored output.
+- `:source`: pull requests execute only tutorials whose own files changed, so a
+  package change does not rerun every tutorial.
+- `:full`: `main`, tags, and local builds execute every tutorial whose inputs
+  changed, so the published site never shows stale output.
+
+`DOCS_TUTORIAL_POLICY` (`any`, `source`, `full`) overrides the choice.
+"""
+function tutorial_policy(; draft, env = ENV)
+    haskey(env, "DOCS_TUTORIAL_POLICY") && return Symbol(env["DOCS_TUTORIAL_POLICY"])
+    draft && return :any
+    get(env, "GITHUB_EVENT_NAME", "") == "pull_request" && return :source
+    return :full
+end
+
+"""
+    tutorial_store!(; env = ENV)
+
+Fetch the stored tutorials. `DOCS_TUTORIAL_STORE=local` keeps `docs/.cache/tutorials`
+as it is (e.g. after running `docs/build_examples.jl`), `false` ignores stored output.
+"""
+function tutorial_store!(; env = ENV)
+    mode = get(env, "DOCS_TUTORIAL_STORE", "remote")
+    mode == "false" && return nothing
+    if mode == "remote"
+        repository = get(env, "GITHUB_REPOSITORY", "SciML/Corleone.jl")
+        remote = get(env, "DOCS_TUTORIAL_REMOTE", "https://github.com/$repository.git")
+        fetch_store!(TUTORIAL_STORE; remote, branch = get(env, "DOCS_TUTORIAL_BRANCH", "docs-examples"))
+    elseif mode != "local"
+        throw(ArgumentError("DOCS_TUTORIAL_STORE must be remote, local, or false; got $mode"))
+    end
+    return TUTORIAL_STORE
+end
+
+"Render all registered tutorials for the documentation, reusing stored output."
+function prepare_tutorials(; draft)
+    entries = load_tutorials(REPOSITORY_ROOT)
+    store = tutorial_store!()
+    policy = tutorial_policy(; draft)
+    packages = TutorialCache.local_packages(REPOSITORY_ROOT)
+    reuse = Dict(
+        entry["name"] => !isnothing(store) &&
+            valid_entry(store, entry["name"], tutorial_keys(REPOSITORY_ROOT, entry; packages); policy)
+            for entry in entries
+    )
+    for entry in entries
+        status = reuse[entry["name"]] ? "stored" : (draft ? "not executed" : "executed")
+        @info "Tutorial" name = entry["name"] status policy
+    end
+    tutorials = render_tutorials(entries; execute = entry -> !draft && !reuse[entry["name"]])
+    for metadata in tutorials
+        name = basename(metadata["link"])
+        reuse[name] || continue
+        restore_entry!(store, name, EXAMPLE_OUTPUT) ||
+            error("Stored tutorial $name changed during the build; rerun with DOCS_TUTORIAL_STORE=false.")
+    end
+    trajectory_covers(tutorials; draft = draft || policy === :any)
+    return tutorials
+end
 
 # Keep the OED guide/API authoritative in the sublibrary; generate root-site pages
 # with local cross-references and edit links pointing back to those source files.
-oed_output = joinpath(@__DIR__, "src", "oed")
-isdir(oed_output) && rm(oed_output; recursive = true)
-mkpath(oed_output)
-for page in ("index", "formulation", "designs", "numerics", "api", "references")
-    source = joinpath(@__DIR__, "..", "lib", "CorleoneOED", "docs", "src", "$page.md")
-    content = read(source, String)
-    for guide in ("shooting", "initialization", "trajectories", "optimization_contracts", "automatic_differentiation")
-        content = replace(
-            content,
-            "https://github.com/SciML/Corleone.jl/blob/main/docs/src/$guide.md" => "../$guide.md"
+function copy_sublibrary_pages()
+    # Remove pages generated by older documentation builds.
+    benchmark_output = joinpath(@__DIR__, "src", "benchmarks")
+    isdir(benchmark_output) && rm(benchmark_output; recursive = true)
+
+    oed_output = joinpath(@__DIR__, "src", "oed")
+    isdir(oed_output) && rm(oed_output; recursive = true)
+    mkpath(oed_output)
+    for page in ("index", "formulation", "designs", "numerics", "api", "references")
+        source = joinpath(REPOSITORY_ROOT, "lib", "CorleoneOED", "docs", "src", "$page.md")
+        content = read(source, String)
+        for guide in ("shooting", "initialization", "trajectories", "optimization_contracts", "automatic_differentiation")
+            content = replace(
+                content,
+                "https://github.com/SciML/Corleone.jl/blob/main/docs/src/$guide.md" => "../$guide.md"
+            )
+        end
+        edit_url = replace(relpath(source, oed_output), '\\' => '/')
+        write(
+            joinpath(oed_output, "$page.md"),
+            "```@meta\nCurrentModule = CorleoneOED\nEditURL = \"$edit_url\"\n```\n\n" * content
         )
     end
-    edit_url = replace(relpath(source, oed_output), '\\' => '/')
-    write(
-        joinpath(oed_output, "$page.md"),
-        "```@meta\nCurrentModule = CorleoneOED\nEditURL = \"$edit_url\"\n```\n\n" * content
-    )
-end
 
-inverse_output = joinpath(@__DIR__, "src", "inverse")
-isdir(inverse_output) && rm(inverse_output; recursive = true)
-mkpath(inverse_output)
-for page in ("index", "observations", "experiments", "api")
-    source = joinpath(@__DIR__, "..", "lib", "CorleoneInverse", "docs", "src", "$page.md")
-    edit_url = replace(relpath(source, inverse_output), '\\' => '/')
-    write(
-        joinpath(inverse_output, "$page.md"),
-        "```@meta\nCurrentModule = CorleoneInverse\nEditURL = \"$edit_url\"\n```\n\n" * read(source, String)
-    )
+    inverse_output = joinpath(@__DIR__, "src", "inverse")
+    isdir(inverse_output) && rm(inverse_output; recursive = true)
+    mkpath(inverse_output)
+    for page in ("index", "observations", "experiments", "api")
+        source = joinpath(REPOSITORY_ROOT, "lib", "CorleoneInverse", "docs", "src", "$page.md")
+        edit_url = replace(relpath(source, inverse_output), '\\' => '/')
+        write(
+            joinpath(inverse_output, "$page.md"),
+            "```@meta\nCurrentModule = CorleoneInverse\nEditURL = \"$edit_url\"\n```\n\n" * read(source, String)
+        )
+    end
+    return nothing
 end
