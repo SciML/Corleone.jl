@@ -8,6 +8,8 @@ on:
   push:
     branches:
       - main
+      # TEMPORARY (revert before merge): test the workflow on this PR.
+      - CJM/ExampleStore
   schedule:
     # Weekly full refresh: resolved third-party versions are not part of the cache
     # keys, so this picks up upstream releases.
