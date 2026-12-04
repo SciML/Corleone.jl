@@ -85,21 +85,8 @@ function preprocess_script(content)
 end
 
 
+const SOURCE_BADGE = "https://img.shields.io/badge/download-julia-brightgreen.svg"
 const NOTEBOOK_BADGE = "https://img.shields.io/badge/download-notebook-orange.svg"
-
-# DemoCards generates the page heading and anchor from native frontmatter.
-# Keep that heading, and point the source badge at the authoritative script.
-function normalize_demo_output(content)
-    edit_url = match(r"EditURL = \"([^\"]+)\"", content).captures[1]
-    source_url = replace(replace(edit_url, "github.com" => "raw.githubusercontent.com"), "/blob/" => "/")
-    badge_link = r"(\[!\[Source code\]\([^\n)]*\)\]\()[^)]+(\))"
-    return replace(
-        content, badge_link => m -> begin
-            captures = match(badge_link, m).captures
-            captures[1] * source_url * captures[2]
-        end; count = 1
-    )
-end
 
 """
     tutorial_notebook(staged, title, name)
@@ -125,43 +112,37 @@ html_link(content, href; download = nothing) = string(
     isnothing(download) ? "" : " download=\"$(html_attribute(download))\"", ">", content, "</a>"
 )
 
-# Markdown badges as HTML: `[![alt](image)](link)` and `![alt](image)`.
-function badges_html(line)
-    badges = String[]
-    for m in eachmatch(r"\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)|!\[([^\]]*)\]\(([^)\s]+)\)", line)
-        push!(
-            badges, isnothing(m.captures[1]) ? html_image(m.captures[4], m.captures[5]) :
-                html_link(html_image(m.captures[1], m.captures[2]), m.captures[3])
-        )
-    end
-    return badges
-end
-
 """
-    add_notebook!(metadata)
+    add_downloads!(metadata)
 
-Generate the tutorial's notebook and add a badge downloading it after the source
-badge of its page. Runs after stored pages are restored, so stored pages never
-contain the badge and changing how notebooks are linked does not require executing
-tutorials again.
+Write the tutorial's script and notebook next to its page and replace the page's
+badge line with badges downloading them. Runs after stored pages are restored, so
+changing the downloads never requires executing tutorials again.
 
-GitHub Pages serves notebooks as JSON, which browsers display; only an HTML link
-with a `download` attribute saves them. Documenter escapes inline HTML, so the
-whole badge line becomes a raw HTML block. With pretty URLs the page lives in
-`examples/<name>/`, next to which the notebook is copied.
+The script is the tutorial source of the built commit, with its Literate comments;
+DemoCards' copy only keeps the code. GitHub Pages serves both files as text, which
+browsers display; only an HTML link with a `download` attribute saves them, and only
+for files of the same site. Documenter escapes inline HTML, so the whole badge line
+becomes a raw HTML block. With pretty URLs the page lives in `examples/<name>/`,
+next to which both files are copied.
 """
-function add_notebook!(metadata)
+function add_downloads!(metadata)
     name = basename(metadata["link"])
+    script = "$name.jl"
+    cp(metadata["source"], joinpath(EXAMPLE_OUTPUT, script); force = true)
     notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
     path = joinpath(EXAMPLE_OUTPUT, "$name.md")
     lines = split(read(path, String), '\n')
     index = findfirst(line -> startswith(line, "[![Source code]"), lines)
     isnothing(index) && error("Missing source badge in the page of $name")
-    # Drop a notebook badge stored in pages by earlier versions of this file.
-    line = replace(lines[index], r"\s*\[!\[Notebook\]\([^)]*\)\]\([^)]*\)" => "")
-    badges = badges_html(line)
-    notebook_badge = html_link(html_image("Notebook", NOTEBOOK_BADGE), "../$notebook"; download = notebook)
-    insert!(badges, 2, notebook_badge)
+    # Keep other badges, e.g. the Julia version; pages stored by earlier versions of
+    # this file may also carry a notebook badge.
+    others = filter(m -> m.captures[1] ∉ ("Source code", "Notebook"), collect(eachmatch(r"!\[([^\]]*)\]\(([^)\s]+)\)", lines[index])))
+    badges = [
+        html_link(html_image("Source code", SOURCE_BADGE), "../$script"; download = script),
+        html_link(html_image("Notebook", NOTEBOOK_BADGE), "../$notebook"; download = notebook),
+        (html_image(m.captures[1], m.captures[2]) for m in others)...,
+    ]
     lines[index] = "```@raw html\n<p>" * join(badges, " ") * "</p>\n```"
     return write(path, join(lines, '\n'))
 end
@@ -194,7 +175,7 @@ function finalize_tutorial!(metadata)
     edit_url = "https://github.com/SciML/Corleone.jl/blob/main/" * replace(relpath(metadata["source"], REPOSITORY_ROOT), '\\' => '/')
     content = tutorial_figures(read(path, String), metadata["title"], EXAMPLE_OUTPUT, name)
     content = replace(content, r"```@meta\n.*?```\n"s => ""; count = 1)
-    return write(path, normalize_demo_output("```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content))
+    return write(path, "```@meta\nEditURL = \"$edit_url\"\n```\n\n" * content)
 end
 
 """
@@ -323,7 +304,7 @@ function prepare_tutorials(; draft)
         restore_entry!(store, name, EXAMPLE_OUTPUT) ||
             error("Stored tutorial $name changed during the build; rerun with DOCS_TUTORIAL_STORE=false.")
     end
-    foreach(add_notebook!, tutorials)
+    foreach(add_downloads!, tutorials)
     trajectory_covers(tutorials; draft = draft || policy === :any)
     return tutorials
 end
