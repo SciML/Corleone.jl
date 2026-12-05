@@ -33,7 +33,7 @@ CorleoneOED = {path = "../lib/CorleoneOED"}
 
 [compat]
 Corleone = "2.1"
-CorleoneInverse = "0.2"
+CorleoneInverse = "0.1.1"
 CorleoneOED = "2.1"
 Dates = "1"
 DemoCards = "0.5"
