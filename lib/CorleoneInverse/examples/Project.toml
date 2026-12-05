@@ -1,5 +1,4 @@
 [deps]
-SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Corleone = "2751e0db-33e9-4374-b36d-b7219e1e6b40"
@@ -34,7 +33,6 @@ CorleoneInverse = {path = ".."}
 CorleoneOED = {path = "../../CorleoneOED"}
 
 [compat]
-SciMLBase = "3"
 CSV = "0.10"
 DataFrames = "1"
 CairoMakie = "0.15"

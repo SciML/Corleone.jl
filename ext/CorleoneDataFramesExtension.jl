@@ -109,16 +109,25 @@ function output_observables(traj, observables)
     return [id => last(p) for (id, p) in zip(ids, mappings)]
 end
 
+# State selectors are resolved to storage indices once and read directly from the
+# saved states; resolving an index again through the symbolic provider can fail
+# for providers that only know names.
+function state_storage_index(traj, selector)
+    selector isa Symbol || return selector
+    index = variable_index(traj, selector)
+    isnothing(index) && throw(ArgumentError("Unknown trajectory state `$selector`."))
+    return index
+end
+
 # A function barrier specializes each callback independently, including callable
 # structs, so sample collection need not start from an untyped accumulator.
 function simulation_values(traj, selector)
     selector isa Expr && throw(ArgumentError("Export selectors must be state symbols, indices, or scalar callbacks."))
-    resolved = if selector isa Symbol
-        index = variable_index(traj, selector)
-        isnothing(index) && throw(ArgumentError("Unknown trajectory state `$selector`."))
-        index
-    else
-        selector
+    resolved = state_storage_index(traj, selector)
+    if resolved isa Integer && !(resolved isa Bool)
+        n = length(first(traj.u))
+        1 <= resolved <= n || throw(ArgumentError("State index $resolved must lie within 1:$n."))
+        return [traj.u[k][resolved] for k in eachindex(traj.t)]
     end
     return map(eachindex(traj.t)) do k
         value = Corleone.observe(resolved, traj, k)

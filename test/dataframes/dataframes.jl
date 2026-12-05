@@ -146,6 +146,34 @@ end
     @test all(==(13.0), default.simulation[default.observableId .== "y"])
 end
 
+# This provider resolves names to storage indices but cannot resolve the indices.
+struct NameOnlyProvider{S}
+    parent::S
+end
+SII.symbolic_container(provider::NameOnlyProvider) = provider.parent
+SII.is_variable(provider::NameOnlyProvider, sym) = sym isa Symbol && SII.is_variable(provider.parent, sym)
+SII.variable_index(provider::NameOnlyProvider, sym) = sym isa Symbol ? SII.variable_index(provider.parent, sym) : nothing
+
+@testset "Export reads resolved indices from the saved states" begin
+    provider = NameOnlyProvider(SII.SymbolCache([:x, :y], Symbol[], :t))
+    system = ControlSymbolCache(provider)
+    stationary!(du, u, p, t) = (fill!(du, zero(eltype(du))); nothing)
+    prob = ODEProblem(ODEFunction(stationary!; sys = system), [2.0, 13.0], (0.0, 1.0), Float64[])
+    shooting = ShootingLayer(prob, Tsit5())
+    parameters, state = LuxCore.setup(Xoshiro(4), shooting)
+    traj, _ = shooting(nothing, parameters, state)
+    @test isnothing(SII.variable_index(traj, 1))
+    for frame in (
+            DataFrame(traj),
+            trajectories_dataframe(traj; observables = [:x => :x, :y => :y]),
+            trajectories_dataframe(traj; observables = [:x => 1, :y => 2]),
+        )
+        @test all(==(2.0), frame.simulation[frame.observableId .== "x"])
+        @test all(==(13.0), frame.simulation[frame.observableId .== "y"])
+    end
+    @test_throws ArgumentError trajectories_dataframe(traj; observables = [:z => 3])
+end
+
 @testset "Typed simulation columns and callable observations" begin
     traj, _ = layer(nothing, ps, merge(st, (; saveat = [0.0, 0.5, 1.0, 2.0])))
     @test eltype(DataFrame(traj).simulation) === Float64

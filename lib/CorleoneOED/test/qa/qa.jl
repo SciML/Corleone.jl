@@ -27,6 +27,7 @@ const SYMBOLICS_REEXPORTS = (
     Symbol("@register_discontinuity"), Symbol("@register_inverse"),
     Symbol("@register_symbolic"), Symbol("@rule"), Symbol("@symbolic_wrap"), Symbol("@syms"),
     Symbol("@symstruct"), Symbol("@variables"), Symbol("@wrapped"), :BS, :Differential,
+    # Vector calculus operators exported by Symbolics 7.49 and later; documented in docs/src/api.md.
     :Curl, :Divergence, :Grad, :Laplacian, :NormalDerivative,
     :Equation, :IRStructure, :Inequality, :Integral, :Num, :Rewriters, :RuleSet, :SafeReal,
     :SymReal, :SymStruct, :SymbolicLinearODE, :SymbolicUtils, :Symbolics,
