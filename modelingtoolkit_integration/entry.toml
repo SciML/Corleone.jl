@@ -1,0 +1,12 @@
+built = "2026-12-05T07:02:13.711"
+commit = "023e4de1a7bd3de715ba3231b76a21be5cbf51f2"
+julia = "1.13.4"
+key = "800aa7320bf4ba92e8915d2a680c34301044fea24086005808c96bd1dca45ab4"
+source_key = "9e77d0c684738604ad701ca4c665f5bf70a1ce1e47497dcf8539616c16da9584"
+version = 1
+
+[files]
+"modelingtoolkit_integration-figure-1.png" = "d3a051516915faa063bf5e7f6aa9ed1691d84c25b4ebc3680aa48e7decbb690d"
+"modelingtoolkit_integration-figure-2.png" = "2de0096a20ea7336ed4fdfe1aea0ce6459120795956fd0a086cd76412a319925"
+"modelingtoolkit_integration.jl" = "a22a6c979dba207ff3a71e57156dbe637b60f04887809169c6f6a907616b4df1"
+"modelingtoolkit_integration.md" = "55242c1100b7324f9365a1e3c9cb0d9749ae106bf713d4995762c228d021d95a"

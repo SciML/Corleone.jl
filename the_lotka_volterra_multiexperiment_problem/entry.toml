@@ -1,0 +1,12 @@
+built = "2026-12-05T07:17:15.689"
+commit = "023e4de1a7bd3de715ba3231b76a21be5cbf51f2"
+julia = "1.13.4"
+key = "1496f2ed4773ab0773b2ef380506fd13d653de21de254e7202f95a46ac859791"
+source_key = "979491b77bffc2d6460c172d049407524edb4ce5eb06c84a821dfc6b6bc4aa74"
+version = 1
+
+[files]
+"the_lotka_volterra_multiexperiment_problem-figure-1.png" = "0f3fe758fc2d6f79523d53b9a5a4a28c0344ea677d53182b9a067303f63883f2"
+"the_lotka_volterra_multiexperiment_problem-figure-2.png" = "173fbc8358d3e202f4f7ff2f59d9bd28b55acfa001a3f968fd146b7d24fdeb98"
+"the_lotka_volterra_multiexperiment_problem.jl" = "c430c47058fee1e821258b2d994bfe1d64430a8bec799b3fcb23a81ee15d4555"
+"the_lotka_volterra_multiexperiment_problem.md" = "844b1db5b9a0f5bacf18c6c85c681921b0c3eb1866444a541d598f3364ab0414"

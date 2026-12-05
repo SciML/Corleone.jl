@@ -1,0 +1,11 @@
+built = "2026-12-05T07:03:48.495"
+commit = "023e4de1a7bd3de715ba3231b76a21be5cbf51f2"
+julia = "1.13.4"
+key = "01783b6c6006d711e5f3f8863acf107d3c1ab86c1c8e26e8f29dc5a15f8eae90"
+source_key = "9d520aa51ff65609f7b5f7c15e97e919ba6c77057ca002d242033af17a5c6972"
+version = 1
+
+[files]
+"optimal_control_of_a_two_stage_reactor_system-figure-1.png" = "d37aa41fcf7bcfa0c2f7eb19a3e6356c4bcd47419e10bdfbd617f8ad4fdf6d89"
+"optimal_control_of_a_two_stage_reactor_system.jl" = "5d8811918c643f87f92a5ef5a9654c1477ec2a1ad24f9d253499c66ba2c0f372"
+"optimal_control_of_a_two_stage_reactor_system.md" = "f674dbf8aafde59ffd5b49a1a7e51f3ac4894f7602e5175c9d3e3775592eedea"

@@ -1,0 +1,11 @@
+built = "2026-12-05T07:15:56.792"
+commit = "023e4de1a7bd3de715ba3231b76a21be5cbf51f2"
+julia = "1.13.4"
+key = "3e1b165d94751d926fdcad973b83dc45a5b7e17e77dd7421e70f00c2d8b12f39"
+source_key = "2fa84a85f192f5a9dc72690196168214d8704f467158d1f8d118e73c188aa8f5"
+version = 1
+
+[files]
+"inverse_egf_signaling-figure-1.png" = "9b404c9e2e9c44324aaa39204460fcb0a451a3bb0ec27ff290649e0c7d0b6104"
+"inverse_egf_signaling.jl" = "345e9b6477798889e29c3530e49978e59e3d9b4e5462636c2f8ba51e7a70bd5e"
+"inverse_egf_signaling.md" = "eab3bd1a35e1cf04a31290fdebb1c37fe0482a85461a7b1f7859dc5293d183b3"

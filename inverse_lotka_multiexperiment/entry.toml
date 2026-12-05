@@ -1,0 +1,11 @@
+built = "2026-12-05T07:10:00.859"
+commit = "023e4de1a7bd3de715ba3231b76a21be5cbf51f2"
+julia = "1.13.4"
+key = "bf4ace7a32d248f3cd7c1bc11d3786e36196d0a12b1468090680026027e5563e"
+source_key = "f1a38a7af891d8d7198e941e3ffe93187183478b3f8d4256a8ad129aa983093a"
+version = 1
+
+[files]
+"inverse_lotka_multiexperiment-figure-1.png" = "cc9b380d5f264e7ccbf136a2b9c9be11ba85ec3af3385f5f6bd9bae3f8544395"
+"inverse_lotka_multiexperiment.jl" = "03206be0d566f2d1d934e35243866b5cf40fef1441def009b03e57d0c162e575"
+"inverse_lotka_multiexperiment.md" = "3867146f8433db42118c161e7b53493f986875af00bfbc3abb4a22756a8736b2"
