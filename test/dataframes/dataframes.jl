@@ -42,12 +42,29 @@ ps, st = LuxCore.setup(Xoshiro(1), layer)
     @test Experiment(raw; observables = (u₁ = 1,)).observations[1].selector == 1
 end
 
+@testset "Signed zero times are replicates of zero" begin
+    # u(t) = 1 + 2t, so the residuals are the row numbers.
+    frame = DataFrame(
+        observableId = fill("x", 4), experimentId = fill("a", 4),
+        time = [1.0, 0.0, -0.0, 1.0], measurement = [4.0, 3.0, 4.0, 7.0],
+    )
+    data = Experiment(frame; observables = Dict("x" => 1))
+    @test [o.t for o in data.observations] == [[0.0, 1.0], [0.0, 1.0]]
+    traj, _ = layer(data, ps, experiment_state(layer, data, st))
+    @test residual(data, traj) ≈ [2.0, 1.0, 3.0, 4.0]
+end
+
 @testset "Export and round trip" begin
     traj, _ = layer(nothing, ps, merge(st, (; saveat = [0.0, 0.5, 1.0, 2.0])))
     frame = DataFrame(traj; experiment_id = "a")
     @test names(frame) == ["observableId", "experimentId", "time", "simulation", "sampleIndex", "resetSide"]
     @test frame.observableId == fill("u₁", length(traj.t))
-    @test DataFrame([traj]; experiment_ids = ["a"]) == frame
+    @test trajectories_dataframe([traj]; experiment_ids = ["a"]) == frame
+    # Vectors keep the generic DataFrames row-table constructor.
+    for table in (DataFrame([traj]), DataFrame([traj]; copycols = false))
+        @test nrow(table) == 1
+        @test only(table.t) == traj.t
+    end
     @test frame.time == traj.t
     @test frame.simulation ≈ first.(traj.u)
     @test frame.sampleIndex == collect(eachindex(traj.t))

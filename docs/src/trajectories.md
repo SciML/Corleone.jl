@@ -158,7 +158,7 @@ frame = DataFrame(trajectory; experiment_id = "control")
 
 # Named tuple keys supply IDs. Vectors and tuples also work.
 frame = trajectories_dataframe((control = trajectory_a, treated = trajectory_b))
-frame = DataFrame([trajectory_a, trajectory_b];
+frame = trajectories_dataframe([trajectory_a, trajectory_b];
     experiment_ids = ["control", "treated"],
     observables = Dict("x" => 1, "total" => ((u, p, t) -> sum(u))),
 )
@@ -181,3 +181,9 @@ For a standard simulation table, select only `observableId`, `experimentId`,
 `time`, and `simulation`, and choose the reset side your consumer expects.
 A simulation frame renamed from `simulation` to `measurement` can be imported;
 reset pairs will then be interpreted as independent measurements.
+For ModelingToolkit trajectories, supply an `observables` mapping from exported
+IDs such as `x(t)` to the corresponding state indices when importing.
+
+`DataFrame(trajectory)` is shorthand for `trajectories_dataframe(trajectory)`.
+Collections use `trajectories_dataframe`; `DataFrame([trajectory_a, trajectory_b])`
+remains the generic DataFrames constructor with one row per trajectory.

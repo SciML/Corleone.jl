@@ -50,7 +50,8 @@ function Corleone.experiments_from_dataframe(
     observable_ids = identifier.(df.observableId, Ref(:observableId))
     normalized = DataFrame(
         experimentId = ids, observableId = observable_ids,
-        time = df.time, measurement = df.measurement,
+        # Signed zeros compare equal when sampling but not as dictionary keys.
+        time = map(t -> iszero(t) ? zero(t) : t, df.time), measurement = df.measurement,
     )
     has_noise = :noiseParameters in propertynames(df)
     scales = has_noise ? noise_scale.(df.noiseParameters) : nothing
@@ -177,7 +178,5 @@ function Corleone.trajectories_dataframe(
 end
 
 DataFrame(traj::Trajectory; kwargs...) = Corleone.trajectories_dataframe(traj; kwargs...)
-DataFrame(trajectories::AbstractVector{<:Trajectory}; kwargs...) =
-    Corleone.trajectories_dataframe(trajectories; kwargs...)
 
 end

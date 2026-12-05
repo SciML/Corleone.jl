@@ -69,8 +69,8 @@ tuples, or named tuples. Named tuple keys supply experiment IDs; otherwise IDs
 are `experiment1`, `experiment2`, … unless `experiment_ids` is supplied.
 Extra columns `sampleIndex` (one-based saved sample index) and `resetSide`
 (`"incoming"`, `"outgoing"`, or `"none"`) preserve both sides of resets.
-`DataFrame(trajectory; kwargs...)` and `DataFrame(trajectory_vector; kwargs...)`
-are shorthand for the corresponding forms.
+`DataFrame(trajectory; kwargs...)` is shorthand for the single-trajectory form;
+`DataFrame(trajectory_vector)` keeps the generic DataFrames table constructor.
 """
 function trajectories_dataframe end
 
