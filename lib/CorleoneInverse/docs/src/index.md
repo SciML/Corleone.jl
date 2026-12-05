@@ -84,6 +84,39 @@ is loaded.
     of squares minus the log prior: use least squares with Normal priors, or
     `reducer = x -> sum(x) / 2` with `OptimizationProblem`.
 
+## Profile likelihoods
+
+[`profile_likelihood`](@ref) profiles a fitted model from its original
+optimization problem and `ParameterEstimate`, using the method of a loaded
+profiling backend. Loading LikelihoodProfiler.jl enables its methods:
+
+```julia
+using Optimization, OptimizationOptimJL, LikelihoodProfiler
+
+# Known observation noise scales; a Gaussian negative log-likelihood.
+model = CorleoneDynamicOptProblem(shooting, experiment; reducer = x -> sum(x) / 2)
+problem = OptimizationProblem(model, AutoForwardDiff())
+fit = solve(problem, LBFGS())
+estimate = ParameterEstimate(model, fit.u)
+result = profile_likelihood(problem, estimate, OptimizationProfiler(optimizer = LBFGS());
+    profile_lower = -5.0, profile_upper = 5.0)
+result.endpoints
+```
+
+LikelihoodProfiler's `OptimizationProfiler`, `IntegrationProfiler`,
+`CICOProfiler` (which also requires loading CICOBase), and
+`QuadraticApproxProfiler` are supported; the stepwise
+`OptimizationProfiler` locates the threshold crossings directly, while the others
+approximate them. The objective must be the negative log-likelihood; the
+threshold is then derived from the confidence level. Controls are excluded from the profile targets by
+default and remain free nuisance parameters. Bounds, endpoints, and curves are in
+internal optimizer coordinates.
+
+General constraints, including multiple-shooting equalities, are rejected because
+LikelihoodProfiler's profilers can violate them or fail during reoptimization.
+Its stepwise profiler requires a backend with an Optimization.jl
+`OptimizationCache`, such as OptimizationOptimJL, rather than OptimizationMOI.
+
 ## Where to go next
 
 - [Observations and parameters](@ref inverse_observations) covers measurement
@@ -96,6 +129,8 @@ is loaded.
 
 - [Lotka–Volterra estimation](@ref inverse_lotka_plain): positive parameters and
   uncertainty estimates.
+- [Profile likelihoods](@ref inverse_likelihood_profile): transformed parameters,
+  fitted controls, and profile confidence intervals.
 - [Joint Lotka–Volterra experiments](@ref inverse_lotka_multiexperiment): shared
   parameters across experiments.
 - [Controls from experimental design](@ref inverse_lotka_oed_control): estimation

@@ -7,7 +7,7 @@ import Corleone: CorleoneDynamicOptProblem, append_experiment, evaluate_trajecto
     optimization_matching!, optimization_prediction, optimization_schedule, residual, log_prior, parameter_collections,
     optimization_dependency_rows
 using Corleone: Corleone, BoundedTransform, ShootingLayer, Experiment, Experiments, EvaluationLayer,
-    default_evaluator, default_vectorizer, get_bounds, internal_values, natural_values, optimization_constraints,
+    control_indices, default_evaluator, default_vectorizer, get_bounds, internal_values, natural_values, optimization_constraints,
     pack, shooting_constraints,
     collect_expression_times!, compile_trajectory_expression,
     experiment_fields, expression_sample_grid,
@@ -41,6 +41,8 @@ include("problem.jl")
 include("statistics.jl")
 include("beale_joint_confidence.jl")
 export ParameterEstimate, mean_squared_residual, beale_joint_confidence, plot_beale_pairs
+include("profile_likelihood.jl")
+export ProfileLikelihoodResult, profile_likelihood
 
 include("precompile.jl")
 

@@ -1,7 +1,7 @@
 # Tests of the tutorial store. Standard library only:
 #
 #     julia --startup-file=no docs/test/runtests.jl
-using Test
+using Test, TOML
 include("../tutorial_cache.jl")
 using .TutorialCache
 using .TutorialCache: local_packages, package_closure, imported_packages
@@ -79,6 +79,14 @@ function outputs(directory, name; figure = "png")
     write(joinpath(directory, "$name-figure-1.png"), figure)
     write(joinpath(directory, "unrelated.md"), "not stored")
     return directory
+end
+
+@testset "Profile tutorial imports SciMLBase from its owner" begin
+    source = joinpath(dirname(DOCS), "lib", "CorleoneInverse", "examples", "likelihood_profile", "main.jl")
+    @test "using SciMLBase: successful_retcode" in readlines(source)
+    project = TOML.parsefile(joinpath(DOCS, "examples", "Project.toml"))
+    @test haskey(project["deps"], "SciMLBase")
+    @test project["compat"]["SciMLBase"] == "3"
 end
 
 @testset "Tutorial store" begin
