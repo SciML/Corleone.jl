@@ -1,8 +1,42 @@
+# ---
+# title: LTI control with unknown coefficients
+# description: Optimize a scalar input and three constant coefficients under terminal state constraints
+# id: mtk_lti
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# This tutorial adds terminal equalities and a feasible multiple-shooting
+# initialization to the ModelingToolkit workflow. We jointly optimize a scalar
+# input and three constant coefficients in
+# ``\dot{x} = A x + b u``, with ``x(0)=0`` and
+# ``x(10)=[3,1,-2]^T``. The objective is minimum control energy,
+# ``\frac12\int_0^{10}u(t)^2\,dt``.
+#
+# !!! info "Prerequisites"
+#     The [ModelingToolkit tutorial](@ref mtk) and basic linear systems.
+
 using Corleone, ModelingToolkit
 using ModelingToolkit: t_nounits as t, D_nounits as D
 using OrdinaryDiffEqTsit5
 using ComponentArrays, ForwardDiff, Optimization, OptimizationMOI, Ipopt
 using LuxCore, Random, LinearAlgebra
+
+# ## Model
+# The state is ``x\in\mathbb{R}^3`` and the input is scalar. The matrix and input
+# vector are
+# ```math
+# A=\begin{bmatrix}0&1&0\\a_1&0&1\\0&0&a_2\end{bmatrix},
+# \qquad b=\begin{bmatrix}b_1\\0\\1\end{bmatrix}.
+# ```
+# Bounds are ``-0.5\le a_i\le-0.05``, ``0.1\le b_1\le1``, and ``|u|\le3``.
+# Only A[2,1], A[3,3], and b[1] are unknown. All other entries are fixed.
+# The physical initial state is fixed; interior shooting values remain tunable.
+# The MTK array `a` contains the two unknown entries of A. Corleone scalarizes
+# its components during setup and stores each in its own scalar vector buffer.
+# The target state `x_t` is a symbolic constant, so it never becomes a decision
+# variable.
 
 @variables begin
     x₁(t) = 0.0, [tunable = false]
@@ -29,6 +63,13 @@ energy = Symbolics.Integral(t in (0.0, t_inf))(0.5 * u^2)
 
 @named lti = System(equations, t; costs = [energy], constraints = terminal_constraint)
 
+# ## Shooting formulation
+# Twenty piecewise-constant input intervals share one lookup. The three unknown
+# coefficients have no switching grid, so they remain constant over the horizon
+# and share another lookup. Each coefficient keeps its own scalar vector buffer.
+# Every two time units we lift all states, including the energy quadrature.
+# Corleone adds their continuity equalities to the three terminal equalities.
+
 step = 0.5
 starts = collect(0.0:step:(t_inf - step))
 dynopt = CorleoneDynamicOptProblem(
@@ -37,6 +78,18 @@ dynopt = CorleoneDynamicOptProblem(
     shooting = collect(2.0:2.0:8.0), rng = MersenneTwister(42),
     problem_kwargs = (; abstol = 1.0e-10, reltol = 1.0e-10),
 )
+
+# ## Feasible initialization
+# At the nominal coefficients, an exact zero-order-hold discretization gives
+# ``x_{k+1}=\Phi x_k+\Gamma u_k``. Its reachability matrix supplies a minimum-norm
+# input that reaches the target. This initializes the control without changing
+# the layer or its parameter layout. Forward initialization fills the lifted
+# states and quadrature from that input.
+#
+# !!! tip "A good start pays off"
+#     Starting multiple shooting from a feasible guess often saves many optimizer
+#     iterations. [`forward_initialization`](@ref) integrates once and copies the
+#     resulting states into all shooting nodes.
 
 A_nominal = [0.0 1.0 0.0; -0.2 0.0 1.0; 0.0 0.0 -0.1]
 b_nominal = [0.5, 0.0, 1.0]
@@ -53,6 +106,11 @@ forward_initialization(MersenneTwister(42), dynopt.layer, dynopt.ps, dynopt.st)
 initial_energy = optimization_objective(dynopt)
 @assert maximum(abs, optimization_constraints(dynopt)) < 1.0e-7
 (; initial_energy, max_initial_violation = maximum(abs, optimization_constraints(dynopt)))
+
+# ## Joint optimization
+# The target alone does not identify unique coefficients. We treat them as design
+# variables: their bounds and the energy objective define the joint optimization.
+# We keep them shared between shooting segments; no parameter splitting is used.
 
 optprob = OptimizationProblem(dynopt, AutoForwardDiff())
 result = solve(
@@ -71,6 +129,8 @@ coefficients = (;
 @assert maximum(abs, optimization_constraints(dynopt, optimized, optprob.p)) < 1.0e-5
 @assert result.objective <= initial_energy + 1.0e-6
 
+# Replaying the optimized constant system with the exact discretization provides a
+# check that is independent of the lifted states.
 A_fitted = [0.0 1.0 0.0; coefficients.A₂₁ 0.0 1.0; 0.0 0.0 coefficients.A₃₃]
 b_fitted = [coefficients.b₁, 0.0, 1.0]
 fitted_transition = exp([A_fitted b_fitted; zeros(1, 4)] * step)
@@ -84,17 +144,13 @@ replayed_terminal = foldl(
 )
 (; retcode = result.retcode, coefficients, terminal_state, energy = result.objective)
 
+# The terminal equalities hold, and the energy did not increase compared to the
+# feasible initialization. Great!
+
+# ## Plot
+# Plot the three physical states and the scalar input. The energy is reported above.
 using CairoMakie
 trajectoryplot(
     trajectory; skips = quadrature_symbols(dynopt.layer.sys),
     state_string = "x", control_string = "u", show_variable_residuals = false
 )
-
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)

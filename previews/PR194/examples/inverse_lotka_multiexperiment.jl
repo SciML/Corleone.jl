@@ -1,3 +1,21 @@
+# ---
+# title: Joint estimation over multiple Lotka–Volterra experiments
+# description: Combine two predator–prey experiments with shared rates and different initial states.
+# category: parameter_estimation
+# id: inverse_lotka_multiexperiment
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# More data usually means better estimates. Here two experiments start from
+# different initial conditions and share the four model rates. We first fit the
+# first experiment alone, then use it to warm-start a joint fit, and compare the
+# uncertainties.
+#
+# !!! info "What you will learn"
+#     How [`Experiments`](@ref) separates shared parameters from experiment-local
+#     data and initial states.
 using Corleone: SciMLBase
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using StableRNGs, CairoMakie
@@ -23,6 +41,9 @@ function measure(u0)
 end
 data_1, data_2 = measure([1.0, 1.0]), measure([0.4, 2.5])
 
+# ## Fit the first experiment
+# The shooting layer only supplies the solver. The experiments own the parameters:
+# the four rates are shared and positive.
 shooting = ShootingLayer(prob, Tsit5())
 shared = Tunable(1:4; default = [1.4, 0.95, 2.8, 0.95], transform = asℝ₊) => nothing
 first_experiment = Experiments(prob, shared; experiments = (first = data_1,))
@@ -32,6 +53,9 @@ fit_1 = solve(NonlinearLeastSquaresProblem(model_1), LevenbergMarquardt())
 @assert SciMLBase.successful_retcode(fit_1)
 estimate_1 = ParameterEstimate(model_1, fit_1.u)
 
+# ## Add the second experiment
+# Initial values belong to each experiment; the tunable rates belong to `shared`.
+# Because the shared layout is unchanged, the first fit is a valid warm start.
 experiments = Experiments(prob, shared; experiments = (first = data_1, second = data_2))
 ps, st = LuxCore.setup(rng, experiments)
 _, reconstruct = pack(default_vectorizer(), ps)
@@ -47,6 +71,7 @@ estimate = ParameterEstimate(model, fit.u)
     joint_std_errors = estimate.std_errors,
 )
 
+# Every standard error shrinks with the second experiment: the extra data pays off.
 trajectories, _ = shooting(experiments, reconstruct(fit.u), st)
 @assert first(trajectories[2].u) == [0.4, 2.5]
 
@@ -63,11 +88,8 @@ for (i, (trajectory, data)) in enumerate(zip(trajectories, (data_1, data_2)))
 end
 figure
 
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)
+# ## Acknowledgements
+#
+# This example is adapted from Christoph Plate
+# ([@chplate](https://github.com/chplate))'s example in
+# [Corleone.jl PR #168](https://github.com/SciML/Corleone.jl/pull/168).

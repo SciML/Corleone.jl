@@ -1,3 +1,21 @@
+# ---
+# title: SIR estimation across two regions
+# description: Share transmission and recovery rates while fitting region-specific initial infections.
+# category: parameter_estimation
+# id: inverse_sir_multicity
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# Two regions share the transmission rate ``\beta`` and the recovery rate ``\gamma``
+# of an SIR epidemic but start from different outbreaks. We observe the infection
+# flux every two days and the recovered population every four days.
+#
+# !!! info "What you will learn"
+#     How to observe an *expression* of states and parameters rather than a single
+#     state, combine quantities on different schedules, and estimate an
+#     experiment-local initial state.
 using Corleone: SciMLBase
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using StableRNGs, CairoMakie, LinearAlgebra
@@ -21,6 +39,12 @@ prob = ODEProblem(
 )
 t_inf, t_rec = collect(0.0:2.0:30.0), collect(0.0:4.0:30.0)
 
+# The infection flux ``\beta S I / N`` is not a state. We observe it through a
+# symbolic expression of states (`uᵢ`) and parameters (`pᵢ`).
+#
+# !!! tip "Observation expressions"
+#     Any expression of states and parameters can be observed. Corleone compiles
+#     it once and differentiates through it like any other model output.
 function measure(u0)
     truth = solve(remake(prob; u0), Tsit5(); saveat = sort(unique(vcat(t_inf, t_rec))))
     infections = [incidence(truth(t), p_true, t) for t in t_inf]
@@ -34,6 +58,7 @@ function measure(u0)
 end
 data_a, data_b = measure([N - 2, 2.0, 0.0]), measure([N - 20, 20.0, 0.0])
 
+# ## Joint fit of both regions
 shooting = ShootingLayer(prob, Tsit5())
 shared = Tunable(1:2; default = [0.3, 0.4], transform = asℝ₊) => nothing
 experiments = Experiments(prob, shared; experiments = (region_a = data_a, region_b = data_b))
@@ -45,10 +70,13 @@ estimate = ParameterEstimate(model, fit.u)
 @assert all(first(interval) > 0 for interval in estimate.confidence_intervals)
 estimate
 
+# The basic reproduction number ``R_0 = \beta / \gamma`` is a derived quantity. The
+# delta method propagates the covariance to its standard error.
 R0 = estimate.x[1] / estimate.x[2]
 gradient = [1 / estimate.x[2], -estimate.x[1] / estimate.x[2]^2]
 (; R0, std_error = sqrt(gradient' * estimate.covariance * gradient))
 
+# ## Compare with one region
 single = Experiments(prob, shared; experiments = (region_a = data_a,))
 ps_a, st_a = LuxCore.setup(rng, single)
 model_a = CorleoneDynamicOptProblem(shooting, single; ps = ps_a, st = st_a)
@@ -57,6 +85,10 @@ fit_a = solve(NonlinearLeastSquaresProblem(model_a), LevenbergMarquardt(); maxit
 estimate_a = ParameterEstimate(model_a, fit_a.u)
 (; single_region_std_errors = estimate_a.std_errors, joint_std_errors = estimate.std_errors)
 
+# ## Estimate a local initial infection count
+# Suppose the initial number of infected people in region A is unknown. Only that
+# component becomes a local unknown; the susceptible and recovered values keep
+# their known experiment values.
 initial_infected = Tunable(
     2; kind = Val(:variable), default = 10.0, transform = asℝ₊
 ) => [0.0]
@@ -70,6 +102,8 @@ model_ic = CorleoneDynamicOptProblem(shooting, local_experiment; ps = ps_ic, st 
 fit_ic = solve(NonlinearLeastSquaresProblem(model_ic), LevenbergMarquardt(); maxiters = 500)
 @assert SciMLBase.successful_retcode(fit_ic)
 ParameterEstimate(model_ic, fit_ic.u)
+
+# The fit recovers the two initial infections of region A together with the rates.
 
 _, reconstruct = pack(default_vectorizer(), ps)
 trajectories, _ = shooting(experiments, reconstruct(fit.u), st)
@@ -89,11 +123,8 @@ for (i, (trajectory, data)) in enumerate(zip(trajectories, (data_a, data_b)))
 end
 figure
 
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)
+# ## Acknowledgements
+#
+# This example is adapted from Christoph Plate
+# ([@chplate](https://github.com/chplate))'s example in
+# [Corleone.jl PR #168](https://github.com/SciML/Corleone.jl/pull/168).

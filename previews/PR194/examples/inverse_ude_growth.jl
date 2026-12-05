@@ -1,3 +1,30 @@
+# ---
+# title: Neural reaction term with experiments and priors
+# description: Learn a nonlinear reaction from one experiment and warm-start a joint fit.
+# category: parameter_estimation
+# id: inverse_ude_growth
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# In this example a small neural network learns an unknown reaction term inside an
+# ODE. The known physics is a linear decay with rate ``k = 0.5``; the network
+# ``N_\theta`` learns the reaction ``g(u) = 0.5 \sin(u)`` from noisy trajectories:
+#
+# ```math
+# \dot{u} = -k u + N_\theta(u).
+# ```
+#
+# We fit one experiment, add a second one with a warm start, and finally
+# regularize the weights with an L1 penalty expressed as a Laplace prior. For a
+# UDE trained directly through Corleone's optimization interface, see
+# [learning Lotka–Volterra interactions](@ref lotka_ude).
+#
+# !!! info "What you will learn"
+#     How to treat neural-network weights as shared `Tunable` parameters of
+#     several experiments, keep known physics `Constant`, and add a prior to the
+#     weights.
 using Corleone: SciMLBase
 using CorleoneInverse, Lux, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using Optimization, OptimizationLBFGSB
@@ -5,6 +32,9 @@ using StableRNGs, CairoMakie, LinearAlgebra
 using SymbolicIndexingInterface: parameter_values_at_time
 using Distributions: Laplace
 
+# ## Synthetic experiments
+# Two experiments start from different initial states. Each observes the state
+# every 0.2 time units with Gaussian noise of standard deviation ``\sigma = 0.01``.
 rng = StableRNG(1)
 g_true(u) = 0.5 * sin(u)
 true_rhs(u, p, t) = [-p[1] * u[1] + g_true(u[1])]
@@ -20,6 +50,10 @@ function measure(u0)
 end
 data_1, data_2 = measure(2.0), measure(0.3)
 
+# ## Embed a Lux network
+# A 1 → 4 → 2 → 1 network keeps forward-mode training small enough for a
+# tutorial. Zero-initialized output weights start the UDE at the known linear
+# decay. `pack` flattens the named network parameters, and `rebuild` restores them.
 network = Lux.Chain(Lux.Dense(1 => 4, tanh), Lux.Dense(4 => 2, tanh), Lux.Dense(2 => 1))
 network_ps, network_st = LuxCore.setup(rng, network)
 network_ps = ComponentArray{Float64}(network_ps)
@@ -29,6 +63,13 @@ weights0, rebuild = pack(default_vectorizer(), network_ps)
 network_st = LuxCore.testmode(network_st)
 n_weights = length(weights0)
 
+# The ODE parameter vector is `p = [θ; k]`: the network weights followed by the
+# decay rate.
+#
+# !!! note "What the closure captures"
+#     The closure only captures the network *structure*, its fixed Lux state, and
+#     the number of weights. Every number in the model, including the decay rate,
+#     reaches the right-hand side through `p`.
 ude_rhs = let network = network, rebuild = rebuild, network_st = network_st, n = n_weights
     function (u, p, t)
         output, _ = network(u, rebuild(view(p, 1:n)), network_st)
@@ -40,6 +81,10 @@ prob = ODEProblem(
     ude_rhs, [2.0], (0.0, 10.0), [weights0; 0.5]; abstol = 1.0e-7, reltol = 1.0e-7
 )
 
+# ## Fit the first experiment
+# All network weights are shared, tunable, and constant in time. The decay rate is
+# known physics, so it is `Constant`. The experiments supply their own initial
+# states.
 weights = Tunable(1:n_weights) => nothing
 decay = Constant(n_weights + 1) => nothing
 shooting = ShootingLayer(prob, Tsit5())
@@ -52,6 +97,14 @@ fit_1 = solve(NonlinearLeastSquaresProblem(model_1), LevenbergMarquardt(); maxit
 mean_squared(r) = sum(abs2, r) / length(r)
 (; retcode = fit_1.retcode, mean_squared_residual = mean_squared(fit_1.resid))
 
+# !!! tip "Reading the residuals"
+#     Residuals are weighted by the noise level, so a mean squared residual close
+#     to one means the model explains the data up to the measurement noise.
+#     Reaching the iteration limit is fine for this tutorial-sized training run.
+
+# ## Add a second initial condition
+# The joint problem shares the same weights, so the first fit is a natural warm
+# start. Each experiment keeps its own initial state.
 joint = Experiments(prob, weights, decay; experiments = (first = data_1, second = data_2))
 ps, st = LuxCore.setup(rng, joint)
 _, reconstruct = pack(default_vectorizer(), ps)
@@ -60,6 +113,10 @@ fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt(); maxiters 
 @assert all(isfinite, fit.resid)
 (; retcode = fit.retcode, mean_squared_residual = mean_squared(fit.resid))
 
+# ## L1 regularization through a prior
+# A Laplace prior with scale ``1/\lambda`` adds ``\lambda \lVert\theta\rVert_1`` to
+# the negative log-likelihood; its normalization constant does not affect the
+# minimizer. General priors require the scalar `OptimizationProblem` interface.
 λ = 1.0e-4
 sparse_weights = Tunable(1:n_weights; prior = Laplace(0.0, 1 / λ)) => nothing
 regularized = Experiments(
@@ -73,6 +130,9 @@ fit_l1 = solve(OptimizationProblem(model_l1, AutoForwardDiff()), LBFGSB(); maxit
 @assert isfinite(fit_l1.objective)
 (; retcode = fit_l1.retcode, objective = fit_l1.objective, weight_norm = norm(fit_l1.u))
 
+# ## Compare trajectories and learned reaction terms
+# Every trajectory carries the parameter values it was simulated with, so we read
+# the learned weights back from it rather than relying on the packed layout.
 function simulate(experiments, template, state, q)
     _, restore = pack(default_vectorizer(), template)
     trajectories, _ = shooting(experiments, restore(q), state)
@@ -111,11 +171,16 @@ end
 axislegend(reaction_axis, position = :rb)
 figure
 
-        using Pkg
-        Pkg.status()
+# The network recovers the reaction well on the range of states visited by the
+# experiments. Adding the second experiment, which explores small states, improves
+# the fit near zero.
+#
+# !!! warning "Extrapolation"
+#     Outside the observed state range the learned term is not constrained by data
+#     and should not be trusted.
 
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)
+# ## Acknowledgements
+#
+# This example is adapted from Christoph Plate
+# ([@chplate](https://github.com/chplate))'s example in
+# [Corleone.jl PR #168](https://github.com/SciML/Corleone.jl/pull/168).

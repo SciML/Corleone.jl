@@ -1,3 +1,27 @@
+# ---
+# title: Discrete measurements for a compartmental model
+# description: Allocate measurement weights at candidate sampling times.
+# id: compartmental_oed
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# Which six of 19 candidate sampling times tell us the most about three model
+# parameters, if we can only observe one state? We answer this with a relaxed
+# discrete design, following the
+# [compartmental OED benchmark](https://mintoc.de/index.php?title=Compartmental_OED).
+#
+# !!! info "Prerequisites"
+#     The [measurement formulation](@ref oed_formulation) and basic ODE modeling.
+#
+# The nominal vector is `p = [θ₁, θ₂, θ₃]`. All three parameters are estimated but
+# fixed as design inputs; only measurement weights are optimized. We use no
+# physical control or shooting resets, hence no shooting matching equalities.
+#
+# ComponentArrays supplies packing; Optimization/OptimizationMOI and Ipopt solve
+# the continuous relaxation; CairoMakie plots event weights. A forward OED solve
+# itself needs none of those optional optimization/plotting packages.
 using CorleoneOED, LuxCore, Random, OrdinaryDiffEqTsit5, LinearAlgebra
 using Optimization, OptimizationMOI, Ipopt, ComponentArrays, CairoMakie
 using SymbolicIndexingInterface: parameter_values_at_time, parameter_index
@@ -19,6 +43,13 @@ oed = OEDLayer(
 )
 ps, st = LuxCore.setup(Xoshiro(1), oed);
 
+# ## Solve the relaxed design
+# Physical parameters remain fixed. Each candidate time has a weight in `[0,1]`;
+# the total weight is bounded by six. Fractional weights are allowed in this solve.
+# Unlike a continuous density, this budget counts event weights rather than time.
+# The first point at `0.0` is supported even though this model's state sensitivity
+# is zero there; endpoint measurements are not implicitly removed. `DCriterion`
+# returns `1/det(F)`, without a logarithm or dimension normalization.
 optprob = OptimizationProblem(oed, DCriterion(); ps, st, M = [6.0])
 result = solve(
     optprob, Ipopt.Optimizer(); tol = 1.0e-8,
@@ -36,6 +67,8 @@ optimal_budget = only(sampling_sums(oed, trajectory))
 @assert isapprox(result.objective, DCriterion()(F); rtol = 1.0e-5)
 (; termination = result.retcode, objective = result.objective, budget = optimal_budget)
 
+# Evaluate weights from the current parameter schedule at actual event times.
+# The saved augmented states contain sensitivities/information, not weight histories.
 weights = [
     parameter_values_at_time(trajectory, trajectory, t)[parameter_index(trajectory, :sample)]
         for t in measurement_points
@@ -45,16 +78,22 @@ axis = CairoMakie.Axis(figure[1, 1]; xlabel = "Time", ylabel = "Measurement weig
 scatter!(axis, measurement_points, weights)
 figure
 
+# These are the optimized relaxed weights at the 19 candidate times. A point near
+# one is a heavily weighted measurement; fractional values are not rounded here.
+#
+# !!! warning "Local, relaxed optimum"
+#     Successful local solver termination and feasible budgets do not prove a
+#     globally optimal integer design.
+#
+# ## Integer sampling decisions
+# To require binary selections, construct the problem below and choose an
+# integer-capable optimizer. Ipopt solves the continuous relaxation only.
 integer_problem = OptimizationProblem(
     oed, DCriterion(); ps, st, M = [6.0], integer_weights = true
 );
 @assert sum(integer_problem.int) == length(measurement_points)
 
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)
+# !!! note "Solving the integer problem"
+#     This creates a binary-weight problem description but does not solve it.
+#     Passing the integer mask to a continuous solver does not enforce binary
+#     choices; use a mixed-integer solver instead.

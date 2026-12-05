@@ -1,3 +1,25 @@
+# ---
+# title: Multistage Lotka–Volterra with a third species
+# description: Optimize fishing intensity across two stages; a third species enters at the switch
+# id: lotka_multistage
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# This example splits the
+# [Lotka–Volterra fishing problem](https://mintoc.de/index.php?title=Lotka_Volterra_fishing_problem)
+# into two stages. The first stage optimizes the classic two-species fishery on
+# ``[0, 12]``. At ``t = 12`` a third species (a superpredator) is introduced, and
+# the second stage optimizes the three-species system on ``[12, 24]``.
+#
+# !!! info "What you will learn"
+#     How to compose several [`ShootingLayer`](@ref)s with the [`Stages`](@ref)
+#     container and connect them by a [`StageTransition`](@ref). The example builds
+#     on the [fishing tutorial](@ref lotka_fishing).
+
+# ## [Setup](@id lotka_ms_setup)
+
 using Corleone
 
 using LuxCore
@@ -11,6 +33,22 @@ using ForwardDiff
 using CairoMakie
 Makie.inline!()
 
+# ## Dynamics
+
+# The first two states are prey and predator populations; the fishing control `v`
+# enters both equations. The third state accumulates the squared deviations of the
+# populations from one. The stage duration ``T`` scales the right-hand side, so
+# both stages live on the normalized time ``\tau \in [0, 1]``:
+#
+# ```math
+# \begin{aligned}
+# \dot{x} &= T(x-xy-c_1vx), & \dot{y} &= T(-y+xy-c_2vy),\\
+# \dot{J}_1 &= T\bigl((x-1)^2+(y-1)^2\bigr), & 0&\le v\le1.
+# \end{aligned}
+# ```
+#
+# The parameter vector of the first stage is `p = [T, v, c₁, c₂]`.
+
 function lotka_two_species(du, u, p, t)
     x, y, cost = u
     T, v, c₁, c₂ = p
@@ -19,6 +57,11 @@ function lotka_two_species(du, u, p, t)
     du[3] = T * ((x - 1.0)^2 + (y - 1.0)^2)
     return nothing
 end
+
+# In the second stage the superpredator ``x_3`` preys on the predator. With
+# ``\dot{x}_3 = T x_3 (y - x_3 - c_3 v)`` the triple ``(1, 1, 1)`` is a steady
+# state at ``v = 0``. The cost accumulator continues from the first stage and adds
+# the third species' deviation. Its parameter vector is `p = [T, v, c₁, c₂, c₃]`.
 
 function lotka_three_species(du, u, p, t)
     x, y, x3, cost = u
@@ -42,6 +85,12 @@ prob2 = ODEProblem(
     abstol = 1.0e-10, reltol = 1.0e-9
 )
 
+# ## Defining the Stages
+
+# The stage duration and the catch coefficients are `Constant` (the third species
+# enters exactly at ``t = 12``). Each stage has its own piecewise-constant fishing
+# control on 100 intervals of the normalized horizon.
+
 cgrid = collect(0.01:0.01:0.99)
 function stage_parameters(T, n_parameters)
     return (
@@ -59,6 +108,9 @@ stage2 = ShootingLayer(
     prob2, Tsit5(), stage_parameters(T2, 5)...; controls = [2], quadratures = [4]
 )
 
+# At ``t = 12`` the populations and the accumulated cost are carried over and the
+# third species is introduced with population ``\eta = 0.5``.
+
 transition = StageTransition(
     (traj, _) -> begin
         xf = last(traj.u)
@@ -67,6 +119,13 @@ transition = StageTransition(
 )
 stages = Stages(stage1, transition, stage2)
 
+# !!! note "Stage naming"
+#     `Stages` names its entries `stage_1`, `stage_2`, … in order, transitions
+#     included. Here the shooting layers are `stage_1` and `stage_3`.
+
+# ## The Optimization Problem
+
+# Minimize the terminal accumulated cost of the final stage.
 optprob = OptimizationProblem(
     stages, AutoForwardDiff(), Val(:ComponentArrays);
     loss = :u₄,
@@ -78,6 +137,11 @@ uopt = solve(
     max_iter = 1000, print_level = 0
 )
 @assert successful_retcode(uopt)
+
+# ## Results
+
+# Fishing concentrates on the first stage: the two-species fishery is cheaper to
+# exploit before the costly third species must be driven toward one.
 
 ps, st = LuxCore.setup(Random.default_rng(), stages)
 ps_opt = uopt + zero(ComponentArray(ps))
@@ -91,6 +155,11 @@ v2 = Vector(ps_opt.stage_3.parameter.parameters.p₂.parameter.ps)
     active_intervals_stage_1 = "$(count(>(0.01), v1)) / $(length(v1))",
     active_intervals_stage_2 = "$(count(>(0.01), v2)) / $(length(v2))",
 )
+
+# ### Simulating and Plotting
+
+# The trajectories are sparsely sampled for efficiency. Remake the layers with
+# densely sampled trajectories for plotting.
 
 stage1_dense = ShootingLayer(
     remake(prob1, saveat = 0.001), Tsit5(), stage_parameters(T1, 4)...;
@@ -111,6 +180,8 @@ t2 = T1 .+ T2 .* traj2_dense.t
 u1 = reduce(hcat, traj_stage1.u)
 u2 = reduce(hcat, traj2_dense.u)
 
+# The control is piecewise constant on `cgrid`; resample it on the dense
+# trajectory time so it can be drawn as a stair plot.
 switch_times = vcat(T1 .* cgrid, T1 .+ T2 .* cgrid)
 v_series = vcat(v1, v2)
 v_full = v_series[
@@ -147,12 +218,3 @@ function plot_lotka(u1, t1, u2, t2, v_full)
 end
 
 plot_lotka(u1, t1, u2, t2, v_full)
-
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)

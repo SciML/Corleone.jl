@@ -1,9 +1,40 @@
+# ---
+# title: EGF signaling across stimulation doses
+# description: Fit a published EGFR–Akt–S6 signaling model to six EGF doses with shared observation gains.
+# category: parameter_estimation
+# id: inverse_egf_signaling
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# Fujita et al. (2010) stimulated PC12 cells with step doses of epidermal growth
+# factor (EGF) and measured phosphorylated EGFR, Akt, and S6 over one hour
+# ([Sci. Signal. 3, ra56](https://doi.org/10.1126/scisignal.2000810)). This example
+# fits their mass-action model to the six step doses. All doses share the rate
+# constants, the total EGFR amount, and one unknown gain per measured quantity.
+#
+# The measurements, noise levels, and published parameter values come from the
+# `Fujita_SciSignal2010` problem of the
+# [PEtab benchmark collection](https://github.com/Benchmarking-Initiative/Benchmark-Models-PEtab)
+# (BSD 3-Clause License). The measurements are rounded to four significant digits.
+#
+# !!! info "What you will learn"
+#     How to fit a realistic signaling model with experiment-specific `Constant`
+#     inputs, shared observation gains, and log-scale parameters, and how to check
+#     which parameters the data can actually identify.
 using Corleone: SciMLBase
 using CorleoneInverse, ComponentArrays, CairoMakie, ForwardDiff, LinearAlgebra
 using Optimization, OptimizationLBFGSB, OrdinaryDiffEqRosenbrock
 using SymbolicIndexingInterface: SymbolCache
 using TransformVariables: asℝ₊, TVScale
 
+# ## Reaction network
+# EGF binds EGFR (k₁, k₂), and the complex phosphorylates the receptor (k₁₂).
+# Phosphorylated EGFR binds Akt (k₃, k₄) and phosphorylates it (k₅). Phosphorylated
+# Akt binds S6 (k₇, k₈) and phosphorylates it (k₉). Dephosphorylation and
+# degradation are first order (k₆, k₁₀, k₁₁). EGFR is produced and degraded at
+# the turnover rate. The last parameter is the EGF dose, held constant during a step.
 function egf_signaling!(du, u, p, t)
     EGFR, pEGFR, pEGFR_Akt, Akt, pAkt, S6, pAkt_S6, pS6, EGF_EGFR = u
     k₁, k₂, k₃, k₄, k₅, k₆, k₇, k₈, k₉, k₁₀, k₁₁, k₁₂, turnover, EGF = p
@@ -36,6 +67,9 @@ problem = ODEProblem(
     u0, (0.0, 3600.0), [published_rates; 0.0]; abstol = 1.0e-9, reltol = 1.0e-9
 )
 
+# ## Measurements
+# Rows are the sampling times in seconds and columns the EGF doses in ng/mL.
+# Each quantity has its own noise level per sample.
 times = [0.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0]
 doses = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
 y_pAkt = [
@@ -99,6 +133,13 @@ y_pS6 = [
     0.035 0.025 0.075 0.08 0.08 0.07
 ]
 
+# ## Identifiable parameters
+# The measurements constrain several parameters only in combination. The total
+# Akt and S6 amounts trade off against the pAkt and pS6 gains, reaction 2 is in
+# rapid equilibrium so only k₃ / k₄ matters, and pS6 stays far below the S6 pool,
+# so k₉ only enters through its product with the pS6 gain. Keep the totals of
+# Akt and S6 and the rates k₄ and k₉ at their published values. Fit the other
+# eleven rates and the EGFR total on a log₁₀ scale.
 log10_scale = asℝ₊ ∘ TVScale(log(10.0))
 fitted = setdiff(1:13, [4, 9])
 rates = Tunable(fitted; default = published_rates[fitted], transform = log10_scale) => nothing
@@ -107,6 +148,13 @@ egfr_total = Tunable(
     [1]; kind = Val(:variable), default = [published_totals.EGFR], transform = log10_scale
 ) => [0.0]
 
+# !!! tip "Fixing non-identifiable parameters"
+#     Keeping parameters `Constant` is the simplest way to remove directions the
+#     data cannot resolve. Switching them back to `Tunable` is a one-word change.
+
+# Each dose is an experiment with its own EGF level, a `Constant` annotation of
+# the last parameter. The three observation expressions read the current states
+# and a gain shared by all doses.
 function dose_experiment(j)
     observations = (
         :(gain_pAkt * (pAkt + pAkt_S6)) => (times, y_pAkt[:, j], σ_pAkt[:, j]),
@@ -121,6 +169,8 @@ experiments = Experiments(
     experiments = NamedTuple{names}(map(dose_experiment, eachindex(doses)))
 )
 
+# The gains are not ODE parameters. They enter only the observations, so they are
+# declared as named `observation_parameters` of the model.
 gains = map(gain -> Tunable(; default = gain, transform = log10_scale), published_gains)
 shooting = ShootingLayer(problem, Rodas5P())
 model = CorleoneDynamicOptProblem(
@@ -130,6 +180,8 @@ model = CorleoneDynamicOptProblem(
     )
 )
 
+# The objective is the sum of squared weighted residuals. Add the Gaussian
+# normalization to compare with the negative log-likelihood reported for the benchmark.
 q, reconstruct = pack(default_vectorizer(), model.ps)
 σ = vcat(vec(σ_pAkt), vec(σ_pEGFR), vec(σ_pS6))
 function negative_log_likelihood(x)
@@ -138,16 +190,24 @@ function negative_log_likelihood(x)
 end
 negative_log_likelihood(q)
 
+# The singular values of the weighted residual Jacobian measure how strongly the
+# data constrain each direction in log₁₀ coordinates. With the four parameters
+# above also fitted, the smallest singular values drop below 10⁻³.
 singular_values = svdvals(ForwardDiff.jacobian(x -> residual(model, reconstruct(x)), q))
 @assert minimum(singular_values) > 1.0e-2
 round.(singular_values; sigdigits = 3)
 
+# Gains only scale their own quantity. The residual Jacobian pattern therefore
+# has one column per gain with entries only in that quantity's 48 rows.
 ids = reconstruct(collect(1:length(q)))
 gain_columns = [ids.evaluation.gain_pAkt, ids.evaluation.gain_pEGFR, ids.evaluation.gain_pS6]
 pattern = residual_jacobian_sparsity(model)
 @assert vec(sum(pattern[:, gain_columns]; dims = 1)) ==
     fill(length(times) * length(doses), 3)
 
+# ## Fit
+# Start every coordinate 0.3 decades away from its published value, alternating
+# the direction, and fit with bounded quasi-Newton steps.
 start = q .+ [isodd(i) ? 0.3 : -0.3 for i in eachindex(q)]
 optimization = SciMLBase.remake(OptimizationProblem(model, AutoForwardDiff()); u0 = start)
 fit = solve(optimization, LBFGSB(); maxiters = 1000)
@@ -160,8 +220,17 @@ fit = solve(optimization, LBFGSB(); maxiters = 1000)
     nll_fit = negative_log_likelihood(fit.u),
 )
 
+# The fit slightly improves on the published likelihood.
 estimate = ParameterEstimate(model, fit.u)
 
+# !!! note "Wide confidence intervals are informative"
+#     Several coordinates, such as the EGFR total and the pEGFR gain, have
+#     confidence intervals spanning orders of magnitude. Their fitted values can
+#     differ from the published ones without changing the predictions.
+
+# ## Fitted responses
+# The fitted trajectories hold the parameter values each dose used. Re-solve with
+# them on a fine grid to draw smooth responses next to the data.
 fitted_ps = reconstruct(fit.u)
 trajectories, _ = shooting(experiments, fitted_ps.shooting, model.st)
 fine = [0.0:0.5:10.0; 15.0:5.0:3600.0]
@@ -190,12 +259,3 @@ for (column, (label, observe, y, noise)) in enumerate(signals)
 end
 Legend(figure[2, 1:3], content(figure[1, 1]); orientation = :horizontal, framevisible = false)
 figure
-
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)

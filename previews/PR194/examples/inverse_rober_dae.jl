@@ -1,3 +1,20 @@
+# ---
+# title: Robertson DAE parameter estimation
+# description: Estimate two positive rates in a stiff differential-algebraic reaction model.
+# category: parameter_estimation
+# id: inverse_rober_dae
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# ---
+
+# Robertson's stiff reaction kinetics couple two differential equations to mass
+# conservation, giving a differential-algebraic equation (DAE). The rate ``k_2`` is
+# known, while ``k_1`` and ``k_3`` are estimated in logarithmic coordinates.
+#
+# !!! info "What you will learn"
+#     How to fit a subset of the parameters of a `DAEProblem` and keep the others
+#     `Constant`, using symbols instead of indices.
 using Corleone: SciMLBase
 using CorleoneInverse, LuxCore, ComponentArrays, NonlinearSolve, StableRNGs
 using OrdinaryDiffEqBDF, OrdinaryDiffEqNonlinearSolve, CairoMakie, LinearAlgebra
@@ -21,6 +38,8 @@ prob = DAEProblem(
     initializealg = BrownFullBasicInit(), abstol = 1.0e-9, reltol = 1.0e-9
 )
 
+# The dynamics span many time scales, so the measurement times are spaced
+# logarithmically.
 t = exp.(range(log(1.0e-9), log(500.0); length = 25))
 t[end] = last(prob.tspan)
 truth = solve(prob, DFBDF(); saveat = t)
@@ -29,6 +48,9 @@ truth = solve(prob, DFBDF(); saveat = t)
 y = reduce(hcat, truth.u) .+ σ .* randn(rng, 3, length(t))
 data = Experiment((i => (t, y[i, :], σ) for i in 1:3)...)
 
+# ## Fit two of the three rates
+# The `SymbolCache` lets us refer to parameters by name. `k2` is `Constant` at its
+# true value; the two other rates start from perturbed guesses.
 layer = ShootingLayer(
     prob, DFBDF(),
     Tunable(:k1; default = 0.06, transform = asℝ₊) => nothing,
@@ -43,8 +65,12 @@ estimate = ParameterEstimate(model, fit.u)
 @assert isapprox(estimate.x, p_true[[1, 3]]; rtol = 0.1)
 estimate
 
+# The correlation matrix shows how strongly the two estimates are coupled.
 correlation = estimate.covariance ./ (estimate.std_errors * estimate.std_errors')
 
+# !!! tip "Stiff problems"
+#     Choose a stiff DAE solver such as `DFBDF` and tight tolerances. The
+#     derivatives are propagated through the implicit solver automatically.
 _, reconstruct = pack(default_vectorizer(), ps)
 trajectory, _ = layer(data, reconstruct(fit.u), experiment_state(layer, data, st))
 figure = Figure()
@@ -62,11 +88,8 @@ end
 axislegend(axis)
 figure
 
-        using Pkg
-        Pkg.status()
-
-        using InteractiveUtils
-        InteractiveUtils.versioninfo()
-
-        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)
+# ## Acknowledgements
+#
+# This example is adapted from Christoph Plate
+# ([@chplate](https://github.com/chplate))'s example in
+# [Corleone.jl PR #168](https://github.com/SciML/Corleone.jl/pull/168).
