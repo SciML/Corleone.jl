@@ -7,6 +7,7 @@ Most examples adapt the models and workflows contributed by **Christoph Plate
 
 | Example | Workflow |
 | --- | --- |
+| [Published PEtab measurements](petab_boehm/main.jl) | Read the Boehm STAT5 PEtab 2 tables with CSV/DataFrames, fit six kinetic rates, and export predictions. |
 | [Lotka–Volterra](lotka_plain/main.jl) | Fit four positive rates, report uncertainties, and use NonlinearSolve or Ipopt. |
 | [Profile likelihoods](likelihood_profile/main.jl) | Profile a transformed rate, reoptimize a fitted control, and compare profile and asymptotic intervals. |
 | [Joint Lotka–Volterra experiments](lotka_multiexperiment/main.jl) | Share rates across different initial conditions and warm-start a joint fit. |
@@ -27,6 +28,16 @@ environment. This also works on Julia 1.10, which predates `[sources]` support.
 julia --project=lib/CorleoneInverse/examples -e 'using Pkg; Pkg.develop([Pkg.PackageSpec(path="."), Pkg.PackageSpec(path="lib/CorleoneInverse"), Pkg.PackageSpec(path="lib/CorleoneOED")]); Pkg.instantiate()'
 julia --project=lib/CorleoneInverse/examples lib/CorleoneInverse/examples/lotka_plain/main.jl
 ```
+
+The PEtab tutorial can be run with:
+
+```sh
+julia --project=lib/CorleoneInverse/examples lib/CorleoneInverse/examples/petab_boehm/main.jl
+```
+
+It uses bundled, unmodified TSV tables from a pinned benchmark revision and
+requires no download. The six kinetic rates are fitted with the published noise
+standard deviations fixed.
 
 The scripts return CairoMakie figures and print fitted values or uncertainty
 statistics. The OED and UDE examples perform several optimization runs.

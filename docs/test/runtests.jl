@@ -81,6 +81,21 @@ function outputs(directory, name; figure = "png")
     return directory
 end
 
+# Merges can combine identical TOML keys without a conflict; Pkg then refuses
+# to load the environment, even if no test group uses it.
+@testset "Project files parse" begin
+    root = dirname(DOCS)
+    projects = String[]
+    for (dir, dirs, files) in walkdir(root)
+        filter!(d -> !startswith(d, "."), dirs)
+        "Project.toml" in files && push!(projects, joinpath(dir, "Project.toml"))
+    end
+    @test joinpath(root, "lib", "CorleoneInverse", "examples", "Project.toml") in projects
+    for project in projects
+        @test TOML.tryparsefile(project) isa Dict
+    end
+end
+
 @testset "Profile tutorial imports SciMLBase from its owner" begin
     source = joinpath(dirname(DOCS), "lib", "CorleoneInverse", "examples", "likelihood_profile", "main.jl")
     @test "using SciMLBase: successful_retcode" in readlines(source)
