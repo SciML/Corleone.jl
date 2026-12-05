@@ -1,5 +1,14 @@
-# # Experiment-local annotations
-#
+# ---
+# title: Experiment-local annotations
+# description: Fit a shared rate and local initial values with fixed experiment-specific controls.
+# category: parameter_estimation
+# id: inverse_experiment_layers
+# julia: "1.10"
+# notebook: false
+# generate_cover: false
+# cover_figure: false
+# ---
+
 # Two experiments observe the same first-order process
 #
 # ```math

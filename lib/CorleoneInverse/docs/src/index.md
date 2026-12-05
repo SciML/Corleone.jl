@@ -71,6 +71,12 @@ covariance to their null space.
   method, and confidence intervals by mapping their endpoints from internal
   coordinates.
 
+[`beale_joint_confidence`](@ref) supplements these marginal intervals with
+sampled joint confidence regions. It evaluates candidate parameter combinations
+against an F-distribution-based residual threshold; pairwise samples can be
+visualized with [`plot_beale_pairs`](@ref) when a Makie backend such as CairoMakie
+is loaded.
+
 !!! note "Assumptions"
     The estimate is a local, linearized approximation. It assumes an interior
     optimum, away from active inequalities and parameter bounds. With priors, it
@@ -90,6 +96,8 @@ covariance to their null space.
 
 - [Lotka–Volterra estimation](@ref inverse_lotka_plain): positive parameters and
   uncertainty estimates.
+- [Published PEtab measurements](@ref inverse_petab_boehm): importing PEtab
+  tables as DataFrames and fitting published signaling data.
 - [Joint Lotka–Volterra experiments](@ref inverse_lotka_multiexperiment): shared
   parameters across experiments.
 - [Controls from experimental design](@ref inverse_lotka_oed_control): estimation
