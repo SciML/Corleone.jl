@@ -7,6 +7,8 @@ Observations, experiments, predictions, and residuals are documented in the
 ParameterEstimate
 beale_joint_confidence
 plot_beale_pairs
+profile_likelihood
+ProfileLikelihoodResult
 mean_squared_residual
 residual_jacobian_sparsity
 CorleoneDynamicOptProblem(::ShootingLayer, ::CorleoneInverse.Experiments, ::Vararg{Any})

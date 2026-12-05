@@ -9,6 +9,7 @@ Most examples adapt the models and workflows contributed by **Christoph Plate
 | --- | --- |
 | [Published PEtab measurements](petab_boehm/main.jl) | Read the Boehm STAT5 PEtab 2 tables with CSV/DataFrames, fit six kinetic rates, and export predictions. |
 | [Lotka–Volterra](lotka_plain/main.jl) | Fit four positive rates, report uncertainties, and use NonlinearSolve or Ipopt. |
+| [Profile likelihoods](likelihood_profile/main.jl) | Profile a transformed rate, reoptimize a fitted control, and compare profile and asymptotic intervals. |
 | [Joint Lotka–Volterra experiments](lotka_multiexperiment/main.jl) | Share rates across different initial conditions and warm-start a joint fit. |
 | [OED-designed controls](lotka_oed_control/main.jl) | Design a fishing input and fit with the resulting control schedule fixed. |
 | [Multiple shooting](multiple_shooting/main.jl) | Fit an interior state and model rates subject to continuity equalities. |

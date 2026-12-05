@@ -68,6 +68,7 @@ makedocs(
             "Parameter estimation" => [
                 "Lotka–Volterra parameter estimation" => "examples/inverse_lotka_plain.md",
                 "Published PEtab measurements" => "examples/inverse_petab_boehm.md",
+                "Profile likelihoods with fitted controls" => "examples/inverse_likelihood_profile.md",
                 "Joint Lotka–Volterra experiments" => "examples/inverse_lotka_multiexperiment.md",
                 "Experiment-local annotations" => "examples/inverse_experiment_layers.md",
                 "Controls from experimental design" => "examples/inverse_lotka_oed_control.md",

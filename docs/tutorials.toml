@@ -58,6 +58,10 @@ source = "lib/CorleoneInverse/examples/petab_boehm/main.jl"
 name = "inverse_petab_boehm"
 
 [[tutorials]]
+source = "lib/CorleoneInverse/examples/likelihood_profile/main.jl"
+name = "inverse_likelihood_profile"
+
+[[tutorials]]
 source = "lib/CorleoneInverse/examples/lotka_multiexperiment/main.jl"
 name = "inverse_lotka_multiexperiment"
 
