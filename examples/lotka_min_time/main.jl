@@ -96,7 +96,7 @@ uopt = solve(
     tol = 1.0e-8, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
 )
-@assert successful_retcode(uopt)
+@assert successful_retcode(uopt) #hide
 
 # Reconstruct the optimized parameters. The trajectory stores every parameter as
 # a time series, so the horizon and the control can be read by symbol.

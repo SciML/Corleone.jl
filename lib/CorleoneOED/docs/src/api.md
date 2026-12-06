@@ -1,7 +1,7 @@
 # [API reference](@id oed_api)
 
 The entries below document OED-owned APIs and OED-specific methods of shared
-functions. Re-exported Corleone and Symbolics APIs retain their own documentation.
+functions. Re-exported Corleone and [Symbolics](https://docs.sciml.ai/Symbolics/stable/) APIs retain their own documentation.
 See the [design guide](@ref oed_designs) for links to the shared Corleone manual.
 The shared optimization helpers include `constraint_jacobian_sparsity` and
 `lagrangian_hessian_sparsity` for supported shooting problems.

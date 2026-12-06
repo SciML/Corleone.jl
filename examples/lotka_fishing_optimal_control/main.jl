@@ -85,7 +85,7 @@ layer = ShootingLayer(
 #     a coefficient into an unknown simply by swapping `Constant` for `Tunable`.
 
 # Minimize the terminal accumulated cost. `OptimizationProblem` applies the
-# control bounds from the annotation and uses ForwardDiff for gradients.
+# control bounds from the annotation and uses [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) for gradients.
 dynprob = CorleoneDynamicOptProblem(layer, :(u₃(12.0)))
 opt = OptimizationProblem(dynprob, AutoForwardDiff(); function_kwargs = (;))
 uopt = solve(
@@ -93,7 +93,7 @@ uopt = solve(
     tol = 1.0e-6, hessian_approximation = "limited-memory",
     max_iter = 300, print_level = 0
 )
-@assert successful_retcode(uopt)
+@assert successful_retcode(uopt) #hide
 (; retcode = uopt.retcode, objective = uopt.objective)
 
 # Reconstruct the optimized parameters and plot the trajectory.
@@ -202,7 +202,7 @@ ms_uopt = solve(
     tol = 1.0e-6, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
 )
-@assert successful_retcode(ms_uopt)
+@assert successful_retcode(ms_uopt) #hide
 (; retcode = ms_uopt.retcode, objective = ms_uopt.objective)
 
 # Reconstruct the optimized parameters and plot the trajectory.

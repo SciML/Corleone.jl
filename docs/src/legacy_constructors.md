@@ -10,7 +10,7 @@ deprecation message and returns native annotations or a `ShootingLayer`:
 | `MultipleShootingLayer(problem, algorithm, points...; ...)` | `ShootingLayer` | Scheduled variable annotations and `ensemblealg` |
 | `MultipleShootingLayer(layer, points...; ...)` | `ShootingLayer` | Extend the layer's variable schedules |
 
-The returned layers use the new Lux parameter/state layout and return
+The returned layers use the new [Lux](https://lux.csail.mit.edu/stable/) parameter/state layout and return
 `(trajectory, state)`. Initial-state matching residuals live in
 `trajectory.residuals`. These functions do not restore legacy fields or support
 using their names as types in dispatch or `isa` checks.

@@ -44,14 +44,14 @@ Each block works on its own copies of the activity and lookup caches. Beyond tha
 
 - Treat grids and numerical buffers as read-only during a call, and make model
   functions and callbacks safe to call concurrently.
-- Concurrent calls of the same layer need separate Lux states, even if execution
+- Concurrent calls of the same layer need separate [Lux](https://lux.csail.mit.edu/stable/) states, even if execution
   falls back to serial solving.
 - The returned Lux state is that of the last block, so its caches can differ from a
   serial run; see [changing a schedule](@ref schedule_changes) to refresh them.
 
 For distributed execution, start the workers with the intended project and load
 Corleone, the solver, and the model functions on every worker. Workers receive
-serialized copies of the inputs. **ForwardDiff** additionally needs the objective to
+serialized copies of the inputs. **[ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/)** additionally needs the objective to
 be a named function or callable type defined on every worker: anonymous functions
 can change type during serialization and cause tag-ordering errors.
 

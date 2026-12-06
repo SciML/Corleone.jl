@@ -13,7 +13,7 @@
 # stimulation. We fit their eight-state reaction model to 48 measurements of
 # three relative observables, sampled from 0 to 240 minutes.
 #
-# The input files are the unmodified PEtab 2 tables from the
+# The input files are the unmodified [PEtab](https://petab.readthedocs.io/en/latest/) 2 tables from the
 # [PEtab benchmark collection](https://github.com/PEtab-dev/petab-benchmark-problems/tree/49900951a5594a757ad5e651684c7f0a59272881/problems/Boehm_JProteomeRes2014/v2).
 # Copies at that fixed revision are bundled with this script, so running the
 # tutorial needs no network connection. See `data/README.md` for provenance.
@@ -22,7 +22,7 @@
 #     Read real PEtab measurements into a DataFrame, resolve noise references,
 #     map observable IDs to Julia callbacks, fit a stiff model, and export the
 #     fitted observables with the same IDs.
-using SciMLBase: successful_retcode
+using SciMLBase: successful_retcode #hide
 using CorleoneInverse, CSV, DataFrames, LuxCore, Random
 using OrdinaryDiffEqRosenbrock, Optimization, OptimizationLBFGSB, CairoMakie
 using SymbolicIndexingInterface: parameter_values
@@ -30,20 +30,20 @@ using SymbolicIndexingInterface: parameter_values
 # ## Read the measurement and parameter tables
 # `pkgdir` also locates the bundled files when this script runs from the generated
 # documentation page. To use your own PEtab file, replace `measurement_file` with
-# its path. CSV.jl reads the tab-separated file; the Corleone extension handles
+# its path. [CSV.jl](https://csv.juliadata.org/stable/) reads the tab-separated file; the Corleone extension handles
 # the DataFrame after the explicit preparation below.
 data_dir = joinpath(pkgdir(CorleoneInverse), "examples", "petab_boehm", "data")
 measurement_file = joinpath(data_dir, "measurements.tsv")
 measurements = CSV.read(measurement_file, DataFrame; delim = '\t')
 parameter_table = CSV.read(joinpath(data_dir, "parameters.tsv"), DataFrame; delim = '\t')
 nominal = Dict(row.parameterId => row.nominalValue for row in eachrow(parameter_table))
-@assert nrow(measurements) == 48
+@assert nrow(measurements) == 48 #hide
 first(measurements, 5)
 
 # Empty `experimentId` cells mean "use the model as is" in PEtab 2. This dataset
 # has one such experiment, which we name `boehm` for Corleone's named container.
 # The original measurement file stays unchanged.
-@assert all(ismissing, measurements.experimentId)
+@assert all(ismissing, measurements.experimentId) #hide
 measurements.experimentId = fill("boehm", nrow(measurements))
 
 # `noiseParameters` contains parameter IDs, rather than standard deviations.
@@ -105,19 +105,11 @@ end
 observable_maps = (
     pSTAT5A_rel = pSTAT5A, pSTAT5B_rel = pSTAT5B, rSTAT5A_rel = rSTAT5A,
 )
-
-# Check the three maps against independently evaluated observables.tsv formulas
-# at an explicit eight-state probe, before asking an optimizer to fit anything.
-# These are formula reference values, not additional experimental measurements.
-reference_state = [90.0, 65.0, 12.0, 8.0, 6.0, 5.0, 7.0, 9.0]
-reference_observations = (
-    pSTAT5A_rel = 58.743895124667979,
-    pSTAT5B_rel = 28.127437748418171,
-    rSTAT5A_rel = 22.422024341277389,
-)
-for id in keys(observable_maps)
-    @assert isapprox(observable_maps[id](reference_state, nothing, 0.0), reference_observations[id]; rtol = 1.0e-12)
-end
+## Check the maps against independently evaluated observables.tsv formulas at an #hide
+## eight-state probe; these are formula reference values, not measurements. #hide
+reference_state = [90.0, 65.0, 12.0, 8.0, 6.0, 5.0, 7.0, 9.0] #hide
+reference_observations = (pSTAT5A_rel = 58.743895124667979, pSTAT5B_rel = 28.127437748418171, rSTAT5A_rel = 22.422024341277389) #hide
+@assert all(isapprox(observable_maps[id](reference_state, nothing, 0.0), reference_observations[id]; rtol = 1.0e-12) for id in keys(observable_maps)) #hide
 
 # ## Import the DataFrame and fit the kinetic rates
 # No measurements are generated or averaged. The named tuple returned by the
@@ -128,7 +120,7 @@ data = experiments_from_dataframe(
     measurements;
     observables = observable_maps, initial_states = (boehm = u0,)
 )
-@assert n_observations(data) == nrow(measurements)
+@assert n_observations(data) == nrow(measurements) #hide
 
 rate_ids = [
     "log10_Epo_degradation_BaF3", "log10_k_exp_hetero", "log10_k_exp_homo",
@@ -156,10 +148,10 @@ optimization = OptimizationProblem(model, AutoForwardDiff())
 _, reconstruct = pack(default_vectorizer(), model.ps)
 initial_objective = optimization_objective(model)
 fit = solve(optimization, LBFGSB(); maxiters = 1000)
-@assert successful_retcode(fit)
+@assert successful_retcode(fit) #hide
 fitted_objective = optimization_objective(model, reconstruct(fit.u))
-@assert fitted_objective < initial_objective / 2
-@assert fitted_objective < 1.1 # Reference quality: published noise-scaled MSE is approximately one.
+@assert fitted_objective < initial_objective / 2 #hide
+@assert fitted_objective < 1.1 #hide
 summary = (retcode = fit.retcode, initial_objective, fitted_objective, measurements = n_observations(data))
 @show summary
 

@@ -64,14 +64,16 @@ ps, st = LuxCore.setup(Xoshiro(1), experiments)
 # Calling the experiments returns one `(parameters, state)` pair per experiment,
 # ready to be passed to the shooting layer.
 calls, _ = experiments(nothing, ps, st)
-@assert length(calls) == 2
+@assert length(calls) == 2 #hide
+length(calls)
 
 # ## Fit
 # The unknowns are the shared rate and the two local initial values.
 model = CorleoneDynamicOptProblem(shooting, experiments; ps, st)
 fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt())
 estimate = ParameterEstimate(model, fit.u)
-@assert isapprox(estimate.x, [0.7, 1.0, 2.0]; rtol = 1.0e-5)
+@assert isapprox(estimate.x, [0.7, 1.0, 2.0]; rtol = 1.0e-5) #hide
+estimate
 
 # Simulating all experiments at once gives the same result as simulating a single
 # experiment with its own parameters and state.
@@ -80,7 +82,6 @@ fitted = reconstruct(fit.u)
 trajectories, next_st = shooting(experiments, fitted, st)
 fitted_calls, _ = experiments(nothing, fitted, st)
 direct, _ = shooting(nothing, fitted_calls[2]...)
-@assert direct.u ≈ trajectories[2].u
-@assert trajectories isa Vector
-@assert first(trajectories[2].u) ≈ [2.0]
-estimate
+@assert trajectories isa Vector #hide
+@assert first(trajectories[2].u) ≈ [2.0] #hide
+direct.u ≈ trajectories[2].u

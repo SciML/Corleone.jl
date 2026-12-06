@@ -67,7 +67,7 @@ n_weights = length(weights0)
 # decay rate.
 #
 # !!! note "What the closure captures"
-#     The closure only captures the network *structure*, its fixed Lux state, and
+#     The closure only captures the network *structure*, its fixed [Lux](https://lux.csail.mit.edu/stable/) state, and
 #     the number of weights. Every number in the model, including the decay rate,
 #     reaches the right-hand side through `p`.
 ude_rhs = let network = network, rebuild = rebuild, network_st = network_st, n = n_weights
@@ -93,7 +93,7 @@ first_only = Experiments(prob, weights, decay; experiments = (first = data_1,))
 ps_1, st_1 = LuxCore.setup(rng, first_only)
 model_1 = CorleoneDynamicOptProblem(shooting, first_only; ps = ps_1, st = st_1)
 fit_1 = solve(NonlinearLeastSquaresProblem(model_1), LevenbergMarquardt(); maxiters = 100)
-@assert all(isfinite, fit_1.resid)
+@assert all(isfinite, fit_1.resid) #hide
 mean_squared(r) = sum(abs2, r) / length(r)
 (; retcode = fit_1.retcode, mean_squared_residual = mean_squared(fit_1.resid))
 
@@ -110,7 +110,7 @@ ps, st = LuxCore.setup(rng, joint)
 _, reconstruct = pack(default_vectorizer(), ps)
 model = CorleoneDynamicOptProblem(shooting, joint; ps = reconstruct(fit_1.u), st)
 fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt(); maxiters = 100)
-@assert all(isfinite, fit.resid)
+@assert all(isfinite, fit.resid) #hide
 (; retcode = fit.retcode, mean_squared_residual = mean_squared(fit.resid))
 
 # ## L1 regularization through a prior
@@ -127,7 +127,7 @@ model_l1 = CorleoneDynamicOptProblem(
     shooting, regularized; ps = reconstruct(fit.u), st = st_l1
 )
 fit_l1 = solve(OptimizationProblem(model_l1, AutoForwardDiff()), LBFGSB(); maxiters = 100)
-@assert isfinite(fit_l1.objective)
+@assert isfinite(fit_l1.objective) #hide
 (; retcode = fit_l1.retcode, objective = fit_l1.objective, weight_norm = norm(fit_l1.u))
 
 # ## Compare trajectories and learned reaction terms

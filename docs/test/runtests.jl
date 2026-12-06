@@ -4,6 +4,8 @@
 using Test, TOML
 include("../tutorial_cache.jl")
 using .TutorialCache
+include("../package_links.jl")
+using .PackageLinks
 using .TutorialCache: local_packages, package_closure, imported_packages
 
 const DOCS = dirname(@__DIR__)
@@ -98,10 +100,42 @@ end
 
 @testset "Profile tutorial imports SciMLBase from its owner" begin
     source = joinpath(dirname(DOCS), "lib", "CorleoneInverse", "examples", "likelihood_profile", "main.jl")
-    @test "using SciMLBase: successful_retcode" in readlines(source)
+    @test any(startswith("using SciMLBase: successful_retcode"), readlines(source))
     project = TOML.parsefile(joinpath(DOCS, "examples", "Project.toml"))
     @test haskey(project["deps"], "SciMLBase")
     @test project["compat"]["SciMLBase"] == "3"
+end
+
+@testset "Hidden tutorial lines" begin
+    script = "# Fit\nfit = solve(problem)\n@assert successful_retcode(fit) #hide\nfit #hide\nfit\n"
+    @test Rendering.strip_hidden(script) == "# Fit\nfit = solve(problem)\nfit\n"
+    @test Rendering.strip_hidden("x = 1\ncheck(x) #hide") == "x = 1\n"
+    @test Rendering.strip_hidden("show(\"#hide\") # not hidden\n") == "show(\"#hide\") # not hidden\n"
+end
+
+@testset "Package links" begin
+    packages = load_packages()
+    @testset "$page" for page in documentation_pages()
+        text = read(joinpath(dirname(DOCS), page), String)
+        unlinked = unlinked_first_mentions(text, packages; literate = endswith(page, ".jl"))
+        @test isempty([(mention.package, mention.line) for mention in unlinked])
+    end
+
+    urls = Dict("Lux" => "https://lux.example/", "Optimization" => "https://opt.example/")
+    text = """
+    Lux layers and `Lux` code. Optimization.jl solves them, and Lux again.
+    [Optimization](https://opt.example/guide) is already linked.
+    """
+    @test [(m.package, m.linked) for m in package_mentions(text, urls; literate = false)] ==
+        [("Lux", false), ("Optimization", false), ("Lux", false), ("Optimization", true)]
+    @test startswith(
+        link_first_mentions(text, urls; literate = false),
+        "[Lux](https://lux.example/) layers and `Lux` code. [Optimization.jl](https://opt.example/) solves them, and Lux again."
+    )
+    script = "# ---\n# title: Lux\n# ---\n\n# ## Lux\n# A Lux model, see [`Lux`](@extref Lux).\nLux = 1\n"
+    @test [m.line for m in package_mentions(script, urls; literate = true)] == [6]
+    @test !isempty(unlinked_first_mentions("[the model](@extref Lux :std:doc:`index`) uses Lux.", urls; literate = false))
+    @test isempty(unlinked_first_mentions("[Lux](@extref Lux :std:doc:`index`) and Lux.", urls; literate = false))
 end
 
 @testset "Tutorial store" begin

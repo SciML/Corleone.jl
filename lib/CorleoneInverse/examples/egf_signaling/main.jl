@@ -194,7 +194,7 @@ negative_log_likelihood(q)
 # data constrain each direction in log₁₀ coordinates. With the four parameters
 # above also fitted, the smallest singular values drop below 10⁻³.
 singular_values = svdvals(ForwardDiff.jacobian(x -> residual(model, reconstruct(x)), q))
-@assert minimum(singular_values) > 1.0e-2
+@assert minimum(singular_values) > 1.0e-2 #hide
 round.(singular_values; sigdigits = 3)
 
 # Gains only scale their own quantity. The residual Jacobian pattern therefore
@@ -202,8 +202,9 @@ round.(singular_values; sigdigits = 3)
 ids = reconstruct(collect(1:length(q)))
 gain_columns = [ids.evaluation.gain_pAkt, ids.evaluation.gain_pEGFR, ids.evaluation.gain_pS6]
 pattern = residual_jacobian_sparsity(model)
-@assert vec(sum(pattern[:, gain_columns]; dims = 1)) ==
-    fill(length(times) * length(doses), 3)
+gain_entries = vec(sum(pattern[:, gain_columns]; dims = 1))
+@assert gain_entries == fill(length(times) * length(doses), 3) #hide
+gain_entries
 
 # ## Fit
 # Start every coordinate 0.3 decades away from its published value, alternating
@@ -211,8 +212,8 @@ pattern = residual_jacobian_sparsity(model)
 start = q .+ [isodd(i) ? 0.3 : -0.3 for i in eachindex(q)]
 optimization = SciMLBase.remake(OptimizationProblem(model, AutoForwardDiff()); u0 = start)
 fit = solve(optimization, LBFGSB(); maxiters = 1000)
-@assert SciMLBase.successful_retcode(fit)
-@assert negative_log_likelihood(fit.u) < negative_log_likelihood(q)
+@assert SciMLBase.successful_retcode(fit) #hide
+@assert negative_log_likelihood(fit.u) < negative_log_likelihood(q) #hide
 (;
     retcode = fit.retcode,
     nll_start = negative_log_likelihood(start),

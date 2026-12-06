@@ -136,7 +136,7 @@ uopt = solve(
     tol = 1.0e-8, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
 )
-@assert successful_retcode(uopt)
+@assert successful_retcode(uopt) #hide
 
 # ## Results
 

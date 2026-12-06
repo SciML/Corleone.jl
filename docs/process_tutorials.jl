@@ -90,6 +90,16 @@ function preprocess_script(content)
 end
 
 
+"""
+    strip_hidden(script)
+
+Remove the lines of a Literate script that end in `#hide`. Tutorials mark checks
+of their own results this way: the documentation build executes them, so a
+failing check fails the build, but readers see them neither on the page nor in
+the downloaded script and notebook.
+"""
+strip_hidden(script) = replace(script, r"^[^\n]*#hide(?:\r?\n|\z)"m => "")
+
 const SOURCE_BADGE = "https://img.shields.io/badge/download-julia-brightgreen.svg"
 const NOTEBOOK_BADGE = "https://img.shields.io/badge/download-notebook-orange.svg"
 
@@ -98,10 +108,11 @@ const NOTEBOOK_BADGE = "https://img.shields.io/badge/download-notebook-orange.sv
 
 Write `docs/src/examples/<name>.ipynb` from the staged tutorial script, without
 executing it: readers run notebooks themselves, and execution would double the
-tutorial's cost. The DemoCards frontmatter is replaced by the title.
+tutorial's cost. The DemoCards frontmatter is replaced by the title, and hidden
+lines are removed.
 """
 function tutorial_notebook(staged, title, name)
-    script = replace(read(staged, String), r"\A# ---\r?\n(?:# .*\r?\n)*# ---\r?\n" => "# # $title\n"; count = 1)
+    script = replace(strip_hidden(read(staged, String)), r"\A# ---\r?\n(?:# .*\r?\n)*# ---\r?\n" => "# # $title\n"; count = 1)
     mktempdir() do directory
         source = joinpath(directory, "$name.jl")
         write(source, script)
@@ -124,9 +135,9 @@ Write the tutorial's script and notebook next to its page and replace the page's
 badge line with badges downloading them. Runs after stored pages are restored, so
 changing the downloads never requires executing tutorials again.
 
-The script is the tutorial source of the built commit, with its Literate comments;
-DemoCards' copy only keeps the code. GitHub Pages serves both files as text, which
-browsers display; only an HTML link with a `download` attribute saves them, and only
+The script is the tutorial source of the built commit, with its Literate comments
+but without hidden lines (see `strip_hidden`); DemoCards' copy only keeps the
+code. GitHub Pages serves both files as text, which browsers display; only an HTML link with a `download` attribute saves them, and only
 for files of the same site. Documenter escapes inline HTML, so the whole badge line
 becomes a raw HTML block. With pretty URLs the page lives in `examples/<name>/`,
 next to which both files are copied.
@@ -135,7 +146,7 @@ function add_downloads!(metadata)
     get(metadata, "page", false) && return nothing
     name = metadata["name"]
     script = "$name.jl"
-    cp(metadata["source"], joinpath(EXAMPLE_OUTPUT, script); force = true)
+    write(joinpath(EXAMPLE_OUTPUT, script), strip_hidden(read(metadata["source"], String)))
     notebook = tutorial_notebook(metadata["staged"], metadata["title"], name)
     path = joinpath(EXAMPLE_OUTPUT, "$name.md")
     lines = split(read(path, String), '\n')

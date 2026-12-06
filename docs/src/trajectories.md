@@ -8,7 +8,7 @@ between them.
 ## Reading states and parameters
 
 Numerical problems name their states `:u₁`, `:u₂`, … and their parameters `:p₁`,
-`:p₂`, …. Problems with a symbolic system, for example from ModelingToolkit, keep
+`:p₂`, …. Problems with a symbolic system, for example from [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/), keep
 their own names.
 
 | Query | Result |
@@ -18,7 +18,7 @@ their own names.
 | `trajectory[parameter_symbol]` | The parameter's values at its own switching times. |
 | `parameter_values_at_time(trajectory, trajectory, t)` | The full parameter vector at time `t`. |
 
-The last query comes from SymbolicIndexingInterface. Parameters are piecewise
+The last query comes from [SymbolicIndexingInterface](https://docs.sciml.ai/SymbolicIndexingInterface/stable/). Parameters are piecewise
 constant and right-continuous, and their switching times usually differ from the
 state sample times, so don't pair the two series by index.
 
@@ -71,7 +71,7 @@ segment separately, so jumps appear as gaps rather than vertical lines.
 
 ## [Shared data and differentiation](@id trajectory_ownership)
 
-A trajectory keeps references to the layer, the parameters, and the returned Lux
+A trajectory keeps references to the layer, the parameters, and the returned [Lux](https://lux.csail.mit.edu/stable/)
 state, and its state arrays are shared with the segment solutions. Parameter values
 are looked up on demand from those references.
 
@@ -126,7 +126,7 @@ symbols (such as `"u₁"`); mappings can instead provide state indices, state
 symbols, scalar callbacks `(u, p, t) -> y`, or Julia observation expressions.
 Without `initial_states`, experiments use the problem's initial state. If supplied,
 a mapping must cover every ID. `Experiment(df; observables, u0)` imports a frame
-containing exactly one experiment. Views of DataFrames are accepted too.
+containing exactly one experiment. Views of [DataFrames](https://dataframes.juliadata.org/stable/) are accepted too.
 
 Rows may be unsorted and observables may use different time grids. Repeated
 measurements at the same time remain independent residuals, including rows with

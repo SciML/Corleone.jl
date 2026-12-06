@@ -1,6 +1,6 @@
 # # [ModelingToolkit frontend](@id modelingtoolkit_guide)
 #
-# With ModelingToolkit loaded, you can describe the whole problem symbolically:
+# With [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/) loaded, you can describe the whole problem symbolically:
 # dynamics, integral costs, constraints, bounds, and which values are tunable.
 # Corleone then builds the shooting layer and the optimization model from the
 # `System`.

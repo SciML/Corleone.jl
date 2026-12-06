@@ -15,7 +15,7 @@
 # !!! info "What you will learn"
 #     How to fit a subset of the parameters of a `DAEProblem` and keep the others
 #     `Constant`, using symbols instead of indices.
-using Corleone: SciMLBase
+using Corleone: SciMLBase #hide
 using CorleoneInverse, LuxCore, ComponentArrays, NonlinearSolve, StableRNGs
 using OrdinaryDiffEqBDF, OrdinaryDiffEqNonlinearSolve, CairoMakie, LinearAlgebra
 using SymbolicIndexingInterface: SymbolCache
@@ -43,7 +43,7 @@ prob = DAEProblem(
 t = exp.(range(log(1.0e-9), log(500.0); length = 25))
 t[end] = last(prob.tspan)
 truth = solve(prob, DFBDF(); saveat = t)
-@assert SciMLBase.successful_retcode(truth)
+@assert SciMLBase.successful_retcode(truth) #hide
 σ = 1.0e-4
 y = reduce(hcat, truth.u) .+ σ .* randn(rng, 3, length(t))
 data = Experiment((i => (t, y[i, :], σ) for i in 1:3)...)
@@ -60,9 +60,9 @@ layer = ShootingLayer(
 ps, st = LuxCore.setup(rng, layer)
 model = CorleoneDynamicOptProblem(layer, data; ps, st)
 fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt(); maxiters = 1000)
-@assert SciMLBase.successful_retcode(fit)
+@assert SciMLBase.successful_retcode(fit) #hide
 estimate = ParameterEstimate(model, fit.u)
-@assert isapprox(estimate.x, p_true[[1, 3]]; rtol = 0.1)
+@assert isapprox(estimate.x, p_true[[1, 3]]; rtol = 0.1) #hide
 estimate
 
 # The correlation matrix shows how strongly the two estimates are coupled.

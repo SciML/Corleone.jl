@@ -215,7 +215,7 @@ uopt = solve(
     hessian_approximation = "limited-memory",
     max_iter = 500, print_level = 0,
 )
-@assert successful_retcode(uopt)
+@assert successful_retcode(uopt) #hide
 
 # ## Results
 
