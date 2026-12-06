@@ -129,6 +129,8 @@ Its stepwise profiler requires a backend with an Optimization.jl
 
 - [Lotka–Volterra estimation](@ref inverse_lotka_plain): positive parameters and
   uncertainty estimates.
+- [Published PEtab measurements](@ref inverse_petab_boehm): importing PEtab
+  tables as DataFrames and fitting published signaling data.
 - [Profile likelihoods](@ref inverse_likelihood_profile): transformed parameters,
   fitted controls, and profile confidence intervals.
 - [Joint Lotka–Volterra experiments](@ref inverse_lotka_multiexperiment): shared

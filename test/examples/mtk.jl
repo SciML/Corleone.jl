@@ -7,6 +7,7 @@ using ComponentArrays, ForwardDiff
 using Optimization, OptimizationMOI, Ipopt
 using SymbolicIndexingInterface
 using LuxCore, Random
+using DataFrames: DataFrame, nrow, rename
 import DifferentiationInterface, SparseMatrixColorings
 
 include("mtk_scalarization.jl")
@@ -324,4 +325,23 @@ end
         sparse_opt.f.cons_j(compressed, input, sparse_opt.p)
         @test Matrix(compressed) ≈ J
     end
+end
+
+@testset "MTK DataFrame round trip" begin
+    @variables ramp_state(t) = 1.0
+    @parameters rate = 2.0
+    @named ramp = System([D(ramp_state) ~ rate], t)
+    # Corleone requires flat parameter indices.
+    compiled = mtkcompile(ramp; split = false)
+    prob = ODEProblem(compiled, Dict(), (0.0, 1.0))
+    layer = ShootingLayer(prob, Tsit5())
+    ps, st = LuxCore.setup(Xoshiro(1), layer)
+    traj, _ = layer(nothing, ps, merge(st, (; saveat = [0.0, 0.5, 1.0])))
+    frame = DataFrame(traj; experiment_id = "ramp")
+    @test unique(frame.observableId) == ["ramp_state(t)"]
+    @test frame.simulation ≈ 1 .+ 2 .* frame.time
+    # Exported MTK IDs are not state symbols, so reimport maps them to indices.
+    data = Experiment(rename(frame, :simulation => :measurement); observables = Dict("ramp_state(t)" => 1))
+    reimported, _ = layer(data, ps, experiment_state(layer, data, st))
+    @test residual(data, reimported) ≈ zeros(nrow(frame)) atol = 1.0e-10
 end
