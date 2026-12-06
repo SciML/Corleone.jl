@@ -48,7 +48,7 @@ function measure(u0)
     y = getindex.(truth.u, 1) .+ σ .* randn(rng, length(t))
     return Experiment(1 => (t, y, σ); u0 = [u0])
 end
-data_1, data_2 = measure(2.0), measure(0.3)
+data_1, data_2 = measure(2.0), measure(0.3);
 
 # ## Embed a Lux network
 # A 1 → 4 → 2 → 1 network keeps forward-mode training small enough for a
@@ -79,7 +79,7 @@ ude_rhs = let network = network, rebuild = rebuild, network_st = network_st, n =
 end
 prob = ODEProblem(
     ude_rhs, [2.0], (0.0, 10.0), [weights0; 0.5]; abstol = 1.0e-7, reltol = 1.0e-7
-)
+);
 
 # ## Fit the first experiment
 # All network weights are shared, tunable, and constant in time. The decay rate is

@@ -37,11 +37,11 @@ prob = ODEProblem(
 )
 t = collect(0.0:0.1:10.0)
 truth = solve(prob, Tsit5(); saveat = t)
-y = reduce(hcat, truth.u) .+ 0.05 .* randn(rng, 2, length(t))
+y = reduce(hcat, truth.u) .+ 0.05 .* randn(rng, 2, length(t));
 
 # Each observation pair maps a state index to `(times, values, σ)`, where `σ` is
 # the known noise standard deviation.
-observations = Experiment(1 => (t, y[1, :], 0.05), 2 => (t, y[2, :], 0.05))
+observations = Experiment(1 => (t, y[1, :], 0.05), 2 => (t, y[2, :], 0.05));
 
 # ## Fit in internal coordinates
 # The positive transform `asℝ₊` is declared on the annotation. [Lux](https://lux.csail.mit.edu/stable/) setup maps the

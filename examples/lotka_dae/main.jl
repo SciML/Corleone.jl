@@ -80,7 +80,7 @@ prob = ODEProblem(
     ODEFunction(lotka_dae; mass_matrix = diagm([1.0, 1.0, 0.0, 0.0, 1.0])),
     u0, tspan, p0; abstol = 1.0e-9, reltol = 1.0e-9,
     initializealg = SciMLBase.NoInit()
-)
+);
 
 # ## Single Shooting Approach
 
@@ -101,7 +101,7 @@ algebraic_initial_conditions = (
 layer = ShootingLayer(
     prob, Rodas5P(), control, catch_coefficients, algebraic_initial_conditions...;
     controls = [1], quadratures = [5]
-)
+);
 
 # The two initialization constraints are the algebraic equations at `t = 0`,
 # written as symbolic expressions of states (`uᵢ`) and parameters (`pᵢ`). Their
@@ -121,7 +121,7 @@ uopt = solve(
     opt, Ipopt.Optimizer();
     tol = 1.0e-8, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
-)
+);
 @assert successful_retcode(uopt) #hide
 
 # Reconstruct the optimized parameters and plot the trajectory.

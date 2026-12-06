@@ -65,7 +65,7 @@ u0[[1, 4, 6]] .= values(published_totals)
 problem = ODEProblem(
     ODEFunction(egf_signaling!; sys = SymbolCache(states, parameters, :t)),
     u0, (0.0, 3600.0), [published_rates; 0.0]; abstol = 1.0e-9, reltol = 1.0e-9
-)
+);
 
 # ## Measurements
 # Rows are the sampling times in seconds and columns the EGF doses in ng/mL.
@@ -167,7 +167,7 @@ names = (:egf_0_1, :egf_0_3, :egf_1, :egf_3, :egf_10, :egf_30)
 experiments = Experiments(
     problem, rates, fixed_rates, egfr_total; controls = [14],
     experiments = NamedTuple{names}(map(dose_experiment, eachindex(doses)))
-)
+);
 
 # The gains are not ODE parameters. They enter only the observations, so they are
 # declared as named `observation_parameters` of the model.

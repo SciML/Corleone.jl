@@ -42,7 +42,7 @@ measurements = (
 oed = OEDLayer(
     problem, Tsit5(), control, catch_coefficients;
     params = [2, 3], measurements, controls = [1]
-)
+);
 
 # `MultiExperimentLayer(oed, 2)` creates two independent copies of the design.
 multi = MultiExperimentLayer(oed, 2)

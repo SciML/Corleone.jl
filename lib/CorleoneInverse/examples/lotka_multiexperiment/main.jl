@@ -39,7 +39,7 @@ function measure(u0)
     y = reduce(hcat, truth.u) .+ 0.05 .* randn(rng, 2, length(t))
     return Experiment(1 => (t, y[1, :], 0.05), 2 => (t, y[2, :], 0.05); u0)
 end
-data_1, data_2 = measure([1.0, 1.0]), measure([0.4, 2.5])
+data_1, data_2 = measure([1.0, 1.0]), measure([0.4, 2.5]);
 
 # ## Fit the first experiment
 # The shooting layer only supplies the solver. The experiments own the parameters:

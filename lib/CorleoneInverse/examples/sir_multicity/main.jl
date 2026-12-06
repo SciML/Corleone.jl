@@ -56,7 +56,7 @@ function measure(u0)
         u0,
     )
 end
-data_a, data_b = measure([N - 2, 2.0, 0.0]), measure([N - 20, 20.0, 0.0])
+data_a, data_b = measure([N - 2, 2.0, 0.0]), measure([N - 20, 20.0, 0.0]);
 
 # ## Joint fit of both regions
 shooting = ShootingLayer(prob, Tsit5())

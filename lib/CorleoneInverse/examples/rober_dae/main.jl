@@ -36,7 +36,7 @@ prob = DAEProblem(
     DAEFunction(robertson!; sys), [-0.04, 0.04, 0.0], [1.0, 0.0, 0.0], (0.0, 500.0),
     p_true; differential_vars = [true, true, false],
     initializealg = BrownFullBasicInit(), abstol = 1.0e-9, reltol = 1.0e-9
-)
+);
 
 # The dynamics span many time scales, so the measurement times are spaced
 # logarithmically.
@@ -46,7 +46,7 @@ truth = solve(prob, DFBDF(); saveat = t)
 @assert SciMLBase.successful_retcode(truth) #hide
 σ = 1.0e-4
 y = reduce(hcat, truth.u) .+ σ .* randn(rng, 3, length(t))
-data = Experiment((i => (t, y[i, :], σ) for i in 1:3)...)
+data = Experiment((i => (t, y[i, :], σ) for i in 1:3)...);
 
 # ## Fit two of the three rates
 # The `SymbolCache` lets us refer to parameters by name. `k2` is `Constant` at its

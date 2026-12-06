@@ -44,7 +44,7 @@ first(measurements, 5)
 # has one such experiment, which we name `boehm` for Corleone's named container.
 # The original measurement file stays unchanged.
 @assert all(ismissing, measurements.experimentId) #hide
-measurements.experimentId = fill("boehm", nrow(measurements))
+measurements.experimentId = fill("boehm", nrow(measurements));
 
 # `noiseParameters` contains parameter IDs, rather than standard deviations.
 # In this dataset `observables.tsv` defines normally distributed noise with
@@ -52,7 +52,7 @@ measurements.experimentId = fill("boehm", nrow(measurements))
 # explicitly before import. We hold these three published noise values fixed:
 # this is a conditional weighted least-squares fit of six kinetic rates, rather
 # than the full PEtab fit of six rates plus three noise parameters.
-measurements.noiseParameters = [10.0^nominal[id] for id in measurements.noiseParameters]
+measurements.noiseParameters = [10.0^nominal[id] for id in measurements.noiseParameters];
 
 # ## Transcribe the published reaction model
 # The state order matches the source SBML: cytosolic STAT5A, STAT5B, pApB,
@@ -135,7 +135,7 @@ upper = [bounds[id][2] for id in rate_ids]
 problem = ODEProblem(
     boehm_stat5!, u0, extrema(measurements.time), starting_log_rates;
     abstol = 1.0e-9, reltol = 1.0e-9
-)
+);
 # Fast homodimer import makes this system stiff, so use an implicit solver.
 shooting = ShootingLayer(
     problem, Rodas5P(),
@@ -164,7 +164,7 @@ summary = (retcode = fit.retcode, initial_objective, fitted_objective, measureme
 # fitted rates reach the published bounds. This example reports one local
 # solution; parameter uncertainty requires additional analysis.
 fitted_ps = reconstruct(fit.u)
-fitted_trajectories, _ = shooting(experiments, fitted_ps, model.st)
+fitted_trajectories, _ = shooting(experiments, fitted_ps, model.st);
 # Read the complete rate vector from the trajectory's parameter interface.
 fitted_log_rates = parameter_values(first(fitted_trajectories))
 rate_comparison = DataFrame(
@@ -181,6 +181,7 @@ rate_comparison = DataFrame(
 plot_state = merge(model.st, (; saveat = sort!(unique!(vcat(collect(0.0:0.5:240.0), measurements.time)))))
 trajectories, _ = shooting(experiments, fitted_ps, plot_state)
 predictions = trajectories_dataframe((boehm = only(trajectories),); observables = observable_maps)
+first(predictions, 5)
 # To save the PEtab-style simulation table:
 # `CSV.write("boehm_simulations.tsv", select(predictions,
 #     :observableId, :experimentId, :time, :simulation); delim = '\t')`.

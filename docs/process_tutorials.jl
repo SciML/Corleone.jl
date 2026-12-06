@@ -100,6 +100,22 @@ the downloaded script and notebook.
 """
 strip_hidden(script) = replace(script, r"^[^\n]*#hide(?:\r?\n|\z)"m => "")
 
+"""
+    large_outputs(page; max_lines = 30, max_bytes = 5_000)
+
+First lines of the code blocks whose output on a rendered tutorial page exceeds
+`max_lines` lines or `max_bytes` bytes, before the appendix. End such a block with
+`;` to suppress its output, or show a summary instead, e.g. `first(table, 5)`.
+"""
+function large_outputs(page; max_lines = 30, max_bytes = 5_000)
+    content = first(split(page, "# Appendix"; limit = 2))
+    output = r"````julia\n(.*?)\n````\n\n?(?:````\n(.*?)\n````|```@raw html\n(.*?)\n```)"s
+    return [
+        String(first(split(m.captures[1], '\n'))) for m in eachmatch(output, content)
+            if (text = something(m.captures[2], m.captures[3]); count('\n', text) >= max_lines || ncodeunits(text) > max_bytes)
+    ]
+end
+
 const SOURCE_BADGE = "https://img.shields.io/badge/download-julia-brightgreen.svg"
 const NOTEBOOK_BADGE = "https://img.shields.io/badge/download-notebook-orange.svg"
 

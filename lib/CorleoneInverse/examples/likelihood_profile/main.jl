@@ -27,7 +27,7 @@ ode = ODEProblem(
 )
 shooting = ShootingLayer(
     ode, Tsit5(), Tunable(1; transform = asℝ₊) => nothing; controls = [2]
-)
+);
 
 # ## Fit on the likelihood scale
 # Known observation noise scales and a half-sum of squared residuals give a

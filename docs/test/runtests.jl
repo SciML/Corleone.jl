@@ -113,6 +113,13 @@ end
     @test Rendering.strip_hidden("show(\"#hide\") # not hidden\n") == "show(\"#hide\") # not hidden\n"
 end
 
+@testset "Large tutorial outputs" begin
+    block(code, output) = "````julia\n$code\n````\n\n````\n$output\n````\n"
+    page = block("x = 1", "1") * block("layer = ShootingLayer(\n    problem\n)", join(1:40, '\n')) *
+        block("table", repeat("a", 6_000)) * "## Appendix\n" * block("Pkg.status()", join(1:500, '\n'))
+    @test Rendering.large_outputs(page) == ["layer = ShootingLayer(", "table"]
+end
+
 @testset "Package links" begin
     packages = load_packages()
     @testset "$page" for page in documentation_pages()

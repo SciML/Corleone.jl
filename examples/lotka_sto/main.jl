@@ -115,7 +115,7 @@ for i in 1:N
     i < N && push!(layers, carry_state)
 end
 
-stages = Stages(layers...)
+stages = Stages(layers...);
 
 # ## The Optimization Problem
 
@@ -150,7 +150,7 @@ uopt = solve(
     optprob, Ipopt.Optimizer();
     hessian_approximation = "limited-memory",
     max_iter = 500, tol = 1.0e-6, print_level = 0
-)
+);
 
 # ## Results
 

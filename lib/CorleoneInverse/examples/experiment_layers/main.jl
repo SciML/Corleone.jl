@@ -27,7 +27,7 @@ function decay!(du, u, p, t)
 end
 problem = ODEProblem(
     decay!, [1.0], (0.0, 3.0), [0.5, 0.0]; abstol = 1.0e-10, reltol = 1.0e-10
-)
+);
 
 # The analytic solution generates noise-free data with ``k = 0.7``.
 t = collect(0.1:0.1:3.0)
@@ -59,7 +59,7 @@ experiments = Experiments(
     )
 )
 shooting = ShootingLayer(problem, Tsit5())
-ps, st = LuxCore.setup(Xoshiro(1), experiments)
+ps, st = LuxCore.setup(Xoshiro(1), experiments);
 
 # Calling the experiments returns one `(parameters, state)` pair per experiment,
 # ready to be passed to the shooting layer.

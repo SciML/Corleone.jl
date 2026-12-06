@@ -75,7 +75,7 @@ network = Lux.Chain(
     hidden = Lux.Dense(2 => 5, tanh),
     interaction = Lux.Dense(5 => 1),
 )
-network_parameters, network_state = Lux.setup(rng, network)
+network_parameters, network_state = Lux.setup(rng, network);
 
 # Start with small Float64 weights and a positive output bias. `pack` supplies a
 # flat ODE parameter vector and a constructor that restores Lux's named layers.
@@ -103,7 +103,7 @@ end
 hybrid_problem = ODEProblem(
     hybrid_lotka, u0, tspan, p0;
     saveat = observation_times, abstol = 1.0e-8, reltol = 1.0e-8
-)
+);
 
 # All network parameters are tunable and constant over time (`nothing` is the
 # switching grid). Bounds keep trial network weights in a moderate range. The
@@ -115,7 +115,7 @@ layer = ShootingLayer(
         lowerbound = -3.0, upperbound = 3.0
     ) => nothing
 )
-ps, st = Lux.setup(rng, layer)
+ps, st = Lux.setup(rng, layer);
 
 # ## Fit the population trajectories
 # `saveat` fixes the observation grid; no interior resets are introduced. Compare
@@ -131,7 +131,7 @@ end
 model = CorleoneDynamicOptProblem(layer, population_loss; ps, st)
 initial_loss = optimization_objective(model)
 optprob = OptimizationProblem(model, AutoForwardDiff())
-fit = solve(optprob, OptimizationLBFGSB.LBFGSB(); maxiters = 1_000)
+fit = solve(optprob, OptimizationLBFGSB.LBFGSB(); maxiters = 1_000);
 @assert successful_retcode(fit) #hide
 
 # [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) differentiates through the ODE solve and neural network. Reconstruct

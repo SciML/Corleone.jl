@@ -58,7 +58,7 @@ end
 tspan = (0.0, 12.0)
 u0 = [1.0, 2.0, 0.0]
 p0 = [-1.0, 1.0, 0.0]
-lqr_problem = ODEProblem(lqr_dynamics, u0, tspan, p0)
+lqr_problem = ODEProblem(lqr_dynamics, u0, tspan, p0);
 
 # ## [Optimal Control Problem](@id control_lqr)
 
@@ -77,7 +77,7 @@ predictor = ShootingLayer(
     Constant(1; kind = Val(:parameter)) => nothing,
     Constant(2; kind = Val(:parameter)) => nothing;
     controls = [3], quadratures = [3],
-)
+);
 
 # !!! tip "Tunable vs. Constant"
 #     `Tunable` values are stored in the [Lux](https://lux.csail.mit.edu/stable/) parameters and become optimization

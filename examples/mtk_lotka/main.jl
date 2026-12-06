@@ -84,7 +84,7 @@ dynopt = CorleoneDynamicOptProblem(
 )
 
 # Construct the optimization problem with the control bounds from the model.
-optprob = OptimizationProblem(dynopt, AutoForwardDiff())
+optprob = OptimizationProblem(dynopt, AutoForwardDiff());
 
 # Use ForwardDiff derivatives and Ipopt's limited-memory Hessian approximation.
 uopt = solve(

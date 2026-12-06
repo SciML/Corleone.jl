@@ -155,7 +155,7 @@ T1_init = 5.0 * 15.0
 T2_init = 15.0
 
 prob1 = ODEProblem(stage1!, u0, (0.0, 1.0), [T1_init, 350.0], abstol = 1.0e-10)
-prob2 = ODEProblem(stage2!, u0, (0.0, 1.0), [T2_init], abstol = 1.0e-10)
+prob2 = ODEProblem(stage2!, u0, (0.0, 1.0), [T2_init], abstol = 1.0e-10);
 
 # The temperature is a piecewise-constant control on ``P = 20`` uniform intervals of the
 # first stage (normalized time), bounded to the reactor limits ``[298, 398]\,\mathrm{K}``.
@@ -174,7 +174,7 @@ stage1 = ShootingLayer(
 stage2 = ShootingLayer(
     prob2, Tsit5(),
     Tunable(1; kind = Val(:parameter), lowerbound = 10.0, upperbound = 170.0) => nothing,
-)
+);
 
 # The linkage owns the second stage's initial state. It is initialized consistently with
 # the first stage's forward solution for ``S = 0.1``, so the residual starts at zero, and
@@ -186,7 +186,7 @@ u0_linkage = switch_at_ts(last(traj1.u), [0.1])
 linkage = StageLinkage(
     switch_at_ts; u0 = u0_linkage, θ = [0.1], bounds_θ = ([0.0], [0.1])
 )
-stages = Stages(stage1, linkage, stage2)
+stages = Stages(stage1, linkage, stage2);
 
 # ## The Optimization Problem
 
@@ -214,7 +214,7 @@ uopt = solve(
     optprob, Ipopt.Optimizer();
     hessian_approximation = "limited-memory",
     max_iter = 500, print_level = 0,
-)
+);
 @assert successful_retcode(uopt) #hide
 
 # ## Results
@@ -258,7 +258,7 @@ stage2 = ShootingLayer(
 
 stages = Stages(stage1, linkage, stage2)
 traj, _ = stages(nothing, ps_opt, st)
-traj_stage1, _ = stage1(nothing, ps_opt.stage_1, st.stage_1)
+traj_stage1, _ = stage1(nothing, ps_opt.stage_1, st.stage_1);
 
 # Map the normalized time of each stage back to physical time.
 T1 = ps_opt.stage_1.parameter.parameters.p₁.parameter.ps[1]
@@ -266,7 +266,7 @@ T2 = ps_opt.stage_3.parameter.parameters.p₁.parameter.ps[1]
 t1p = T1 .* traj_stage1.t
 t2p = T1 .+ T2 .* traj.t
 u1 = reduce(hcat, traj_stage1.u)
-u2 = reduce(hcat, traj.u)
+u2 = reduce(hcat, traj.u);
 
 # The temperature control is piecewise constant on `grid`; resample it on the dense
 # normalized trajectory time so it can be drawn as a stair plot.

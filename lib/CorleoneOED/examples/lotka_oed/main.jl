@@ -30,7 +30,7 @@ function lotka_dynamics(du, x, p, t)
     du[2] = -x[2] + δ * x[1] * x[2] - c₂ * v * x[2]
     return nothing
 end
-problem = ODEProblem(lotka_dynamics, [0.5, 0.7], (0.0, 12.0), [0.0, 1.0, 1.0, 0.4, 0.2])
+problem = ODEProblem(lotka_dynamics, [0.5, 0.7], (0.0, 12.0), [0.0, 1.0, 1.0, 0.4, 0.2]);
 
 # We estimate `β` and `δ` (indices `[2, 3]`) at their nominal values; only the
 # fishing control and the measurement weights are design variables.

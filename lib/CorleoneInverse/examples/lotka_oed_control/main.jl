@@ -51,7 +51,7 @@ function estimation_experiments(data, controls)
 end
 controlled = estimation_experiments(data_control, design.controls)
 free = estimation_experiments(data_free, zeros(length(design.controls)))
-shooting = ShootingLayer(design.problem, Tsit5())
+shooting = ShootingLayer(design.problem, Tsit5());
 
 # Both fits only have the two rates as unknowns.
 function fit_experiment(experiments)
