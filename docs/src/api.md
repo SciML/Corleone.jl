@@ -2,7 +2,7 @@
 
 For workflows, use the [Manual](shooting.md). This page includes docstrings for
 exported APIs and supporting layer types. Methods added by package extensions, such
-as building problems from ModelingToolkit systems, are documented in
+as building problems from [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/) systems, are documented in
 [Extensions](@ref extensions_api).
 
 ## Shooting layers
@@ -19,9 +19,9 @@ Constant
 Annotations
 ```
 
-Annotations accept a `transform` (load TransformVariables) and a univariate `prior`
-(load Distributions). Transformed values are stored in internal coordinates in the
-Lux parameters; layer outputs and defaults stay natural. Without an explicit
+Annotations accept a `transform` (load [TransformVariables](https://www.tamaspapp.eu/TransformVariables.jl/stable/)) and a univariate `prior`
+(load [Distributions](https://juliastats.org/Distributions.jl/stable/)). Transformed values are stored in internal coordinates in the
+[Lux](https://lux.csail.mit.edu/stable/) parameters; layer outputs and defaults stay natural. Without an explicit
 transform, `BoundedTransform` stores the bounds and uses identity coordinates.
 Explicit TransformVariables transforms replace it and use unbounded optimizer
 coordinates; bound keywords do not add constraints to those transforms.

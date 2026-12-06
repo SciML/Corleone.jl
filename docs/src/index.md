@@ -53,10 +53,10 @@ features:
 
 ## Differentiable shooting for dynamic optimization
 
-Corleone turns a differential-equation solve into a Lux layer. You declare which
+Corleone turns a differential-equation solve into a [Lux](https://lux.csail.mit.edu/stable/) layer. You declare which
 parameters are controls, which initial states are free, and where the horizon is
-split into shooting segments; Corleone builds the layer, and Optimization.jl or
-NonlinearSolve.jl chooses the values. The same layer serves optimal control,
+split into shooting segments; Corleone builds the layer, and [Optimization.jl](https://docs.sciml.ai/Optimization/stable/) or
+[NonlinearSolve.jl](https://docs.sciml.ai/NonlinearSolve/stable/) chooses the values. The same layer serves optimal control,
 parameter estimation, optimal experimental design, and universal differential
 equations.
 
@@ -70,9 +70,9 @@ exported function. [CorleoneInverse](inverse/index.md) and
 ## How the pieces fit together
 
 Corleone sits between the SciML solvers and Lux. Its key dependencies are the
-problem and layer interfaces of SciMLBase and LuxCore; you choose the integrator,
+problem and layer interfaces of [SciMLBase](https://docs.sciml.ai/SciMLBase/stable/) and [LuxCore](https://lux.csail.mit.edu/stable/api/Building_Blocks/LuxCore); you choose the integrator,
 sensitivity method, optimizer, and neural-network components for each problem.
 CorleoneOED and CorleoneInverse build on the same shooting layers, and
-ModelingToolkit and Makie support is loaded as package extensions.
+[ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/) and [Makie](https://docs.makie.org/stable/) support is loaded as package extensions.
 
 ![Corleone's architecture: optional extensions (ModelingToolkit, Makie) and ecosystem tools (OrdinaryDiffEq, SciMLSensitivity, Optimization, Lux) feed into the Corleone core, which builds on SciMLBase and LuxCore and supports the companion libraries CorleoneOED, CorleoneInverse, and CorleoneGame.](assets/corleone-architecture.svg)

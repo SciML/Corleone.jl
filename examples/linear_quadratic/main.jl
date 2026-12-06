@@ -58,7 +58,7 @@ end
 tspan = (0.0, 12.0)
 u0 = [1.0, 2.0, 0.0]
 p0 = [-1.0, 1.0, 0.0]
-lqr_problem = ODEProblem(lqr_dynamics, u0, tspan, p0)
+lqr_problem = ODEProblem(lqr_dynamics, u0, tspan, p0);
 
 # ## [Optimal Control Problem](@id control_lqr)
 
@@ -77,10 +77,10 @@ predictor = ShootingLayer(
     Constant(1; kind = Val(:parameter)) => nothing,
     Constant(2; kind = Val(:parameter)) => nothing;
     controls = [3], quadratures = [3],
-)
+);
 
 # !!! tip "Tunable vs. Constant"
-#     `Tunable` values are stored in the Lux parameters and become optimization
+#     `Tunable` values are stored in the [Lux](https://lux.csail.mit.edu/stable/) parameters and become optimization
 #     variables. `Constant` values are stored in the Lux state: they enter the
 #     dynamics exactly like tunable ones but are never changed by the optimizer.
 
@@ -100,11 +100,11 @@ dynprob = CorleoneDynamicOptProblem(
 )
 
 # `OptimizationProblem` packs the parameters into a flat vector and uses
-# ForwardDiff for gradients. We solve with
+# [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) for gradients. We solve with
 # [`OptimizationLBFGSB.LBFGSB`](@extref Optimization).
 opt = OptimizationProblem(dynprob, AutoForwardDiff(); function_kwargs = (;))
 usol = solve(opt, OptimizationLBFGSB.LBFGSB())
-@assert successful_retcode(usol)
+@assert successful_retcode(usol) #hide
 (; retcode = usol.retcode, objective = usol.objective)
 
 # Reconstruct the structured parameters from the optimizer's vector and plot the

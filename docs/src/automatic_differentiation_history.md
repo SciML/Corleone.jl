@@ -14,10 +14,10 @@ Compatibility depends on both the outer differentiation backend and the
 
 ## Maintained regression groups
 
-The `Differentiation` test group exercises full ODE solves with ForwardDiff,
-ReverseDiff, and Zygote against an analytic reference at two inputs. The loss
+The `Differentiation` test group exercises full ODE solves with [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/),
+[ReverseDiff](https://juliadiff.org/ReverseDiff.jl/), and [Zygote](https://fluxml.ai/Zygote.jl/stable/) against an analytic reference at two inputs. The loss
 includes saved states and continuity residuals; inputs include shared parameters,
-a free global initial value, interior shooting values, and numerical values in Lux
+a free global initial value, interior shooting values, and numerical values in [Lux](https://lux.csail.mit.edu/stable/)
 state. ForwardDiff and Zygote cover serial and threaded layers. ReverseDiff uses
 serial execution with `FullSpecialize` and `SensitivityADPassThrough()`.
 
@@ -26,7 +26,7 @@ execution and finite differences. It uses a named callable objective loaded on
 every worker; anonymous objective closures can produce mismatched ForwardDiff
 tag types after serialization. Reverse-mode differentiation of the ensemble
 map still records blocks serially. These checks do not establish compiled
-ReverseDiff tapes, parallel reverse execution, Mooncake, or Enzyme support.
+ReverseDiff tapes, parallel reverse execution, [Mooncake](https://chalk-lab.github.io/Mooncake.jl/stable/), or [Enzyme](https://enzymead.github.io/Enzyme.jl/stable/) support.
 
 Run either group from the repository root:
 
@@ -58,7 +58,7 @@ unchanged inputs. Maximum gradient errors against central differences were below
 
 ReverseDiff pass-through, Mooncake, and Enzyme use `FullSpecialize` and
 `SensitivityADPassThrough()`. Mooncake passes without caller-side initial-state
-promotion. Enzyme forward still hits LuxCore's layer-annotation restriction.
+promotion. Enzyme forward still hits [LuxCore](https://lux.csail.mit.edu/stable/api/Building_Blocks/LuxCore)'s layer-annotation restriction.
 Default ReverseDiff returns a tracked state array rather than a full solution;
 the next segment fails at `internal_solve`. Pass-through retains the solution
 interface. FiniteDiff is a numerical reference.
@@ -162,9 +162,9 @@ measured 3.542 → 3.508 s for single shooting, 0.513 → 0.549 s for serial mul
 shooting, and 1.261 → 1.273 s for threaded multiple shooting. Package loading and
 setup are excluded; later workloads reuse compilation. These are single observations.
 
-These checks used Julia 1.12.7, SciMLBase 3.58.0, DiffEqBase 7.21.4,
-OrdinaryDiffEqTsit5 2.1.5, SciMLSensitivity 7.119.13,
-DifferentiationInterface 0.7.21, ForwardDiff 1.4.6, ReverseDiff 1.18.6,
+These checks used Julia 1.12.7, [SciMLBase](https://docs.sciml.ai/SciMLBase/stable/) 3.58.0, [DiffEqBase](https://github.com/SciML/DiffEqBase.jl) 7.21.4,
+[OrdinaryDiffEqTsit5](https://docs.sciml.ai/OrdinaryDiffEq/stable/) 2.1.5, [SciMLSensitivity](https://docs.sciml.ai/SciMLSensitivity/stable/) 7.119.13,
+[DifferentiationInterface](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) 0.7.21, ForwardDiff 1.4.6, ReverseDiff 1.18.6,
 Zygote 0.7.14, Mooncake 0.5.64, and Enzyme 0.13.216.
 
 ## Historical validation snapshot: 22 October 2026

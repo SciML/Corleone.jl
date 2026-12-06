@@ -1,6 +1,6 @@
 # # [ModelingToolkit frontend](@id modelingtoolkit_guide)
 #
-# With ModelingToolkit loaded, you can describe the whole problem symbolically:
+# With [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/) loaded, you can describe the whole problem symbolically:
 # dynamics, integral costs, constraints, bounds, and which values are tunable.
 # Corleone then builds the shooting layer and the optimization model from the
 # `System`.
@@ -29,7 +29,7 @@ model = CorleoneDynamicOptProblem(
     sys, [], u(t) => 0.0:0.25:1.75;
     algorithm = Tsit5(),
 )
-optprob = OptimizationProblem(model, AutoForwardDiff())
+optprob = OptimizationProblem(model, AutoForwardDiff());
 #
 # The frontend sums the system's `costs` and replaces each definite integral with a
 # [quadrature state](@ref shooting_quadratures). Equations in `constraints` become

@@ -62,7 +62,7 @@ end
 tspan = (0.0, 12.0)
 u0 = [0.5, 0.7, 0.0]
 p0 = [0.0, 0.0, 0.4, 0.2]
-prob = ODEProblem(lotka_dynamics, u0, tspan, p0; abstol = 1.0e-9, reltol = 1.0e-9)
+prob = ODEProblem(lotka_dynamics, u0, tspan, p0; abstol = 1.0e-9, reltol = 1.0e-9);
 
 # ## Single Shooting Approach
 
@@ -81,7 +81,7 @@ catch_coefficients = Constant([3, 4]; kind = Val(:parameter)) => nothing
 layer = ShootingLayer(
     prob, Tsit5(), control, slack, catch_coefficients;
     controls = [1], quadratures = [3]
-)
+);
 
 # The objective is the terminal accumulated cost plus the slack penalty. The path
 # constraint keeps the predator above ``0.1``; the terminal constraint is the
@@ -99,16 +99,16 @@ dynprob = CorleoneDynamicOptProblem(
     lcons = [zeros(npoints), [0.0]], ucons = [fill(Inf, npoints), [Inf]]
 )
 # The limited-memory Hessian approximation cannot reduce the dual infeasibility
-# far below `1e-6` here. A tighter tolerance sends Ipopt into its restoration
+# far below `1e-6` here. A tighter tolerance sends [Ipopt](https://github.com/jump-dev/Ipopt.jl) into its restoration
 # phase, which moves away from the optimum and reports local infeasibility.
 opt = OptimizationProblem(dynprob, AutoForwardDiff(); function_kwargs = (;))
 uopt = solve(
     opt, Ipopt.Optimizer();
     tol = 1.0e-6, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
-)
-@assert successful_retcode(uopt)
-@assert isapprox(uopt.objective, 1.3655; atol = 1.0e-3)
+);
+@assert successful_retcode(uopt) #hide
+@assert isapprox(uopt.objective, 1.3655; atol = 1.0e-3) #hide
 
 # Reconstruct the optimized parameters and plot the trajectory.
 _, reconstruct = pack(default_vectorizer(), dynprob.ps)

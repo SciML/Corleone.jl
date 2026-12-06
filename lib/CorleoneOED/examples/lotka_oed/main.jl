@@ -30,7 +30,7 @@ function lotka_dynamics(du, x, p, t)
     du[2] = -x[2] + δ * x[1] * x[2] - c₂ * v * x[2]
     return nothing
 end
-problem = ODEProblem(lotka_dynamics, [0.5, 0.7], (0.0, 12.0), [0.0, 1.0, 1.0, 0.4, 0.2])
+problem = ODEProblem(lotka_dynamics, [0.5, 0.7], (0.0, 12.0), [0.0, 1.0, 1.0, 0.4, 0.2]);
 
 # We estimate `β` and `δ` (indices `[2, 3]`) at their nominal values; only the
 # fishing control and the measurement weights are design variables.
@@ -89,8 +89,8 @@ budgets = sampling_sums(oed, trajectory)
 # equalities. All grids stay fixed during optimization.
 #
 # !!! tip "Optional packages"
-#     ComponentArrays supplies the shared vectorizer; Optimization, OptimizationMOI,
-#     and Ipopt the continuous optimizer; and CairoMakie the plots. None of them is
+#     [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) supplies the shared vectorizer; [Optimization](https://docs.sciml.ai/Optimization/stable/), [OptimizationMOI](https://docs.sciml.ai/Optimization/stable/optimization_packages/mathoptinterface/),
+#     and [Ipopt](https://github.com/jump-dev/Ipopt.jl) the continuous optimizer; and [CairoMakie](https://docs.makie.org/stable/) the plots. None of them is
 #     required just to simulate an OED layer.
 model = CorleoneDynamicOptProblem(oed, ACriterion(); ps, st, M = [4.0, 4.0])
 optprob = OptimizationProblem(model, AutoForwardDiff())
@@ -98,16 +98,16 @@ result = solve(
     optprob, Ipopt.Optimizer(); tol = 1.0e-6,
     hessian_approximation = "limited-memory", max_iter = 100, print_level = 0
 );
-@assert CorleoneOED.SciMLBase.successful_retcode(result)
-@assert isfinite(result.objective)
+@assert CorleoneOED.SciMLBase.successful_retcode(result) #hide
+@assert isfinite(result.objective) #hide
 _, reconstruct = pack(default_vectorizer(), ps)
 optimal_ps = reconstruct(result.u)
 optimal_trajectory, _ = oed(nothing, optimal_ps, st)
-optimal_F = fisher_information(oed, optimal_trajectory)
+optimal_F = fisher_information(oed, optimal_trajectory) #hide
 optimal_budgets = sampling_sums(oed, optimal_trajectory)
-@assert isposdef(Symmetric(optimal_F))
-@assert all(optimal_budgets .<= 4.0 + 1.0e-5)
-@assert isapprox(result.objective, ACriterion()(optimal_F); rtol = 1.0e-5)
+@assert isposdef(Symmetric(optimal_F)) #hide
+@assert all(optimal_budgets .<= 4.0 + 1.0e-5) #hide
+@assert isapprox(result.objective, ACriterion()(optimal_F); rtol = 1.0e-5) #hide
 (; termination = result.retcode, objective = result.objective, budgets = optimal_budgets)
 
 # Reconstruct from the current result vector and solve again: the old trajectory's
@@ -126,7 +126,7 @@ trajectoryplot(optimal_trajectory; skips = augmented_states, state_string = "Pop
 # Re-evaluate the completed experiment with its own parameter/state tree and add
 # its information to the prior. Existing priors are not counted a second time.
 next_st = update_fim(oed, [(; ps = optimal_ps, st)], st)
-@assert next_st.F_init ≈ optimal_F
+@assert next_st.F_init ≈ optimal_F #hide
 next_st.F_init
 
 # Prepare the next design using `ps = optimal_ps, st = next_st`.
