@@ -31,7 +31,7 @@ OptimizationBase = "bca83a33-5cc9-4baa-983d-23429ab6bcbb"
 OrdinaryDiffEqCore = "bbf590c4-e513-4bbe-9b18-05decba2e5d8"
 
 [compat]
-CairoMakie = "0.15"
+CairoMakie = "0.15.7"
 ComponentArrays = "0.15"
 Corleone = "2.2"
 ForwardDiff = "1"

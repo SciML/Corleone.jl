@@ -9,7 +9,7 @@ SymbolicIndexingInterface = "2efcf032-c050-4f8e-a9bb-153293bab1f5"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
-CairoMakie = "0.15"
+CairoMakie = "0.15.7"
 Corleone = "2.2"
 LuxCore = "1.4"
 OrdinaryDiffEqTsit5 = "2"

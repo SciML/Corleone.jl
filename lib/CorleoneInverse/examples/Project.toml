@@ -35,7 +35,7 @@ CorleoneOED = {path = "../../CorleoneOED"}
 [compat]
 CSV = "0.10"
 DataFrames = "1"
-CairoMakie = "0.15"
+CairoMakie = "0.15.7"
 ComponentArrays = "0.15"
 Corleone = "2.2"
 CorleoneInverse = "0.1.1"
