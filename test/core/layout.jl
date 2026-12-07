@@ -12,8 +12,17 @@ using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
     ev = EvaluationLayer(layer, :gain, :gain, traj -> last(traj.u); gain = 3.0)
     eps, est = LuxCore.setup(MersenneTwister(1), ev)
     eps, est = merge(eps, (; shooting = ps)), merge(est, (; shooting = st))
+    @test isnothing(Corleone.get_hessian_pattern(ev))
     prob = CorleoneDynamicOptProblem(ev; ps = eps, st = est,
         lcons = (0.0, [-Inf, -Inf]), ucons = (Inf, [Inf, Inf]))
+    prepared_layer, _, _ = Corleone.get_layout_inputs(prob)
+    pattern = Corleone.get_hessian_pattern(prepared_layer)
+    @test !isnothing(pattern)
+    @test Corleone.get_hessian_pattern(prob) === pattern
+    reordered = (; eps.evaluation, eps.shooting)
+    variables = Corleone.get_variable_layout(ev, reordered, est)
+    @test variables.evaluation == [1]
+    @test variables.nvariables == length(ComponentArray(reordered))
     layout, state = Corleone.get_constraint_layout(prob)
     @test state === est
     @test layout == (; user = 1:3, state = (;
@@ -96,4 +105,56 @@ end
     @test layout == (; state = 4:5, empty = (;), parameter = (; fixed = 6:5, control = 6:8))
     @test layout.parameter.control isa UnitRange{Int32}
     @test start[] == 9
+end
+
+@testset "Multistage layouts merge phases at StageTransition" begin
+    ode = ODEProblem((u, p, _) -> [p[1]], [1.0], (0.0, 2.0), [2.0])
+    shooting = ShootingLayer(ode, Tsit5(),
+        Tunable(1; kind = Val(:variable)) => [1.0],
+        Tunable(1; kind = Val(:parameter)) => [1.0])
+    single = ShootingLayer(ode, Tsit5())
+    transition = StageTransition((traj, p) -> last(traj.u) .+ only(p); p = [0.5])
+    linkage = StageLinkage((xf, θ) -> xf .* θ; u0 = [1.0], θ = [1.0])
+    stages = Stages(shooting, transition, shooting, linkage, single)
+    prob = CorleoneDynamicOptProblem(stages, :u₁,
+        (:u₁, 2) => (; t = [2.0], bounds = (0.0, Inf));
+        parameter_constraints = (ps -> ps.stage_4.θ) => (; lb = [0.0], ub = [2.0]))
+    vars, _ = get_shooting_layout(stages, prob.ps, prob.st)
+    @test vars == (;
+        stage_1 = (;
+            interval_1 = (; u0 = Int[], p = [2]),
+            interval_2 = (; u0 = [1], p = [3, 4, 6]),
+            interval_3 = (; u0 = [5], p = [7, 9])),
+        stage_2 = (; interval_1 = (; u0 = [8], p = [10])))
+    @test first(get_shooting_layout(stages, ComponentArray(prob.ps), prob.st)) == vars
+    rows, _ = get_constraint_layout(prob)
+    @test keys(rows.state) == keys(vars)
+    @test keys(rows.state.stage_1) == keys(vars.stage_1)
+    @test rows.state.stage_1.interval_2.u0 == 2:2
+    @test rows.state.stage_1.interval_3.u0 == 3:3
+    @test rows.linkage == (; stage_1 = 4:3, stage_2 = 4:4)
+    @test rows.user == 1:1
+    @test rows.parameter == 5:5
+    @test first(get_constraint_layout(stages, prob.ps, prob.st; nuser = 1, nparameter = 1)) == rows
+    residuals = optimization_constraints(prob)
+    trajs, links = Corleone._multistage_forward(stages, prob.ps, prob.st)
+    @test residuals[rows.state.stage_1.interval_2.u0] ≈ shooting_constraints(trajs[1])
+    @test residuals[rows.state.stage_1.interval_3.u0] ≈ shooting_constraints(trajs[2])
+    @test residuals[rows.linkage.stage_2] ≈ only(links)
+end
+
+@testset "Merged interval retains interior resets and parameter matches" begin
+    ode = ODEProblem((u, p, _) -> [p[1], 0.0], [1.0, 1.0], (0.0, 2.0), [2.0])
+    shooting = ShootingLayer(ode, Tsit5(),
+        Tunable(1; kind = Val(:variable)) => [0.5, 1.0, 1.5],
+        Tunable(2; kind = Val(:variable)) => [1.0])
+    stages = Stages(shooting, StageTransition((traj, _) -> last(traj.u)), shooting)
+    ps, st = LuxCore.setup(MersenneTwister(1), stages)
+    phase_ps, phase_st = add_parameter_segments!(shooting, ps.stage_1, st.stage_1)
+    ps = merge(ps, (; stage_1 = phase_ps))
+    st = merge(st, (; stage_1 = phase_st))
+    layout, _ = get_constraint_layout(stages, ps, st)
+    @test layout.state.stage_1.interval_2.interior == [4, 6]
+    @test layout.parameter_matches.stage_1 == [5]
+    @test layout.state.stage_1.interval_3.u0 == 7:8
 end

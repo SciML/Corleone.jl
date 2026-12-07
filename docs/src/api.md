@@ -163,6 +163,21 @@ Corleone.SciMLBase.OptimizationProblem(::CorleoneDynamicOptProblem, ::Corleone.S
 Corleone.SciMLBase.OptimizationProblem(::ShootingLayer, ::Corleone.SciMLBase.ADTypes.AbstractADType)
 ```
 
+## Solver layout contracts
+
+Solver extensions can use these functions to obtain packed column and row
+layouts, initialized problem inputs, and Hessian sparsity.
+
+```@docs
+get_collection_layout
+get_shooting_layout
+get_constraint_layout
+Corleone.get_variable_layout
+Corleone.get_layout_inputs
+Corleone.get_hessian_pattern
+Corleone.linkage_constraint_bounds
+```
+
 ## Sublibrary integration hooks
 
 These public, unexported functions let packages such as CorleoneInverse wrap

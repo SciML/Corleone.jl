@@ -21,9 +21,22 @@ leaflength(x::AbstractVector) = length(x)
 leaflength(x::Corleone.ParameterCollection) = x.out_dims
 
 
-function structured_unitrange(psNT::AbstractVector, start::Ref{I}) where I <: Integer
+"""
+    structured_unitrange(ps::Union{Number, AbstractArray}, start)
+
+Return the packed index range for a parameter leaf and advance `start` to
+the next available index. A scalar uses one index and an array uses
+`length(ps)` indices.
+"""
+function structured_unitrange(psNT::Union{Number, AbstractArray}, start::Ref{I}) where I <: Integer
     return UnitRange(start[], (start[] += I(length(psNT))) - I(1))
 end
+"""
+    structured_unitrange(ps::NamedTuple, start=Ref(1))
+
+Return a named tuple of packed index ranges with the same nesting as `ps`.
+Visit fields in order and advance `start` for each parameter leaf.
+"""
 function structured_unitrange(psNT::NamedTuple{names}, start::Ref{I} = Ref{Int}(1)) where {names, I <: Integer}
     return NamedTuple{names}((structured_unitrange(psNT[key], start) for key in names))
 end
@@ -95,11 +108,12 @@ function multilookup(mslayer::Corleone.ShootingLayer, t, msps, msst)
 end
 
 """
-    get_collection_layout(mslayer::ShootingLayer, msps, msst)
-    
-Obtain control problem function symbols together with the indices
-of the parameterization variables, with state symbols and parameter
-symbols being grouped together.
+    get_collection_layout(layer::ShootingLayer, ps, st)
+
+Return `(layout, st)` with one-based indices for each tunable collection.
+`layout.initialcondition` maps state symbols to indices and `layout.parameter`
+maps parameter and control symbols to indices. The layout numbers state
+collections first, followed by parameter and control collections.
 """
 function get_collection_layout(::ShootingLayer, msps, msst)
     ind = 0
@@ -115,22 +129,28 @@ function get_collection_layout(::ShootingLayer, msps, msst)
 end
 
 
-"""
-    get_shooting_layout(mslayer::Corleone.Shootinglayer, msps, msst)
+layout_parameter_tree(ps::NamedTuple) = ps
+layout_parameter_tree(ps) = NamedTuple(ps)
+layout_parameter_indices(ps, start = Ref(1)) = structured_unitrange(layout_parameter_tree(ps), start)
 
-Compute a permutation to sort variables according to the shooting stages
-or the given layer. Within each stage, the variables will be grouped
-into a free and a dependent segment, i.e
-||free||dependent|free||dependent|free||...||dependent|free||
-Return the permutation as a NamedTuple where
-:interval_k ~ Shooting stages
-    :u0 ~ initial shooting stage states (dependent)
-    :p  ~ stage parameters and controls (free)
 """
-function get_shooting_layout(mslayer::Corleone.ShootingLayer, msps, msst)
-    tstops = Corleone.get_timestops(mslayer, msps, msst)
-    sranges = Corleone.shooting_ranges(mslayer, msst, tstops)
-    msps_indices = structured_unitrange(msps)
+    get_shooting_layout(layer::ShootingLayer, ps, st)
+
+Return `(layout, next_st)`. The `interval_k` entries of `layout` contain one-based
+column indices into the original packed parameter vector.
+
+- `u0` contains tunable state assignments at the interval's left boundary in
+  canonical state order. At later boundaries this is also the matching-row
+  order. At the start of the phase these assignments are free initial values.
+- `p` contains tunable parameters and controls used in the interval, along
+  with tunable state assignments at interior resets.
+"""
+get_shooting_layout(layer::ShootingLayer, ps, st) =
+    shooting_layout(layer, layout_parameter_indices(ps), st)
+
+function shooting_layout(mslayer::ShootingLayer, msps_indices, msst)
+    tstops = msst.timestops
+    sranges = shooting_ranges(mslayer, msst, tstops)
     
     interval_layouts = NamedTuple[]
     for srange in sranges
@@ -147,35 +167,36 @@ function get_shooting_layout(mslayer::Corleone.ShootingLayer, msps, msst)
         unique!(ret_free)
         push!(interval_layouts, (u0 = ret_dependent, p = ret_free))
     end
-    return NamedTuple{((Symbol(:interval_, i) for i in 1:length(sranges))...,)}(interval_layouts), msst
+    return numbered_layout(:interval_, interval_layouts), msst
 end
 
 
 """
-    get_constraint_layout(prob::CorleoneDynamicOptProblem)
     get_constraint_layout(layer::ShootingLayer, ps, st; nuser=0)
-    get_constraint_layout(layer::EvaluationLayer, ps, st; nuser)
 
-Return `(layout, st)` with one-based row ranges in the order used by
-[`optimization_constraints`](@ref). `layout.user` covers the flattened user
-constraints. For each shooting interval, `layout.state.interval_k.u0` covers
-matching rows at its left boundary and `interior` covers later partial resets
-in the interval. Within each reset, rows follow canonical state order.
-`layout.parameter` contains the remaining inserted-parameter matching rows
-in canonical parameter order, then increasing inserted index.
+Return `(layout, st)` with one-based row ranges into the vector returned by
+[`optimization_constraints`](@ref). The first `nuser` rows belong to the
+flattened user constraints and are returned in `layout.user`.
 
-Prefer the prepared problem to obtain the user row count from its bounds.
-For a layer alone, `nuser` is the flattened user row count. A prepared
-evaluation layer can infer it from its cached Jacobian pattern for the same
-schedule. Extraction uses schedule metadata and does not run the dynamics.
+For each shooting interval, `layout.state.interval_k.u0` covers the matching
+rows at its left boundary and `layout.state.interval_k.interior` covers later
+partial resets in the interval. Within each reset, rows follow canonical state
+order. `layout.parameter` contains the inserted-parameter matching rows in
+canonical parameter order, then increasing inserted index.
+
+Extraction uses the shooting schedule and does not run the dynamics.
 """
 function get_constraint_layout(layer::ShootingLayer, ps, st; nuser::Integer = 0)
     nuser >= 0 || throw(ArgumentError("The user constraint count must be nonnegative."))
+    state, parameter = shooting_constraint_layout(layer, st, nuser)
+    return (; user = 1:nuser, state, parameter), st
+end
+
+function shooting_constraint_layout(layer::ShootingLayer, st, row_offset)
     times = st.timestops
     intervals = shooting_ranges(layer, st, times)
-    names = Tuple(Symbol(:interval_, k) for k in eachindex(intervals))
     # offsets[i] is the last packed row before the reset at times[i].
-    offsets = fill(Int(nuser), length(times))
+    offsets = fill(Int(row_offset), length(times))
     for i in 1:(length(times) - 1)
         offsets[i + 1] = offsets[i] + state_matching_count(layer.initialcondition, st.initialcondition, times[i], first(layer.problem.tspan))
     end
@@ -186,9 +207,18 @@ function get_constraint_layout(layer::ShootingLayer, ps, st; nuser::Integer = 0)
     end
     offset = last(offsets)
     parameter = (offset + 1):(offset + number_of_parameter_constraints(layer.parameter, st.parameter))
-    return (; user = 1:nuser, state = NamedTuple{names}(Tuple(state)), parameter), st
+    return numbered_layout(:interval_, state), parameter
 end
 
+"""
+    get_constraint_layout(layer::EvaluationLayer, ps, st; nuser=nothing)
+
+Return `(layout, st)` with the same fields as the shooting-layer layout.
+`nuser` is the flattened user row count. When omitted, the count is inferred
+from the cached Jacobian pattern if available, or is zero for a layer with
+no user constraints. Supply the count or pass a prepared problem if the layer
+has user constraints and no cached pattern.
+"""
 function get_constraint_layout(layer::EvaluationLayer, ps, st; nuser = nothing)
     if isnothing(nuser)
         nuser = if !isnothing(layer.sparsity)
@@ -203,6 +233,13 @@ function get_constraint_layout(layer::EvaluationLayer, ps, st; nuser = nothing)
     return layout, st
 end
 
+"""
+    get_constraint_layout(prob::CorleoneDynamicOptProblem{<:Union{EvaluationLayer, ShootingLayer}})
+
+Return `(layout, prob.st)` for the prepared problem. The layout uses the
+problem's evaluation grid and obtains the flattened user row count from the
+constraint bounds and shooting constraint count.
+"""
 function get_constraint_layout(prob::CorleoneDynamicOptProblem{<:Union{EvaluationLayer, ShootingLayer}})
     check_optimization_schedule(prob.source_timestops, optimization_schedule(prob.layer, prob.st))
     st = optimization_state(prob.layer, prob.st, prob.evaluation_grid)
@@ -210,4 +247,237 @@ function get_constraint_layout(prob::CorleoneDynamicOptProblem{<:Union{Evaluatio
     last(layout.parameter) == length(prob.lcons) ||
         throw(ArgumentError("Shooting layout changed; reconstruct CorleoneDynamicOptProblem."))
     return layout, prob.st
+end
+
+
+numbered_layout(prefix, entries) =
+    NamedTuple{Tuple(Symbol(prefix, i) for i in eachindex(entries))}(Tuple(entries))
+
+
+"""
+    shooting_systems(stages::Stages)
+
+Return a vector of step-two ranges indexing the `ShootingLayer` entries in
+`stages.layers`. A `StageTransition` keeps the adjacent phases in the same range.
+A `StageLinkage` starts a new range at the following phase. The container must
+begin and end with a `ShootingLayer`, with exactly one connector between
+consecutive phases.
+"""
+function shooting_systems(stages::Stages)
+    layers = stages.layers
+    if isempty(layers) || iseven(length(layers)) ||
+            !all(layer -> layer isa ShootingLayer, layers[1:2:end]) ||
+            !all(layer -> layer isa Union{StageTransition, StageLinkage}, layers[2:2:end])
+        throw(ArgumentError("A multistage layout requires shooting phases separated by StageTransition or StageLinkage."))
+    end
+    starts = [1; [i + 1 for i in 2:2:length(layers) if layers[i] isa StageLinkage]]
+    stops = [starts[2:end] .- 2; length(layers)]
+    return [start:2:stop for (start, stop) in zip(starts, stops)]
+end
+
+"""
+    get_shooting_layout(stages::Stages, ps, st)
+
+Return `(layout, next_st)` with shooting systems named `stage_1`, `stage_2`,
+and so on in application order. Each system has consecutive `interval_k`
+entries with `u0` and `p` column indices into the original packed parameter
+vector. Tunable state assignments at a phase's start are included in `p`.
+
+A `StageTransition` merges the preceding phase's last interval with the next
+phase's first interval and includes the transition parameters in the merged
+interval's `p`. The merged interval keeps the preceding interval's `u0`.
+For a block-diagonal Hessian, the transition should read data from the
+preceding phase's last shooting interval.
+
+A `StageLinkage` starts a new system. The first interval's `u0` contains the
+linkage's interface state, and the preceding system's last interval includes
+the jump parameters in `p`. The first system has an empty initial `u0`.
+"""
+get_shooting_layout(stages::Stages, ps, st) =
+    shooting_layout(stages, layout_parameter_indices(ps), st)
+
+function shooting_layout(stages::Stages, ids, st)
+    names = _multistage_keys(stages)
+    next_st = st
+    groups = map(shooting_systems(stages)) do phases
+        intervals = NamedTuple[]
+        for i in phases
+            key = names[i]
+            phase, phase_st = shooting_layout(stages.layers[i], ids[key], st[key])
+            next_st = merge(next_st, NamedTuple{(key,)}((phase_st,)))
+            first_interval = first(phase)
+            free = vcat(first_interval.u0, first_interval.p)
+            if i != first(phases)
+                outgoing = last(intervals)
+                intervals[end] = (; u0 = outgoing.u0, p = vcat(outgoing.p, ids[names[i - 1]].p, free))
+            else
+                incoming = i == 1 ? Int[] : collect(ids[names[i - 1]].u0)
+                if i > 1 && length(incoming) != length(stages.layers[i].problem.u0)
+                    throw(DimensionMismatch("StageLinkage before $key must supply the full initial state."))
+                end
+                push!(intervals, (; u0 = incoming, p = free))
+            end
+            append!(intervals, Base.tail(Tuple(phase)))
+        end
+        connector = last(phases) + 1
+        if connector <= length(names)
+            outgoing = last(intervals)
+            intervals[end] = (; u0 = outgoing.u0, p = vcat(outgoing.p, ids[names[connector]].θ))
+        end
+        return numbered_layout(:interval_, intervals)
+    end
+    return numbered_layout(:stage_, groups), next_st
+end
+
+"""
+    get_constraint_layout(stages::Stages, ps, st; nuser=0, nparameter=0)
+
+Return `(layout, st)` with one-based row indices into the vector returned by
+[`optimization_constraints`](@ref).
+
+- `layout.user` covers the first `nuser` path constraint rows.
+- `layout.state` uses the shooting system and interval names from
+  [`get_shooting_layout`](@ref). Each interval has `u0` rows for left-boundary
+  state matches and `interior` rows for partial resets. An interval merged at
+  a `StageTransition` keeps the preceding interval's `u0` and collects
+  interior rows from both intervals.
+- `layout.parameter_matches.stage_k` covers inserted-parameter matching rows
+  from the phases in that shooting system.
+- `layout.linkage.stage_k` covers the `StageLinkage` residual entering that
+  system. It is empty for the first system.
+- `layout.parameter` covers the final `nparameter` rows for problem-wide
+  parameter constraints.
+"""
+function get_constraint_layout(stages::Stages, ps, st; nuser::Integer = 0, nparameter::Integer = 0)
+    nuser >= 0 && nparameter >= 0 || throw(ArgumentError("Constraint counts must be nonnegative."))
+    names = _multistage_keys(stages)
+    systems = shooting_systems(stages)
+    row_offset = nuser
+    link_offset = nuser + get_number_of_shooting_constraints(stages, ps, st)
+    states, links, parameter_matches = NamedTuple[], UnitRange{Int}[], Vector{Int}[]
+    for phases in systems
+        intervals, parameters = NamedTuple[], Int[]
+        for i in phases
+            phase, rows = shooting_constraint_layout(stages.layers[i], st[names[i]], row_offset)
+            if i == first(phases)
+                append!(intervals, values(phase))
+            else
+                outgoing = last(intervals)
+                intervals[end] = (; u0 = outgoing.u0, interior = vcat(outgoing.interior, first(phase).interior))
+                append!(intervals, Base.tail(Tuple(phase)))
+            end
+            append!(parameters, rows)
+            row_offset = last(rows)
+        end
+        width = first(phases) == 1 ? 0 : get_number_of_linkage_constraints(stages.layers[first(phases) - 1])
+        push!(links, (link_offset + 1):(link_offset + width))
+        link_offset += width
+        push!(states, numbered_layout(:interval_, intervals))
+        push!(parameter_matches, parameters)
+    end
+    return (; user = 1:nuser, state = numbered_layout(:stage_, states),
+        linkage = numbered_layout(:stage_, links), parameter_matches = numbered_layout(:stage_, parameter_matches),
+        parameter = (link_offset + 1):(link_offset + nparameter)), st
+end
+
+"""
+    get_constraint_layout(prob::CorleoneDynamicOptProblem{<:Stages})
+
+Return `(layout, prob.st)` for a prepared multistage problem. The layout has
+the same fields as the `Stages` method and infers the flattened path and
+problem-wide parameter constraint counts from the prepared constraints.
+"""
+function get_constraint_layout(prob::CorleoneDynamicOptProblem{<:Stages})
+    nuser = sum(prob.constraints.path; init = 0) do (_, f, tidx, series)
+        # Timed expressions compile to literal vectors.
+        return isnothing(tidx) ? length(f.components) : series ? length(tidx) : 1
+    end
+    nlink = get_number_of_linkage_constraints(prob.layer)
+    nparameter = length(prob.lcons) - nuser - prob.nshooting - nlink
+    nshooting = get_number_of_shooting_constraints(prob.layer, prob.ps, prob.st)
+    nshooting == prob.nshooting || throw(ArgumentError("Shooting layout changed; reconstruct CorleoneDynamicOptProblem."))
+    return get_constraint_layout(prob.layer, prob.ps, prob.st; nuser, nparameter)
+end
+
+function transformed_state_columns(layer::ShootingLayer, ids, st)
+    columns = BitSet()
+    for (collection, coords, _) in parameter_collections(layer.initialcondition, ids.initialcondition, st.initialcondition)
+        collection.transform isa BoundedTransform || union!(columns, coords.ps)
+    end
+    return columns
+end
+
+function transformed_state_columns(stages::Stages, ids, st)
+    columns = BitSet()
+    for (key, layer) in zip(_multistage_keys(stages), stages.layers)
+        layer isa ShootingLayer && union!(columns, transformed_state_columns(layer, ids[key], st[key]))
+    end
+    return columns
+end
+
+
+"""
+    get_variable_layout(layer, ps, st)
+
+Return the variable layout of a `ShootingLayer`, `EvaluationLayer`, or `Stages`
+for use by solver extensions. All column indices refer to the original packed
+parameter vector.
+
+- `shooting` has the structure returned by [`get_shooting_layout`](@ref). For
+  an evaluation layer it describes the wrapped shooting layer.
+- `evaluation` lists evaluation-only parameter columns in packed order.
+- `transformed` lists state columns with a nonidentity parameter transform.
+- `nvariables` is the length of the packed parameter vector.
+"""
+function get_variable_layout(layer::Union{ShootingLayer, EvaluationLayer, Stages}, ps, st)
+    start = Ref(1)
+    ids = layout_parameter_indices(ps, start)
+    shooting, shooting_ids, shooting_st = shooting_components(layer, ids, st)
+    intervals, _ = shooting_layout(shooting, shooting_ids, shooting_st)
+    evaluation = evaluation_layout_columns(layer, ids)
+    transformed = transformed_state_columns(shooting, shooting_ids, shooting_st)
+    return (; shooting = intervals, evaluation, transformed, nvariables = start[] - 1)
+end
+
+evaluation_layout_columns(::Union{ShootingLayer, Stages}, ids) = Int[]
+evaluation_layout_columns(::EvaluationLayer, ids) =
+    Int[column for columns in values(ids.evaluation) for column in columns]
+
+"""
+    get_layout_inputs(prob::CorleoneDynamicOptProblem)
+
+Return `(layer, ps, st)` with the model and initialized parameters and state
+used to extract layouts from a prepared problem.
+"""
+get_layout_inputs(prob::CorleoneDynamicOptProblem) = (prob.layer, prob.ps, prob.st)
+
+"""
+    get_hessian_pattern(layer::ShootingLayer)
+
+Return `nothing` for a bare shooting layer.
+"""
+get_hessian_pattern(::ShootingLayer) = nothing
+
+"""
+    get_hessian_pattern(layer::EvaluationLayer)
+
+Return the cached structural Lagrangian Hessian pattern in the original packed
+coordinates, or `nothing` if no pattern is cached.
+"""
+function get_hessian_pattern(layer::EvaluationLayer)
+    sparsity = layer.sparsity
+    return isnothing(sparsity) ? nothing : sparsity.hessian
+end
+
+"""
+    get_hessian_pattern(prob::CorleoneDynamicOptProblem{<:Union{ShootingLayer, EvaluationLayer}})
+
+Return the structural Lagrangian Hessian pattern in the original packed
+coordinates. Reuse the evaluation layer's cached pattern when available, or
+compute the pattern with [`lagrangian_hessian_sparsity`](@ref).
+"""
+function get_hessian_pattern(prob::CorleoneDynamicOptProblem{<:Union{ShootingLayer, EvaluationLayer}})
+    layer, _, _ = get_layout_inputs(prob)
+    pattern = get_hessian_pattern(layer)
+    return isnothing(pattern) ? lagrangian_hessian_sparsity(prob) : pattern
 end
