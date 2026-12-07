@@ -1,26 +1,30 @@
-ContainerType{vals} = Union{NamedTuple{(vals)}, LuxCore.AbstractLuxContainerLayer{vals}}
-function appendTunable!(coll, x::Union{Corleone.FixedLayer, Corleone.PassThrough}) end
-function appendTunable!(coll, name, x::Union{Corleone.FixedLayer, Corleone.PassThrough}) end
-appendTunable!(coll, name, x::Corleone.ParameterCollection) = push!(coll, name => x)
-appendTunable!(coll, name, x::C) where {C <: ContainerType{(:ps,)}} = push!(coll, name => x.ps)
-appendTunable!(coll, name, x::AbstractVector) = push!(coll, name => x)
-function appendTunable!(coll, x::NamedTuple)
+const ContainerType{names} = Union{NamedTuple{names}, LuxCore.AbstractLuxContainerLayer{names}}
+function append_tunable!(coll, x::Union{Corleone.FixedLayer, Corleone.PassThrough}) end
+function append_tunable!(coll, name, x::Union{Corleone.FixedLayer, Corleone.PassThrough}) end
+append_tunable!(coll, name, x::Corleone.ParameterCollection) = push!(coll, name => x)
+append_tunable!(coll, name, x::C) where {C <: ContainerType{(:ps,)}} = push!(coll, name => x.ps)
+function append_tunable!(coll, name, x::AbstractVector)
+    isempty(x) || push!(coll, name => x)
+    return nothing
+end
+# Converting packed parameters can expose an empty named tuple as an empty vector.
+function append_tunable!(coll, x::AbstractVector)
+    isempty(x) || throw(ArgumentError("Expected a named parameter collection."))
+    return nothing
+end
+function append_tunable!(coll, x::NamedTuple)
     for (name, pc) in pairs(x)
-        appendTunable!(coll, name, pc)
+        append_tunable!(coll, name, pc)
     end
     return
 end
-appendTunable!(coll, name, x::NamedTuple) = appendTunable!(coll, x)
-function appendTunable!(coll, x::C) where {C <: ContainerType{(:lookup, :parameter)}}
-    return appendTunable!(coll, x.name, x.parameter)
+append_tunable!(coll, name, x::NamedTuple) = append_tunable!(coll, x)
+function append_tunable!(coll, x::C) where {C <: ContainerType{(:lookup, :parameter)}}
+    return append_tunable!(coll, x.name, x.parameter)
 end
-appendTunable!(coll, name, x::C) where {C <: ContainerType{(:lookup, :parameter)}} = appendTunable!(coll, name, x.parameter)
-appendTunable!(coll, x::C) where {C <: ContainerType{(:parameters,)}} = appendTunable!(coll, x.parameters)
-appendTunable!(coll, x::C) where {C <: ContainerType{(:initialconditions,)}} = appendTunable!(coll, x.initialconditions)
-
-leaflength(x::AbstractVector) = length(x)
-leaflength(x::Corleone.ParameterCollection) = x.out_dims
-
+append_tunable!(coll, name, x::C) where {C <: ContainerType{(:lookup, :parameter)}} = append_tunable!(coll, name, x.parameter)
+append_tunable!(coll, x::C) where {C <: ContainerType{(:parameters,)}} = append_tunable!(coll, x.parameters)
+append_tunable!(coll, x::C) where {C <: ContainerType{(:initialconditions,)}} = append_tunable!(coll, x.initialconditions)
 
 """
     structured_unitrange(ps::Union{Number, AbstractArray}, start)
@@ -41,6 +45,11 @@ Visit fields in order and advance `start` for each parameter leaf.
 function structured_unitrange(psNT::NamedTuple{names}, start::Ref{I} = Ref{Int}(1)) where {names, I <: Integer}
     return NamedTuple{names}((structured_unitrange(psNT[key], start) for key in names))
 end
+
+
+layout_parameter_tree(ps::NamedTuple) = ps
+layout_parameter_tree(ps) = NamedTuple(ps)
+layout_parameter_indices(ps, start = Ref(1)) = structured_unitrange(layout_parameter_tree(ps), start)
 
 
 multilookup(::Union{FixedLayer, PassThrough}, index, indices, ps, st) = Int[], Int[], st
@@ -71,15 +80,6 @@ multilookup(layer::Union{Corleone.InitialCondition, Corleone.PiecewiseConstant},
     return quote
         $(calls...)
         return reduce(append!, ($(outs...),); init = Int[]), reduce(append!, ($(inds...),); init = Int[]), NamedTuple{$names}(($(states...),))
-    end
-end
-@generated function multilookup(collection::NamedTuple{names}, t_or_idx, ps::NamedTuple{names}, st::NamedTuple{names}) where {names}
-    outs = [gensym(:out) for _ in names]
-    states = [gensym(:state) for _ in names]
-    calls = [:(($(outs[i]), $(states[i])) = multilookup(collection.$name, t_or_idx, ps.$name, st.$name)) for (i, name) in enumerate(names)]
-    return quote
-        $(calls...)
-        return reduce(append!, ($(outs...),); init = Int[]), NamedTuple{$names}(($(states...),))
     end
 end
 
@@ -113,25 +113,27 @@ end
 Return `(layout, st)` with one-based indices for each tunable collection.
 `layout.initialcondition` maps state symbols to indices and `layout.parameter`
 maps parameter and control symbols to indices. The layout numbers state
-collections first, followed by parameter and control collections.
+collections first, followed by parameter and control collections. Pass the
+initialized parameters as a named tuple or a packed `ComponentArray`.
 """
-function get_collection_layout(::ShootingLayer, msps, msst)
-    ind = 0
-    state_collections = Pair{Symbol, AbstractVector}[]
-    appendTunable!(state_collections, msps.initialcondition)
-    state_indices = NamedTuple{((state_collections .|> first)...,)}(state_collections .|> last .|> sc -> collect((ind + 1):(ind += leaflength(sc))))
-
-    parameter_collections = Pair{Symbol, AbstractVector}[]
-    appendTunable!(parameter_collections, msps.parameter)
-    parameter_indices = NamedTuple{((parameter_collections .|> first)...,)}(parameter_collections .|> last .|> sc -> collect((ind + 1):(ind += leaflength(sc))))
-
-    return (; initialcondition = state_indices, parameter = parameter_indices), msst
+function get_collection_layout(::ShootingLayer, ps, st)
+    parameters = layout_parameter_tree(ps)
+    start = Ref(1)
+    initialcondition = collection_layout(parameters.initialcondition, start)
+    parameter = collection_layout(parameters.parameter, start)
+    return (; initialcondition, parameter), st
 end
 
+function collection_layout(parameters, start)
+    collections = Pair{Symbol, AbstractVector}[]
+    append_tunable!(collections, parameters)
+    names = Tuple(first.(collections))
+    indices = map(collections) do (_, values)
+        return collect(structured_unitrange(values, start))
+    end
+    return NamedTuple{names}(Tuple(indices))
+end
 
-layout_parameter_tree(ps::NamedTuple) = ps
-layout_parameter_tree(ps) = NamedTuple(ps)
-layout_parameter_indices(ps, start = Ref(1)) = structured_unitrange(layout_parameter_tree(ps), start)
 
 """
     get_shooting_layout(layer::ShootingLayer, ps, st)
@@ -144,6 +146,9 @@ column indices into the original packed parameter vector.
   order. At the start of the phase these assignments are free initial values.
 - `p` contains tunable parameters and controls used in the interval, along
   with tunable state assignments at interior resets.
+
+A parameter column can appear in more than one interval when the value is shared.
+Use [`add_parameter_segments!`](@ref) if each interval needs its own parameter copy.
 """
 get_shooting_layout(layer::ShootingLayer, ps, st) =
     shooting_layout(layer, layout_parameter_indices(ps), st)
@@ -214,15 +219,21 @@ end
     get_constraint_layout(layer::EvaluationLayer, ps, st; nuser=nothing)
 
 Return `(layout, st)` with the same fields as the shooting-layer layout.
-`nuser` is the flattened user row count. When omitted, the count is inferred
-from the cached Jacobian pattern if available, or is zero for a layer with
-no user constraints. Supply the count or pass a prepared problem if the layer
-has user constraints and no cached pattern.
+`nuser` is the flattened user row count. When omitted, a cached pattern can
+supply the count if the shooting stops and matching row count agree with the
+prepared layout. Supply `nuser` or prepare a new problem after rescheduling.
+A layer with neither a cached pattern nor user constraints uses zero.
 """
 function get_constraint_layout(layer::EvaluationLayer, ps, st; nuser = nothing)
     if isnothing(nuser)
-        nuser = if !isnothing(layer.sparsity)
-            size(layer.sparsity.jacobian, 1) - get_number_of_shooting_constraints(layer, ps, st)
+        sparsity = layer.sparsity
+        nuser = if !isnothing(sparsity)
+            # Splitting parameters can add matching rows at existing shooting stops.
+            nshooting = get_number_of_shooting_constraints(layer, ps, st)
+            if optimization_schedule(layer, st) != sparsity.source_timestops || nshooting != sparsity.nshooting
+                throw(ArgumentError("The cached constraint layout uses a different shooting schedule. Supply nuser or prepare a new CorleoneDynamicOptProblem."))
+            end
+            size(sparsity.jacobian, 1) - sparsity.nshooting
         elseif isempty(layer.constraints)
             0
         else
@@ -282,6 +293,9 @@ Return `(layout, next_st)` with shooting systems named `stage_1`, `stage_2`,
 and so on in application order. Each system has consecutive `interval_k`
 entries with `u0` and `p` column indices into the original packed parameter
 vector. Tunable state assignments at a phase's start are included in `p`.
+The container must begin and end with a `ShootingLayer`, with exactly one
+`StageTransition` or `StageLinkage` between consecutive phases. Shared
+parameter columns can appear in more than one interval.
 
 A `StageTransition` merges the preceding phase's last interval with the next
 phase's first interval and includes the transition parameters in the merged
@@ -333,7 +347,8 @@ end
     get_constraint_layout(stages::Stages, ps, st; nuser=0, nparameter=0)
 
 Return `(layout, st)` with one-based row indices into the vector returned by
-[`optimization_constraints`](@ref).
+[`optimization_constraints`](@ref). The container follows the phase and
+connector sequence accepted by [`get_shooting_layout`](@ref).
 
 - `layout.user` covers the first `nuser` path constraint rows.
 - `layout.state` uses the shooting system and interval names from

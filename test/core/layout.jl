@@ -8,8 +8,8 @@ using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
         Tunable(2; kind = Val(:variable)) => [1.0, 2.0],
         Tunable(1; kind = Val(:parameter)) => nothing
     )
-    ps, st = LuxCore.setup(MersenneTwister(1), layer)
-    ps, st = add_parameter_segments!(layer, ps, st)
+    unsplit_ps, unsplit_st = LuxCore.setup(MersenneTwister(1), layer)
+    ps, st = add_parameter_segments!(layer, unsplit_ps, unsplit_st)
     ps.parameter.parameters.p₁.parameter.ps .= [2.0, 5.0, 9.0]
     ev = EvaluationLayer(layer, :gain, :gain, traj -> last(traj.u); gain = 3.0)
     eps, est = LuxCore.setup(MersenneTwister(1), ev)
@@ -46,6 +46,28 @@ using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
     @test rows[layout.state.interval_2.u0] ≈ traj.residuals[3]
     @test rows[layout.state.interval_3.u0] ≈ traj.residuals[4]
     @test rows[layout.parameter] ≈ [3.0, 4.0]
+
+    original_ps = merge(eps, (; shooting = unsplit_ps))
+    original_st = merge(est, (; shooting = unsplit_st))
+    original_prob = CorleoneDynamicOptProblem(
+        ev; ps = original_ps, st = original_st,
+        lcons = (0.0, [-Inf, -Inf]), ucons = (Inf, [Inf, Inf])
+    )
+    original_layer, _, _ = Corleone.get_layout_inputs(original_prob)
+    @test first(get_constraint_layout(original_layer, original_ps, original_st)).user == 1:3
+
+    # Splitting parameters keeps the existing shooting stops and adds matching rows.
+    @test unsplit_st.timestops == st.timestops
+    @test_throws ArgumentError get_constraint_layout(original_layer, eps, est)
+    @test first(get_constraint_layout(original_layer, eps, est; nuser = 3)) == layout
+
+    # A new control switch changes the stops without adding matching rows.
+    adapted_ps, adapted_st = adapt_timegrid!(layer, unsplit_ps, unsplit_st, 1 => [0.75])
+    @test get_number_of_shooting_constraints(layer, adapted_ps, adapted_st) ==
+        get_number_of_shooting_constraints(layer, unsplit_ps, unsplit_st)
+    @test_throws ArgumentError get_constraint_layout(
+        original_layer, merge(eps, (; shooting = adapted_ps)), merge(est, (; shooting = adapted_st))
+    )
 
     plain = ShootingLayer(ode, Tsit5())
     params, state = LuxCore.setup(MersenneTwister(1), plain)
@@ -94,6 +116,7 @@ end
     end
 
     collections, _ = Corleone.get_collection_layout(layer, ps, st)
+    @test Corleone.get_collection_layout(layer, packed, st) == (collections, st)
     @test collections == (;
         initialcondition = (; u₁ = [1, 2], u₄ = [3, 4], u₂ = [5, 6, 7, 8]),
         parameter = (; p₁ = [9, 10, 11, 12]),
@@ -105,6 +128,8 @@ end
     empty_layout, _ = Corleone.get_shooting_layout(empty_layer, empty_ps, empty_st)
     @test empty_layout == (; interval_1 = (; u0 = Int[], p = Int[]))
     @test empty_layout.interval_1.p isa Vector{Int}
+    @test get_collection_layout(empty_layer, ComponentArray(empty_ps), empty_st) ==
+        ((; initialcondition = (;), parameter = (;)), empty_st)
 end
 
 @testset "Structured ranges preserve packed offsets" begin

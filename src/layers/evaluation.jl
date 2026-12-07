@@ -1,6 +1,8 @@
-struct EvaluationSparsity
+struct EvaluationSparsity{S}
     jacobian::SparseMatrixCSC{Bool, Int}
     hessian::SparseMatrixCSC{Bool, Int}
+    source_timestops::S
+    nshooting::Int
 end
 
 """

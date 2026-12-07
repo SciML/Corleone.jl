@@ -209,8 +209,7 @@ ms_uopt = solve(
 _, reconstruct_ms = pack(default_vectorizer(), ms_dynprob.ps)
 ms_optimized_parameters = reconstruct_ms(ms_uopt.u)
 ms_optsol, _ = mslayer(nothing, ms_optimized_parameters, ms_opt.p)
-msfig = trajectoryplot(ms_optsol)
-display(msfig)
+trajectoryplot(ms_optsol)
 
 # The matching residuals measure the feasibility of the lifted states and the
 # inserted control intervals. They should be close to zero:

@@ -430,7 +430,8 @@ function prepare_evaluation_sparsity!(prob, initial, reconstruct, st)
     ncolumns = length(initial)
     patterns = EvaluationSparsity(
         constraint_pattern(dependencies, length(prob.lcons), ncolumns),
-        lagrangian_pattern(dependencies, ncolumns)
+        lagrangian_pattern(dependencies, ncolumns),
+        prob.source_timestops, prob.nshooting
     )
     prob.layer.sparsity = patterns
     return patterns
