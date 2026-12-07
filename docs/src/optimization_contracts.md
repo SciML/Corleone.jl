@@ -2,7 +2,7 @@
 
 To optimize, wrap an initialized shooting layer in a
 [`CorleoneDynamicOptProblem`](@ref) together with an objective and constraints, and
-convert it to an Optimization.jl problem. The model evaluates the trajectory; the
+convert it to an [Optimization.jl](https://docs.sciml.ai/Optimization/stable/) problem. The model evaluates the trajectory; the
 solver chooses the values in `ps`.
 
 ## A complete example
@@ -66,7 +66,7 @@ terminal values of all quadrature states.
 
 Expressions see the functions of Corleone and Base. To call your own helpers, pass
 `eval_module = @__MODULE__`; local variables are not captured, so interpolate
-constants with `$`. Expressions are compiled with RuntimeGeneratedFunctions when it
+constants with `$`. Expressions are compiled with [RuntimeGeneratedFunctions](https://docs.sciml.ai/RuntimeGeneratedFunctions/stable/) when it
 is loaded, and with `eval` otherwise; see [`compile_evaluator`](@ref) to plug in
 your own compiler. The [ModelingToolkit frontend](@ref modelingtoolkit_guide)
 translates symbolic costs and constraints into this form.
@@ -76,7 +76,7 @@ translates symbolic costs and constraints into this form.
 For anything an expression can't express, pass functions:
 
 - An objective is `traj -> scalar`, or `(prediction, st) -> scalar` if it needs the
-  Lux state.
+  [Lux](https://lux.csail.mit.edu/stable/) state.
 - A constraint returns a scalar or a flat vector, or writes in place as
   `f!(res, traj)`.
 
@@ -131,7 +131,7 @@ into a preallocated buffer, whose element type must accept AD numbers.
 
 ## The Optimization.jl bridge
 
-`OptimizationProblem(model, adtype)` needs Optimization.jl and ComponentArrays to be
+`OptimizationProblem(model, adtype)` needs Optimization.jl and [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) to be
 loaded. It flattens the variables and bounds, stores the Lux state in `optprob.p`,
 and builds the objective and constraint functions. Choose `adtype` from the
 [supported AD configurations](@ref automatic_differentiation).

@@ -99,7 +99,7 @@ J=\Phi(x(t_f),p(t_f)) + \int_{t_0}^{t_f}L(x(t),p(t),t)\,dt,
 ```
 
 so that ``J=\Phi(x(t_f),p(t_f))+q(t_f)``. In a numerical model you add ``q`` to the
-dynamics yourself and mark it with `quadratures = [i]`; the ModelingToolkit
+dynamics yourself and mark it with `quadratures = [i]`; the [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/)
 frontend does both for you. The [LQR tutorial](@ref linear_quad_reg) and the
 [ModelingToolkit tutorial](@ref mtk) show the two approaches.
 

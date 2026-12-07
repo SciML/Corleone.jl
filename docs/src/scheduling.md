@@ -37,7 +37,7 @@ Supply the times in sorted order. At a switching time, the new value is already
 active. Each parameter can have its own grid.
 
 `Tunable` values live in `ps`, the vector the optimizer changes. `Constant` values
-live in the Lux state `st`, together with the schedules and caches. Parameters you
+live in the [Lux](https://lux.csail.mit.edu/stable/) state `st`, together with the schedules and caches. Parameters you
 don't annotate get one tunable value initialized from `problem.p`, so mark physical
 constants as `Constant` to keep them out of the optimization.
 

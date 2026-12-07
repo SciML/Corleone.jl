@@ -83,7 +83,7 @@ prob1 = ODEProblem(
 prob2 = ODEProblem(
     lotka_three_species, [0.5, 0.7, η, 0.0], (0.0, 1.0), [T2, 0.0, 0.4, 0.2, 0.3];
     abstol = 1.0e-10, reltol = 1.0e-9
-)
+);
 
 # ## Defining the Stages
 
@@ -106,7 +106,7 @@ stage1 = ShootingLayer(
 )
 stage2 = ShootingLayer(
     prob2, Tsit5(), stage_parameters(T2, 5)...; controls = [2], quadratures = [4]
-)
+);
 
 # At ``t = 12`` the populations and the accumulated cost are carried over and the
 # third species is introduced with population ``\eta = 0.5``.
@@ -117,7 +117,7 @@ transition = StageTransition(
         [xf[1], xf[2], η, xf[3]]
     end
 )
-stages = Stages(stage1, transition, stage2)
+stages = Stages(stage1, transition, stage2);
 
 # !!! note "Stage naming"
 #     `Stages` names its entries `stage_1`, `stage_2`, … in order, transitions
@@ -135,8 +135,8 @@ uopt = solve(
     optprob, Ipopt.Optimizer();
     tol = 1.0e-8, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
-)
-@assert successful_retcode(uopt)
+);
+@assert successful_retcode(uopt) #hide
 
 # ## Results
 
@@ -178,7 +178,7 @@ traj2_dense, _ = stages_dense(nothing, ps_opt, st_dense)
 t1 = T1 .* traj_stage1.t
 t2 = T1 .+ T2 .* traj2_dense.t
 u1 = reduce(hcat, traj_stage1.u)
-u2 = reduce(hcat, traj2_dense.u)
+u2 = reduce(hcat, traj2_dense.u);
 
 # The control is piecewise constant on `cgrid`; resample it on the dense
 # trajectory time so it can be drawn as a stair plot.

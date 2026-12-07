@@ -1,7 +1,7 @@
 # [Symbolic metadata](@id symbolic_metadata_guide)
 
 Every shooting layer carries a [`ControlSymbolCache`](@ref). It wraps the problem's
-SymbolicIndexingInterface provider and adds three pieces of information: which
+[SymbolicIndexingInterface](https://docs.sciml.ai/SymbolicIndexingInterface/stable/) provider and adds three pieces of information: which
 parameters are controls, which states are quadratures, and their bounds. Controls
 remain parameters and quadratures remain states, with their original indices.
 

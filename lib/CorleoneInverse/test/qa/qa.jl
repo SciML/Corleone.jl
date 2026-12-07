@@ -1,5 +1,8 @@
 using SciMLTesting
 using CorleoneInverse
+# Load the likelihood-profiling extension so QA checks its method definitions
+# whether or not an earlier test group already loaded LikelihoodProfiler.
+using LikelihoodProfiler: LikelihoodProfiler
 using Test
 
 # Corleone is re-exported as the user-facing facade; its own API is documented there.
@@ -16,6 +19,7 @@ const CORLEONE_REEXPORTS = (
     :forward_initialization, :linear_initialization, :random_initialization,
     :constant_initialization, :custom_initialization, :hybrid_initialization,
     :trajectoryplot, :trajectoryplot!, :log_prior,
+    :experiments_from_dataframe, :trajectories_dataframe,
     :BoundedTransform, :Experiments, :append_experiment, :Observation, :Experiment, :experiment_state, :residual, :n_observations,
     :StageLinkage, :StageTransition, :Stages, :get_number_of_linkage_constraints, :linkage_residual,
 )
@@ -26,7 +30,8 @@ run_qa(
     aqua_kwargs = (; piracies = (; treat_as_own = [ShootingLayer, CorleoneDynamicOptProblem])),
     ei_kwargs = (;
         # Established AD and symbolic indexing APIs that are not declared public.
-        all_qualified_accesses_are_public = (; ignore = (:jacobian, :hessian)),
+        # `profile_backend` is CorleoneInverse's own hook for the LikelihoodProfiler extension.
+        all_qualified_accesses_are_public = (; ignore = (:jacobian, :hessian, :profile_backend)),
         # Corleone's dynamic optimization and observation preparation hooks.
         all_explicit_imports_are_public = (;
             ignore = (

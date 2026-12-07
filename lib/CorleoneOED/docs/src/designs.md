@@ -11,7 +11,7 @@ Measurement weights are marked as controls automatically.
 
 Use `Constant` for prescribed values and `Tunable` for design variables. With the
 default OED constructor policy, unannotated original physical parameters remain
-fixed at `problem.p`. Fixed values live in Lux state, not in the optimizer vector;
+fixed at `problem.p`. Fixed values live in [Lux](https://lux.csail.mit.edu/stable/) state, not in the optimizer vector;
 “fixed” does not mean detached if that state is supplied as a differentiated input.
 Setup returns parameters and state; evaluation returns the updated state separately.
 
@@ -61,8 +61,8 @@ between an AD forward evaluation and its pullback.
 ## [Optimization and vectorization](@id oed_optimization)
 
 Both single and multiple experiments prepare a shared `CorleoneDynamicOptProblem`
-and use the shared SciMLBase optimization bridge. There is no OED-specific
-Optimization or ComponentArrays extension. CorleoneOED itself can execute a design,
+and use the shared [SciMLBase](https://docs.sciml.ai/SciMLBase/stable/) optimization bridge. There is no OED-specific
+[Optimization](https://docs.sciml.ai/Optimization/stable/) or [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) extension. CorleoneOED itself can execute a design,
 compute information, and prepare callbacks without importing either optional package.
 
 The [continuous-design tutorial](@ref lotka_oed) shows preparation with
@@ -105,7 +105,7 @@ output sizes; derivatives are defined on the fixed prepared layout.
     measurement weights as integer, using a native tree flattened with the same
     vectorizer. Physical controls and shooting variables are not marked integer.
     Bounds plus integrality make those weights binary, but enforcing this requires
-    an integer-capable solver. Ipopt does not enforce an integer mask. For continuous
+    an integer-capable solver. [Ipopt](https://github.com/jump-dev/Ipopt.jl) does not enforce an integer mask. For continuous
     densities, even binary weights budget time spent measuring, not a number of events.
 
 ## [Multiple experiments and priors](@id oed_experiments)

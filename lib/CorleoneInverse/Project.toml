@@ -39,7 +39,7 @@ Corleone = {path = "../.."}
 ADTypes = "1"
 ComponentArrays = "0.15"
 ConcreteStructs = "0.2.3"
-Corleone = "2.1"
+Corleone = "2.2"
 # Earlier Enzyme extensions reference the removed has_easy_rule API.
 DiffEqBase = "7.21.6"
 DifferentiationInterface = "0.7"

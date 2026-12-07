@@ -17,13 +17,13 @@ saved states and continuity residuals:
 | Zygote | ✓ (default sensitivities) | ✓ (reverse pass runs serially) | — |
 
 Configurations outside the table may work but are not tested. That includes
-compiled ReverseDiff tapes, GPU solves, DAEs, SDEs, higher-order derivatives other
+compiled [ReverseDiff](https://juliadiff.org/ReverseDiff.jl/) tapes, GPU solves, DAEs, SDEs, higher-order derivatives other
 than the [sparse Hessians](@ref sparse_derivatives), and derivatives with respect to
-switching or reset times. Earlier experiments with Mooncake and Enzyme are recorded
+switching or reset times. Earlier experiments with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/stable/) and [Enzyme](https://enzymead.github.io/Enzyme.jl/stable/) are recorded
 in the [validation archive](automatic_differentiation_history.md).
 
-**Recommendation:** start with ForwardDiff. For problems with many parameters, try
-Zygote.
+**Recommendation:** start with [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/). For problems with many parameters, try
+[Zygote](https://fluxml.ai/Zygote.jl/stable/).
 
 ## ForwardDiff
 
@@ -71,7 +71,7 @@ Build the shooting layer from this problem as usual. Memory use and run time dif
 from an adjoint method. The tests use uncompiled tapes.
 
 !!! warning "The default ReverseDiff sensitivity does not work"
-    With SciMLSensitivity's default route, the solve returns a plain array instead
+    With [SciMLSensitivity](https://docs.sciml.ai/SciMLSensitivity/stable/)'s default route, the solve returns a plain array instead
     of a solution object, and the shooting layer needs the saved times and solver
     metadata of the full solution. Use pass-through sensitivities as above. The
     [archive](automatic_differentiation_history.md#ReverseDiff) records the details.

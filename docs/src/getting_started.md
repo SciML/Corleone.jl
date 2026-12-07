@@ -2,15 +2,15 @@
 
 ## Installation
 
-Install Corleone together with an ODE solver and LuxCore:
+Install Corleone together with an ODE solver and [LuxCore](https://lux.csail.mit.edu/stable/api/Building_Blocks/LuxCore):
 
 ```julia
 using Pkg
 Pkg.add(["Corleone", "OrdinaryDiffEqTsit5", "LuxCore"])
 ```
 
-To optimize, also add Optimization.jl, a solver, an AD backend, and
-ComponentArrays. This page uses Ipopt:
+To optimize, also add [Optimization.jl](https://docs.sciml.ai/Optimization/stable/), a solver, an AD backend, and
+[ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/). This page uses [Ipopt](https://github.com/jump-dev/Ipopt.jl):
 
 ```julia
 Pkg.add(["Optimization", "OptimizationMOI", "Ipopt", "ForwardDiff", "ComponentArrays"])

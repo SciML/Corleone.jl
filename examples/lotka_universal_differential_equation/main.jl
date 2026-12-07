@@ -21,8 +21,8 @@
 #     Some familiarity with [Lux.jl](https://lux.csail.mit.edu) helps, too.
 
 # ## Setup
-# Lux defines the network and its explicit parameter/state interface. Corleone
-# makes the ODE parameters tunable, and ComponentArrays connects the two layouts.
+# [Lux](https://lux.csail.mit.edu/stable/) defines the network and its explicit parameter/state interface. Corleone
+# makes the ODE parameters tunable, and [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) connects the two layouts.
 #
 # !!! tip "Running the script locally"
 #     Run `julia examples/install_deps.jl` once, then execute
@@ -55,7 +55,7 @@ truth = solve(
     truth_problem, Tsit5(); saveat = observation_times,
     abstol = 1.0e-9, reltol = 1.0e-9
 )
-@assert successful_retcode(truth)
+@assert successful_retcode(truth) #hide
 observations = Array(truth)
 observations .+= 0.05 * randn(rng, size(observations))
 
@@ -75,7 +75,7 @@ network = Lux.Chain(
     hidden = Lux.Dense(2 => 5, tanh),
     interaction = Lux.Dense(5 => 1),
 )
-network_parameters, network_state = Lux.setup(rng, network)
+network_parameters, network_state = Lux.setup(rng, network);
 
 # Start with small Float64 weights and a positive output bias. `pack` supplies a
 # flat ODE parameter vector and a constructor that restores Lux's named layers.
@@ -103,7 +103,7 @@ end
 hybrid_problem = ODEProblem(
     hybrid_lotka, u0, tspan, p0;
     saveat = observation_times, abstol = 1.0e-8, reltol = 1.0e-8
-)
+);
 
 # All network parameters are tunable and constant over time (`nothing` is the
 # switching grid). Bounds keep trial network weights in a moderate range. The
@@ -115,13 +115,13 @@ layer = ShootingLayer(
         lowerbound = -3.0, upperbound = 3.0
     ) => nothing
 )
-ps, st = Lux.setup(rng, layer)
+ps, st = Lux.setup(rng, layer);
 
 # ## Fit the population trajectories
 # `saveat` fixes the observation grid; no interior resets are introduced. Compare
 # saved states directly rather than interpolating Corleone's trajectory object.
 function population_loss(trajectory)
-    @assert trajectory.t ≈ observation_times
+    @assert trajectory.t ≈ observation_times #hide
     return sum(
         sum(abs2, trajectory.u[i] .- observations[:, i])
             for i in eachindex(observation_times)
@@ -131,16 +131,16 @@ end
 model = CorleoneDynamicOptProblem(layer, population_loss; ps, st)
 initial_loss = optimization_objective(model)
 optprob = OptimizationProblem(model, AutoForwardDiff())
-fit = solve(optprob, OptimizationLBFGSB.LBFGSB(); maxiters = 1_000)
-@assert successful_retcode(fit)
+fit = solve(optprob, OptimizationLBFGSB.LBFGSB(); maxiters = 1_000);
+@assert successful_retcode(fit) #hide
 
-# ForwardDiff differentiates through the ODE solve and neural network. Reconstruct
+# [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) differentiates through the ODE solve and neural network. Reconstruct
 # the structured Lux parameters from the optimizer's packed vector for prediction.
 _, reconstruct = pack(default_vectorizer(), model.ps)
 fitted_parameters = reconstruct(fit.u)
 fitted, _ = layer(nothing, fitted_parameters, optprob.p)
 final_loss = population_loss(fitted)
-@assert final_loss < initial_loss / 10
+@assert final_loss < initial_loss / 10 #hide
 (; retcode = fit.retcode, initial_loss, final_loss)
 
 # ## Compare observations and fit

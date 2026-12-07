@@ -79,6 +79,69 @@ mutable struct CorleoneDynamicOptProblem{L, O, C, P, S, T, G, B, V, LB, UB}
     end
 end
 
+### Displays
+
+# The type colour of SciMLBase's problem and solution displays.
+const DISPLAY_TYPE_COLOR = "\e[38;2;86;182;194m"
+const DISPLAY_NO_COLOR = "\e[0m"
+display_colorizers(io::IO) = get(io, :color, false) ? (DISPLAY_TYPE_COLOR, DISPLAY_NO_COLOR) : ("", "")
+
+# Number of numerical values in a parameter tree.
+display_parameter_count(x::Number) = 1
+display_parameter_count(x::AbstractArray{<:Number}) = length(x)
+display_parameter_count(x::Union{Tuple, NamedTuple, AbstractArray}) = sum(display_parameter_count, x; init = 0)
+display_parameter_count(x) = 0
+
+# Control symbols of a layer, in declaration order and without duplicates.
+display_controls(layer::ShootingLayer) = layer.sys isa ControlSymbolCache ? collect(control_symbols(layer.sys)) : Any[]
+display_controls(layer::EvaluationLayer) = display_controls(layer.shooting)
+display_controls(layer) = Any[]
+
+display_objective(::ParsedTrajectoryExpression) = "trajectory expression"
+display_objective(::Function) = "trajectory callback"
+display_objective(objective) = string(nameof(typeof(objective)))
+
+function Base.summary(io::IO, prob::CorleoneDynamicOptProblem)
+    type_color, no_color = display_colorizers(io)
+    return print(
+        io,
+        type_color, nameof(typeof(prob)),
+        no_color, " with layer ",
+        type_color, nameof(typeof(prob.layer)),
+        no_color, ". Parameters: ",
+        type_color, display_parameter_count(prob.ps),
+        no_color
+    )
+end
+
+function Base.show(io::IO, ::MIME"text/plain", prob::CorleoneDynamicOptProblem)
+    type_color, no_color = display_colorizers(io)
+    summary(io, prob)
+    println(io)
+    print(io, "Objective: ", type_color, display_objective(prob.objective), no_color)
+    println(io)
+    outputs = length(prob.lcons) - prob.nshooting
+    print(
+        io, "Constraints: ", type_color, length(prob.constraints), no_color,
+        " (", type_color, outputs, no_color, outputs == 1 ? " output)" : " outputs)"
+    )
+    println(io)
+    print(io, "Shooting equalities: ", type_color, prob.nshooting, no_color)
+    controls = display_controls(prob.layer)
+    isempty(controls) && return nothing
+    println(io)
+    print(io, "Controls: ", type_color)
+    join(io, controls, ", ")
+    return print(io, no_color)
+end
+
+function Base.show(io::IO, prob::CorleoneDynamicOptProblem)
+    return print(
+        io, nameof(typeof(prob)), "(", nameof(typeof(prob.layer)), ", ",
+        display_parameter_count(prob.ps), " parameters)"
+    )
+end
+
 function terminal_optimization_sample(traj)
     t = last(current_time(traj))
     p = SymbolicIndexingInterface.parameter_values_at_time(traj, traj, t)

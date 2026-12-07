@@ -206,6 +206,8 @@ LuxCore.initialstates(rng::Random.AbstractRNG, stages::Stages) =
     NamedTuple{_multistage_keys(stages)}(map(layer -> LuxCore.initialstates(rng, layer), stages.layers))
 LuxCore.parameterlength(stages::Stages) = sum(LuxCore.parameterlength, stages.layers; init = 0)
 
+display_controls(stages::Stages) = unique!(reduce(vcat, map(display_controls, stages.layers); init = Any[]))
+
 function Base.show(io::IO, stages::Stages)
     print(io, "Stages(")
     join(io, stages.layers, ", ")

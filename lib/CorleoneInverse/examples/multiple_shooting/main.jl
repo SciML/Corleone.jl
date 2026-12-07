@@ -16,7 +16,7 @@
 # !!! info "Prerequisites"
 #     This example reuses the design and data of the
 #     [OED-controlled example](@ref inverse_lotka_oed_control).
-using Corleone: SciMLBase
+using Corleone: SciMLBase #hide
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using Optimization, OptimizationMOI, Ipopt, StableRNGs, CairoMakie, LinearAlgebra
 include(joinpath(pkgdir(CorleoneInverse), "examples", "lotka_oed_control", "design.jl"))
@@ -37,7 +37,7 @@ single = ShootingLayer(design.problem, Tsit5(), parameters...; controls = [1])
 ps_1, st_1 = LuxCore.setup(rng, single)
 single_model = CorleoneDynamicOptProblem(single, data; ps = ps_1, st = st_1)
 fit_1 = solve(NonlinearLeastSquaresProblem(single_model), LevenbergMarquardt())
-@assert SciMLBase.successful_retcode(fit_1)
+@assert SciMLBase.successful_retcode(fit_1) #hide
 _, reconstruct_1 = pack(default_vectorizer(), ps_1)
 initial_trajectory, _ = single(
     data, reconstruct_1(fit_1.u), experiment_state(single, data, st_1)
@@ -60,12 +60,12 @@ multiple = ShootingLayer(
 ps, st = LuxCore.setup(rng, multiple)
 model = CorleoneDynamicOptProblem(multiple, data; ps, st)
 opt = OptimizationProblem(model, Optimization.AutoForwardDiff())
-@assert length(opt.lcons) == 2
+@assert length(opt.lcons) == 2 #hide
 fit = solve(
     opt, Ipopt.Optimizer(); print_level = 0, tol = 1.0e-9,
     hessian_approximation = "limited-memory", max_iter = 500
 )
-@assert SciMLBase.successful_retcode(fit)
+@assert SciMLBase.successful_retcode(fit) #hide
 estimate = ParameterEstimate(model, fit.u)
 
 # !!! tip "Penalties vs. constraints"
@@ -77,7 +77,7 @@ estimate = ParameterEstimate(model, fit.u)
 _, reconstruct = pack(default_vectorizer(), ps)
 trajectory, _ = multiple(data, reconstruct(fit.u), experiment_state(multiple, data, st))
 gap = shooting_constraints(trajectory)
-@assert norm(gap) < 1.0e-6
+@assert norm(gap) < 1.0e-6 #hide
 gap
 
 figure = Figure()

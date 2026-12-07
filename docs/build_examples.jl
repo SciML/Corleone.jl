@@ -25,6 +25,10 @@ function build_examples(names)
         @info "Executing tutorial" name
         try
             elapsed = @elapsed (metadata = only(render_tutorials([entry]; execute = _ -> true)))
+            page = read(joinpath(metadata["output"], "$name.md"), String)
+            for block in large_outputs(page)
+                @warn "Large output on a tutorial page; end the block with `;` or show a summary" name block
+            end
             save_entry!(TUTORIAL_STORE, name, tutorial_keys(REPOSITORY_ROOT, entry; packages), metadata["output"])
             @info "Stored tutorial" name seconds = round(elapsed; digits = 1)
         catch exception

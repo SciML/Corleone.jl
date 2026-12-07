@@ -16,7 +16,7 @@
 # !!! info "What you will learn"
 #     How [`Experiments`](@ref) separates shared parameters from experiment-local
 #     data and initial states.
-using Corleone: SciMLBase
+using Corleone: SciMLBase #hide
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using StableRNGs, CairoMakie
 using TransformVariables: asℝ₊
@@ -39,7 +39,7 @@ function measure(u0)
     y = reduce(hcat, truth.u) .+ 0.05 .* randn(rng, 2, length(t))
     return Experiment(1 => (t, y[1, :], 0.05), 2 => (t, y[2, :], 0.05); u0)
 end
-data_1, data_2 = measure([1.0, 1.0]), measure([0.4, 2.5])
+data_1, data_2 = measure([1.0, 1.0]), measure([0.4, 2.5]);
 
 # ## Fit the first experiment
 # The shooting layer only supplies the solver. The experiments own the parameters:
@@ -50,7 +50,7 @@ first_experiment = Experiments(prob, shared; experiments = (first = data_1,))
 ps_1, st_1 = LuxCore.setup(rng, first_experiment)
 model_1 = CorleoneDynamicOptProblem(shooting, first_experiment; ps = ps_1, st = st_1)
 fit_1 = solve(NonlinearLeastSquaresProblem(model_1), LevenbergMarquardt())
-@assert SciMLBase.successful_retcode(fit_1)
+@assert SciMLBase.successful_retcode(fit_1) #hide
 estimate_1 = ParameterEstimate(model_1, fit_1.u)
 
 # ## Add the second experiment
@@ -62,9 +62,9 @@ _, reconstruct = pack(default_vectorizer(), ps)
 warm_start = reconstruct(fit_1.u)
 model = CorleoneDynamicOptProblem(shooting, experiments; ps = warm_start, st)
 fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt())
-@assert SciMLBase.successful_retcode(fit)
+@assert SciMLBase.successful_retcode(fit) #hide
 estimate = ParameterEstimate(model, fit.u)
-@assert all(estimate.std_errors .< estimate_1.std_errors)
+@assert all(estimate.std_errors .< estimate_1.std_errors) #hide
 (;
     joint_estimate = estimate.x,
     single_experiment_std_errors = estimate_1.std_errors,
@@ -73,7 +73,7 @@ estimate = ParameterEstimate(model, fit.u)
 
 # Every standard error shrinks with the second experiment: the extra data pays off.
 trajectories, _ = shooting(experiments, reconstruct(fit.u), st)
-@assert first(trajectories[2].u) == [0.4, 2.5]
+@assert first(trajectories[2].u) == [0.4, 2.5] #hide
 
 figure = Figure()
 for (i, (trajectory, data)) in enumerate(zip(trajectories, (data_1, data_2)))

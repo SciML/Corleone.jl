@@ -19,8 +19,8 @@
 
 # ## [Setup](@id mtk_setup)
 # ModelingToolkit defines the dynamics and cost. Corleone constructs the shooting
-# layer, ComponentArrays supplies the optimizer's parameter vector, and ForwardDiff
-# computes derivatives. We solve with Ipopt and plot with CairoMakie.
+# layer, [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) supplies the optimizer's parameter vector, and [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/)
+# computes derivatives. We solve with [Ipopt](https://github.com/jump-dev/Ipopt.jl) and plot with [CairoMakie](https://docs.makie.org/stable/).
 using Corleone
 using ModelingToolkit
 using ModelingToolkit: t_nounits as t, D_nounits as D
@@ -84,14 +84,14 @@ dynopt = CorleoneDynamicOptProblem(
 )
 
 # Construct the optimization problem with the control bounds from the model.
-optprob = OptimizationProblem(dynopt, AutoForwardDiff())
+optprob = OptimizationProblem(dynopt, AutoForwardDiff());
 
 # Use ForwardDiff derivatives and Ipopt's limited-memory Hessian approximation.
 uopt = solve(
     optprob, Ipopt.Optimizer(); max_iter = 1000, tol = 5.0e-6,
     hessian_approximation = "limited-memory", print_level = 0
 )
-@assert successful_retcode(uopt)
+@assert successful_retcode(uopt) #hide
 (; retcode = uopt.retcode, objective = uopt.objective)
 
 # Restore the parameter structure, evaluate the optimized layer, and plot it.
@@ -123,7 +123,7 @@ ms_uopt = solve(
     optprob, Ipopt.Optimizer(); tol = 1.0e-6,
     hessian_approximation = "limited-memory", max_iter = 300, print_level = 0
 )
-@assert successful_retcode(ms_uopt)
+@assert successful_retcode(ms_uopt) #hide
 (; retcode = ms_uopt.retcode, objective = ms_uopt.objective)
 
 # Reconstruct and plot the multiple-shooting solution in the same way.

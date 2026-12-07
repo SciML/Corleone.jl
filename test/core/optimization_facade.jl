@@ -262,3 +262,32 @@ end
     # The facade constructor forwards the mask as well.
     @test Corleone.SciMLBase.OptimizationProblem(layer, ad; loss = :(u₂(2.0)), ps, st).int == mask
 end
+
+@testset "Problem display" begin
+    problem = ODEProblem((u, p, t) -> [-p[1] * u[1], u[1]^2], [1.0, 0.0], (0.0, 2.0), [2.0])
+    layer = ShootingLayer(
+        problem, Tsit5(), Tunable(1; default = 2.0) => [0.0, 1.0],
+        Tunable(2; kind = Val(:variable)) => [1.0]
+    )
+    model = CorleoneDynamicOptProblem(layer, :(u₂(2.0)), :(u₁(1.5)); lcons = [0.0], ucons = [1.0])
+    @test sprint(show, MIME"text/plain"(), model) == """
+        CorleoneDynamicOptProblem with layer ShootingLayer. Parameters: 4
+        Objective: trajectory expression
+        Constraints: 1 (1 output)
+        Shooting equalities: 1"""
+    @test sprint(show, model) == "CorleoneDynamicOptProblem(ShootingLayer, 4 parameters)"
+    colored = sprint(show, MIME"text/plain"(), model; context = :color => true)
+    @test occursin("\e[38;2;86;182;194mCorleoneDynamicOptProblem\e[0m", colored)
+
+    controlled = CorleoneDynamicOptProblem(
+        ShootingLayer(problem, Tsit5(), Tunable(1) => collect(0.0:0.1:1.9); controls = [1]), :(u₂(2.0))
+    )
+    @test endswith(sprint(show, MIME"text/plain"(), controlled), "Shooting equalities: 0\nControls: p₁")
+
+    callback = CorleoneDynamicOptProblem(ShootingLayer(problem, Tsit5()), trajectory -> 1.0)
+    @test sprint(show, MIME"text/plain"(), callback) == """
+        CorleoneDynamicOptProblem with layer ShootingLayer. Parameters: 1
+        Objective: trajectory callback
+        Constraints: 0 (0 outputs)
+        Shooting equalities: 0"""
+end

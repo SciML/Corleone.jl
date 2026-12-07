@@ -166,6 +166,20 @@ To add one:
    reads outside its own directory under `dependencies`.
 3. Add the page to the navigation in `docs/make.jl`.
 
+Check a tutorial's results, such as solver return codes or expected values, in
+lines ending with `#hide`:
+
+```julia
+fit = solve(problem, LevenbergMarquardt())
+@assert SciMLBase.successful_retcode(fit) #hide
+estimate = ParameterEstimate(model, fit.u)
+```
+
+The documentation build executes hidden lines, so a failing check fails the build,
+but they appear neither on the page nor in the downloaded script and notebook.
+Hide every line of a multi-line check, and the imports only checks use. Show a
+value readers should see as the last line of a block instead of asserting it.
+
 Each tutorial runs once through Literate, and its plots are saved as PNG files
 next to the page. Badges at the top of each page download the tutorial's script
 and an unexecuted Jupyter notebook generated from it. Every build writes both, so
@@ -173,6 +187,27 @@ they are not stored. A new tutorial runs in the documentation build of its pull
 request, and in the examples workflow once merged. The build appends a dependency
 and system summary to every tutorial. Add packages a tutorial needs to
 `docs/examples/Project.toml`, not `docs/Project.toml`.
+
+## Package links
+
+The first mention of a package in the prose of each page links to its
+documentation, as listed in `docs/packages.toml`. `docs/test/runtests.jl` checks
+the tutorials, the manual pages, and the CorleoneOED and CorleoneInverse manuals.
+When a page mentions a new package, add it to `docs/packages.toml`; to link the
+first mentions on all pages, run
+
+```sh
+julia --startup-file=no -e '
+include("docs/package_links.jl"); using .PackageLinks
+packages = load_packages()
+for page in documentation_pages()
+    text = read(page, String)
+    write(page, link_first_mentions(text, packages; literate = endswith(page, ".jl")))
+end'
+```
+
+An [`@extref`](https://github.com/JuliaDocs/DocumenterInterLinks.jl) link to the
+package also counts.
 
 ## Other configuration
 
