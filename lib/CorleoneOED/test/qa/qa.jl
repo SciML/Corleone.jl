@@ -56,10 +56,6 @@ const SYMBOLICS_REEXPORTS = (
 )
 run_qa(
     CorleoneOED;
-    # CorleoneOED pulls Corleone and its other deps in with bare `using`, so it
-    # leans on a large set of implicit imports. Converting every one to an
-    # explicit import is a sizable refactor tracked in SciML/Corleone.jl#103.
-    ei_broken = (:no_implicit_imports,),
     ei_kwargs = (;
         # Private hooks used by the augmentation and shooting-layer adapter.
         all_qualified_accesses_are_public = (;

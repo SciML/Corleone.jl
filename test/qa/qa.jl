@@ -17,10 +17,6 @@ end
 
 run_qa(
     Corleone;
-    # Corleone pulls all of its deps in with bare `using`, so the package leans
-    # on a large set of implicit imports. Converting every one to an explicit
-    # import is a sizable refactor tracked in SciML/Corleone.jl#103.
-    ei_broken = (:no_implicit_imports,),
     ei_kwargs = (;
         # `ADTypes` is reached through `SciMLBase.ADTypes.AbstractADType`; ADTypes
         # is not a direct Corleone dependency, so the access goes via SciMLBase.
