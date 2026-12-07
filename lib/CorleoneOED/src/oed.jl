@@ -307,7 +307,8 @@ problem time span. Pass a trajectory, or `lookup(id, time)` and the sorted inter
 boundaries covering the problem span. Return a vector in continuous declaration
 order; an empty continuous tuple returns an empty vector. Each interval uses its
 left endpoint's right-continuous weight. The trajectory form obtains boundaries
-from the current parameter schedule; neither form performs an ODE solve.
+from the current parameter schedule, ignoring switch times outside the problem
+span; neither form performs an ODE solve.
 """
 function continuous_sampling_sums(oed::OEDLayer, lookup, times)
     return collect(
@@ -317,14 +318,10 @@ function continuous_sampling_sums(oed::OEDLayer, lookup, times)
     )
 end
 function sampling_times(oed, ps, st)
-    return sort!(
-        unique!(
-            vcat(
-                collect(oed.augmented_prob.tspan),
-                Corleone.get_timestops(oed.shooting.parameter, nothing, st.parameter, eltype(oed.augmented_prob.tspan))
-            )
-        )
-    )
+    tspan = oed.augmented_prob.tspan
+    switches = Corleone.get_timestops(oed.shooting.parameter, nothing, st.parameter, eltype(tspan))
+    lower, upper = extrema(tspan)
+    return sort!(unique!(vcat(collect(tspan), filter(t -> lower <= t <= upper, switches))))
 end
 @non_differentiable sampling_times(oed, ps, st)
 discrete_sampling_sums(oed::OEDLayer, traj::Trajectory) = discrete_sampling_sums(oed, (id, time) -> weight_at(oed, traj, id, time))

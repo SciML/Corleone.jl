@@ -109,3 +109,31 @@ end
     @test_throws ArgumentError optimization_objective(model, ps, changed)
     @test_throws ArgumentError CorleoneDynamicOptProblem(multi, :(u₁(1.0)); ps, st)
 end
+
+@testset "Sampling budgets ignore switch times outside the problem span" begin
+    outside = OEDLayer(
+        problem, Tsit5(), Constant(1; default = -2.0) => [-1.0, 2.0];
+        measurements = (ContinuousMeasurement(:density, Float64[], (u, p, t) -> u[1]),)
+    )
+    ps, st = LuxCore.setup(Xoshiro(1), outside)
+    @test sampling_sums(outside, nothing, ps, st) == [1.0]
+    trajectory, _ = outside(nothing, ps, st)
+    @test sampling_sums(outside, trajectory) == [1.0]
+    @test continuous_sampling_sums(outside, trajectory) == [1.0]
+    model = CorleoneDynamicOptProblem(outside, FisherACriterion(); ps, st, M = [1.0])
+    @test model.ucons == [1.0]
+    @test optimization_constraints(model) == [1.0]
+
+    # Switches inside the span still bound the intervals of the weight integral.
+    mixed = OEDLayer(
+        problem, Tsit5(), Constant(1; default = -2.0) => [-1.0, 0.0, 1.0, 2.0];
+        measurements = (ContinuousMeasurement(:density, [0.25, 0.75], (u, p, t) -> u[1]),)
+    )
+    ps, st = LuxCore.setup(Xoshiro(1), mixed)
+    ps.parameter.parameters.density.parameter.ps .= [1.0, 0.5, 0.0]
+    @test sampling_sums(mixed, nothing, ps, st) == [0.5]
+    trajectory, _ = mixed(nothing, ps, st)
+    @test sampling_sums(mixed, trajectory) == [0.5]
+    model = CorleoneDynamicOptProblem(mixed, FisherACriterion(); ps, st, M = [0.5])
+    @test optimization_constraints(model) == [0.5]
+end
