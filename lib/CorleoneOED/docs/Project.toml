@@ -23,7 +23,7 @@ CorleoneOED = {path = ".."}
 
 [compat]
 Base64 = "1"
-CairoMakie = "0.15"
+CairoMakie = "0.15.7"
 ComponentArrays = "0.15"
 Corleone = "2.2"
 CorleoneOED = "2.1"

@@ -29,7 +29,7 @@ OrdinaryDiffEqCore = "bbf590c4-e513-4bbe-9b18-05decba2e5d8"
 
 [compat]
 LinearAlgebra = "1"
-CairoMakie = "0.15"
+CairoMakie = "0.15.7"
 ComponentArrays = "0.15"
 Corleone = "2.2"
 DocStringExtensions = "0.9.3"

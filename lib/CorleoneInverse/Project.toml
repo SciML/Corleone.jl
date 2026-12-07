@@ -51,7 +51,7 @@ julia = "1.10"
 LinearAlgebra = "1"
 LikelihoodProfiler = "1.6.2"
 LuxCore = "1.4"
-Makie = "0.24"
+Makie = "0.24.7"
 NonlinearSolve = "4"
 Optimization = "5"
 # Match the renamed Enzyme rule API in its optional extension.
