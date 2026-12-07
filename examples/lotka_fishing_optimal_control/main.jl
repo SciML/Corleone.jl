@@ -59,7 +59,7 @@ end
 tspan = (0.0, 12.0)
 u0 = [0.5, 0.7, 0.0]
 p0 = [1.0, 0.0, 1.0, 0.4, 0.2]
-prob = ODEProblem(lotka_dynamics, u0, tspan, p0; abstol = 1.0e-9, reltol = 1.0e-9)
+prob = ODEProblem(lotka_dynamics, u0, tspan, p0; abstol = 1.0e-9, reltol = 1.0e-9);
 
 # ## Single Shooting Approach
 
@@ -77,7 +77,7 @@ model_constants = (
 layer = ShootingLayer(
     prob, Tsit5(), control, model_constants...;
     controls = [2], quadratures = [3]
-)
+);
 
 # !!! tip "Keep model constants in `p`"
 #     Declaring fixed coefficients with `Constant` instead of hard-coding them or
@@ -85,7 +85,7 @@ layer = ShootingLayer(
 #     a coefficient into an unknown simply by swapping `Constant` for `Tunable`.
 
 # Minimize the terminal accumulated cost. `OptimizationProblem` applies the
-# control bounds from the annotation and uses ForwardDiff for gradients.
+# control bounds from the annotation and uses [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) for gradients.
 dynprob = CorleoneDynamicOptProblem(layer, :(u₃(12.0)))
 opt = OptimizationProblem(dynprob, AutoForwardDiff(); function_kwargs = (;))
 uopt = solve(
@@ -93,7 +93,7 @@ uopt = solve(
     tol = 1.0e-6, hessian_approximation = "limited-memory",
     max_iter = 300, print_level = 0
 )
-@assert successful_retcode(uopt)
+@assert successful_retcode(uopt) #hide
 (; retcode = uopt.retcode, objective = uopt.objective)
 
 # Reconstruct the optimized parameters and plot the trajectory.
@@ -178,13 +178,13 @@ mslayer = ShootingLayer(
     prob, Tsit5(), first(control) => collect(0.25:0.25:11.75), model_constants...,
     initial_conditions...; ensemblealg = EnsembleThreads(),
     controls = [2], quadratures = [3]
-)
+);
 
 # Initialize the controls to one and the lifted states to the ODE initial values.
-msps, msst = LuxCore.setup(MersenneTwister(42), mslayer)
+msps, msst = LuxCore.setup(MersenneTwister(42), mslayer);
 
 # Split the control intervals at 3.4 and 6.1, duplicating their current values.
-msps, msst = add_parameter_segments!(mslayer, msps, msst)
+msps, msst = add_parameter_segments!(mslayer, msps, msst);
 
 # Plot the initial segments and their reset jumps.
 mssol, _ = mslayer(nothing, msps, msst)
@@ -202,7 +202,7 @@ ms_uopt = solve(
     tol = 1.0e-6, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
 )
-@assert successful_retcode(ms_uopt)
+@assert successful_retcode(ms_uopt) #hide
 (; retcode = ms_uopt.retcode, objective = ms_uopt.objective)
 
 # Reconstruct the optimized parameters and plot the trajectory.

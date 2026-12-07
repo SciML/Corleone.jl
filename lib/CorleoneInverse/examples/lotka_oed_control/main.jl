@@ -17,7 +17,7 @@
 # !!! info "What you will learn"
 #     How to give each experiment its own fixed control schedule with `Constant`
 #     annotations while sharing the unknown rates across experiments.
-using Corleone: SciMLBase
+using Corleone: SciMLBase #hide
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using Optimization, OptimizationMOI, Ipopt, StableRNGs, CairoMakie
 using TransformVariables: asℝ₊
@@ -51,16 +51,16 @@ function estimation_experiments(data, controls)
 end
 controlled = estimation_experiments(data_control, design.controls)
 free = estimation_experiments(data_free, zeros(length(design.controls)))
-shooting = ShootingLayer(design.problem, Tsit5())
+shooting = ShootingLayer(design.problem, Tsit5());
 
 # Both fits only have the two rates as unknowns.
 function fit_experiment(experiments)
     ps, st = LuxCore.setup(rng, experiments)
     model = CorleoneDynamicOptProblem(shooting, experiments; ps, st)
     nlls = NonlinearLeastSquaresProblem(model)
-    @assert length(nlls.u0) == 2
+    @assert length(nlls.u0) == 2 #hide
     fit = solve(nlls, LevenbergMarquardt(); maxiters = 500)
-    @assert SciMLBase.successful_retcode(fit)
+    @assert SciMLBase.successful_retcode(fit) #hide
     estimate = ParameterEstimate(model, fit.u)
     _, reconstruct = pack(default_vectorizer(), ps)
     trajectories, _ = shooting(experiments, reconstruct(fit.u), st)

@@ -79,7 +79,7 @@ pattern = [isodd(i) ? 0.0 : 1.0 for i in 1:N]
 #
 # !!! warning "Keep the ODE tolerances tight"
 #     The objective sums integrals over many short and long stages. Loose
-#     tolerances inject noise into the outer optimization and can stall Ipopt
+#     tolerances inject noise into the outer optimization and can stall [Ipopt](https://github.com/jump-dev/Ipopt.jl)
 #     near the solution.
 
 function make_stage(w, T0)
@@ -115,7 +115,7 @@ for i in 1:N
     i < N && push!(layers, carry_state)
 end
 
-stages = Stages(layers...)
+stages = Stages(layers...);
 
 # ## The Optimization Problem
 
@@ -133,7 +133,7 @@ end
 #     The duration and the constants all use the grid `nothing`, so Corleone stores
 #     them in one group that shares a single time lookup. The group is named after
 #     its first member (`p₁`), and the duration is entry `p₁` inside it. Constant
-#     members hold no tunable values; they live in the Lux state.
+#     members hold no tunable values; they live in the [Lux](https://lux.csail.mit.edu/stable/) state.
 
 duration_constraint = (
     ps -> [sum(stage_duration(ps, name) for name in stage_names)]
@@ -150,7 +150,7 @@ uopt = solve(
     optprob, Ipopt.Optimizer();
     hessian_approximation = "limited-memory",
     max_iter = 500, tol = 1.0e-6, print_level = 0
-)
+);
 
 # ## Results
 

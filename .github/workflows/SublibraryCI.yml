@@ -11,6 +11,11 @@ on:
       - main
     paths-ignore:
       - 'docs/**'
+  schedule:
+    # Weekly full run: catches sublibrary breakage from upstream releases, such as
+    # new names re-exported through Symbolics (#150).
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,4 +28,8 @@ jobs:
       cache: true
       group-env-name: CORLEONE_TEST_GROUP
       check-bounds: auto
+      # Pull requests test only the sublibraries their diff affects. Pushes to main,
+      # the weekly schedule and manual runs test every sublibrary, so root changes
+      # that break a sublibrary surface on the merge that introduced them.
+      test-all: ${{ github.event_name != 'pull_request' }}
     secrets: "inherit"

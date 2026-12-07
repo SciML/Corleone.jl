@@ -16,7 +16,7 @@
 #     How to observe an *expression* of states and parameters rather than a single
 #     state, combine quantities on different schedules, and estimate an
 #     experiment-local initial state.
-using Corleone: SciMLBase
+using Corleone: SciMLBase #hide
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using StableRNGs, CairoMakie, LinearAlgebra
 using TransformVariables: asℝ₊
@@ -56,7 +56,7 @@ function measure(u0)
         u0,
     )
 end
-data_a, data_b = measure([N - 2, 2.0, 0.0]), measure([N - 20, 20.0, 0.0])
+data_a, data_b = measure([N - 2, 2.0, 0.0]), measure([N - 20, 20.0, 0.0]);
 
 # ## Joint fit of both regions
 shooting = ShootingLayer(prob, Tsit5())
@@ -65,9 +65,9 @@ experiments = Experiments(prob, shared; experiments = (region_a = data_a, region
 ps, st = LuxCore.setup(rng, experiments)
 model = CorleoneDynamicOptProblem(shooting, experiments; ps, st)
 fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt(); maxiters = 300)
-@assert SciMLBase.successful_retcode(fit)
+@assert SciMLBase.successful_retcode(fit) #hide
 estimate = ParameterEstimate(model, fit.u)
-@assert all(first(interval) > 0 for interval in estimate.confidence_intervals)
+@assert all(first(interval) > 0 for interval in estimate.confidence_intervals) #hide
 estimate
 
 # The basic reproduction number ``R_0 = \beta / \gamma`` is a derived quantity. The
@@ -81,7 +81,7 @@ single = Experiments(prob, shared; experiments = (region_a = data_a,))
 ps_a, st_a = LuxCore.setup(rng, single)
 model_a = CorleoneDynamicOptProblem(shooting, single; ps = ps_a, st = st_a)
 fit_a = solve(NonlinearLeastSquaresProblem(model_a), LevenbergMarquardt(); maxiters = 300)
-@assert SciMLBase.successful_retcode(fit_a)
+@assert SciMLBase.successful_retcode(fit_a) #hide
 estimate_a = ParameterEstimate(model_a, fit_a.u)
 (; single_region_std_errors = estimate_a.std_errors, joint_std_errors = estimate.std_errors)
 
@@ -100,7 +100,7 @@ local_experiment = Experiments(
 ps_ic, st_ic = LuxCore.setup(rng, local_experiment)
 model_ic = CorleoneDynamicOptProblem(shooting, local_experiment; ps = ps_ic, st = st_ic)
 fit_ic = solve(NonlinearLeastSquaresProblem(model_ic), LevenbergMarquardt(); maxiters = 500)
-@assert SciMLBase.successful_retcode(fit_ic)
+@assert SciMLBase.successful_retcode(fit_ic) #hide
 ParameterEstimate(model_ic, fit_ic.u)
 
 # The fit recovers the two initial infections of region A together with the rates.

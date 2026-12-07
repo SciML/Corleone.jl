@@ -40,8 +40,8 @@ is fixed, and tunable initial conditions are estimated as well.
 
 ### Transforms and priors
 
-Annotations accept an increasing scalar `transform` from TransformVariables and a
-univariate `prior` from Distributions. Both refer to natural values:
+Annotations accept an increasing scalar `transform` from [TransformVariables](https://www.tamaspapp.eu/TransformVariables.jl/stable/) and a
+univariate `prior` from [Distributions](https://juliastats.org/Distributions.jl/stable/). Both refer to natural values:
 
 ```julia
 Tunable(1; kind = Val(:parameter), default = 1.2, transform = asℝ₊, prior = LogNormal(0.0, 0.5))

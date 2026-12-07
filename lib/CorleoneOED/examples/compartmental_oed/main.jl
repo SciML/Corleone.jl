@@ -19,8 +19,8 @@
 # fixed as design inputs; only measurement weights are optimized. We use no
 # physical control or shooting resets, hence no shooting matching equalities.
 #
-# ComponentArrays supplies packing; Optimization/OptimizationMOI and Ipopt solve
-# the continuous relaxation; CairoMakie plots event weights. A forward OED solve
+# [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) supplies packing; [Optimization](https://docs.sciml.ai/Optimization/stable/)/OptimizationMOI and [Ipopt](https://github.com/jump-dev/Ipopt.jl) solve
+# the continuous relaxation; [CairoMakie](https://docs.makie.org/stable/) plots event weights. A forward OED solve
 # itself needs none of those optional optimization/plotting packages.
 using CorleoneOED, LuxCore, Random, OrdinaryDiffEqTsit5, LinearAlgebra
 using Optimization, OptimizationMOI, Ipopt, ComponentArrays, CairoMakie
@@ -55,16 +55,16 @@ result = solve(
     optprob, Ipopt.Optimizer(); tol = 1.0e-8,
     hessian_approximation = "limited-memory", max_iter = 100, print_level = 0
 );
-@assert CorleoneOED.SciMLBase.successful_retcode(result)
-@assert isfinite(result.objective)
+@assert CorleoneOED.SciMLBase.successful_retcode(result) #hide
+@assert isfinite(result.objective) #hide
 _, reconstruct = pack(default_vectorizer(), ps)
 optimal_ps = reconstruct(result.u)
 trajectory, _ = oed(nothing, optimal_ps, st)
-F = fisher_information(oed, trajectory)
+F = fisher_information(oed, trajectory) #hide
 optimal_budget = only(sampling_sums(oed, trajectory))
-@assert isposdef(Symmetric(F))
-@assert optimal_budget <= 6.0 + 1.0e-5
-@assert isapprox(result.objective, DCriterion()(F); rtol = 1.0e-5)
+@assert isposdef(Symmetric(F)) #hide
+@assert optimal_budget <= 6.0 + 1.0e-5 #hide
+@assert isapprox(result.objective, DCriterion()(F); rtol = 1.0e-5) #hide
 (; termination = result.retcode, objective = result.objective, budget = optimal_budget)
 
 # Evaluate weights from the current parameter schedule at actual event times.
@@ -91,7 +91,7 @@ figure
 integer_problem = OptimizationProblem(
     oed, DCriterion(); ps, st, M = [6.0], integer_weights = true
 );
-@assert sum(integer_problem.int) == length(measurement_points)
+@assert sum(integer_problem.int) == length(measurement_points) #hide
 
 # !!! note "Solving the integer problem"
 #     This creates a binary-weight problem description but does not solve it.

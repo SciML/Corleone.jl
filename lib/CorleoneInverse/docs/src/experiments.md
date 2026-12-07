@@ -67,16 +67,12 @@ In the parameter tree, `ps.shared` holds the shared tunables and
 correlations between shared and local values, and `mean_squared_residual(model)`
 averages the squared, noise-scaled residuals.
 
-The following script builds and fits such a batch end to end:
-
-```@example experiment_layers
-using CorleoneInverse
-include(joinpath(pkgdir(CorleoneInverse), "examples", "experiment_layers", "main.jl"))
-```
+The [experiment-local annotations tutorial](@ref inverse_experiment_layers) builds
+and fits such a batch end to end.
 
 ## Reusing a fit
 
-The solver problem stores the Lux state in `p`. When the schedules and layout stay
+The solver problem stores the [Lux](https://lux.csail.mit.edu/stable/) state in `p`. When the schedules and layout stay
 the same, `remake` replaces fixed values and warm-starts from a previous fit. Here
 we correct a fixed input of the first experiment:
 
@@ -184,7 +180,7 @@ has no entry between the two initial states, `H[2, 3]`.
 The default reducers add curvature one residual at a time, which keeps these zeros.
 A custom reducer may couple residuals and therefore gets a denser pattern.
 
-To use the patterns, load DifferentiationInterface and SparseMatrixColorings:
+To use the patterns, load [DifferentiationInterface](https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/) and [SparseMatrixColorings](https://juliadiff.org/SparseMatrixColorings.jl/stable/):
 
 ```julia
 using Optimization

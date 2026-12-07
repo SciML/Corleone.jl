@@ -42,7 +42,7 @@ measurements = (
 oed = OEDLayer(
     problem, Tsit5(), control, catch_coefficients;
     params = [2, 3], measurements, controls = [1]
-)
+);
 
 # `MultiExperimentLayer(oed, 2)` creates two independent copies of the design.
 multi = MultiExperimentLayer(oed, 2)
@@ -57,20 +57,20 @@ result = solve(
     optprob, Ipopt.Optimizer(); tol = 1.0e-6,
     hessian_approximation = "limited-memory", max_iter = 100, print_level = 0
 );
-@assert CorleoneOED.SciMLBase.successful_retcode(result)
-@assert isfinite(result.objective)
+@assert CorleoneOED.SciMLBase.successful_retcode(result) #hide
+@assert isfinite(result.objective) #hide
 _, reconstruct = pack(default_vectorizer(), ps)
 optimal_ps = reconstruct(result.u)
 trajectories, _ = multi(nothing, optimal_ps, st)
-F, _ = fisher_information(multi, nothing, optimal_ps, st)
+F, _ = fisher_information(multi, nothing, optimal_ps, st) #hide
 optimal_budgets = sampling_sums(multi, trajectories)
-@assert isposdef(Symmetric(F))
-@assert all(optimal_budgets .<= 4.0 + 1.0e-5)
-@assert isapprox(result.objective, ACriterion()(F); rtol = 1.0e-5)
-local_information = map(values(multi.experiments), values(trajectories)) do layer, trajectory
-    fisher_information(layer, trajectory; add_initial = false)
-end
-@assert F ≈ sum(local_information) # both experiments use the same full coordinates
+@assert isposdef(Symmetric(F)) #hide
+@assert all(optimal_budgets .<= 4.0 + 1.0e-5) #hide
+@assert isapprox(result.objective, ACriterion()(F); rtol = 1.0e-5) #hide
+local_information = map(values(multi.experiments), values(trajectories)) do layer, trajectory #hide
+    fisher_information(layer, trajectory; add_initial = false) #hide
+end #hide
+@assert F ≈ sum(local_information) #hide
 (; termination = result.retcode, objective = result.objective, budgets = optimal_budgets)
 
 # !!! note "Symmetric designs are fine"
@@ -97,10 +97,10 @@ trajectoryplot(
 # A global prior is added once, rather than once per experiment. Here an identity
 # prior is an illustrative input, not a statistical calibration recommendation.
 prior_state = merge(st, (; F_init = Matrix{Float64}(I, 2, 2)))
-F_with_prior, _ = fisher_information(multi, nothing, optimal_ps, prior_state)
-@assert F_with_prior ≈ F + prior_state.F_init
+F_with_prior, _ = fisher_information(multi, nothing, optimal_ps, prior_state) #hide
+@assert F_with_prior ≈ F + prior_state.F_init #hide
 next_st = update_fim(multi, [(; ps = optimal_ps, st)], prior_state)
-@assert next_st.F_init ≈ prior_state.F_init + F
+@assert next_st.F_init ≈ prior_state.F_init + F #hide
 next_st.F_init
 
 # ## Different estimated parameter subsets

@@ -1,0 +1,45 @@
+# Documentation home pages of the packages the manual and tutorials mention.
+#
+# The first mention of a package in the prose of each page links here; the
+# documentation tests check this (docs/test/runtests.jl). A mention counts when it
+# is the bare name or the name with `.jl`, outside code, headings, admonition
+# titles, and the text of other links.
+
+[packages]
+CairoMakie = "https://docs.makie.org/stable/"
+ChainRulesCore = "https://juliadiff.org/ChainRulesCore.jl/stable/"
+ComponentArrays = "https://docs.sciml.ai/ComponentArrays/stable/"
+CSV = "https://csv.juliadata.org/stable/"
+DataFrames = "https://dataframes.juliadata.org/stable/"
+DiffEqBase = "https://github.com/SciML/DiffEqBase.jl"
+DifferentiationInterface = "https://juliadiff.org/DifferentiationInterface.jl/DifferentiationInterface/stable/"
+Distributions = "https://juliastats.org/Distributions.jl/stable/"
+Enzyme = "https://enzymead.github.io/Enzyme.jl/stable/"
+ForwardDiff = "https://juliadiff.org/ForwardDiff.jl/stable/"
+Ipopt = "https://github.com/jump-dev/Ipopt.jl"
+LikelihoodProfiler = "https://insysbio.github.io/LikelihoodProfiler.jl/stable/"
+Literate = "https://fredrikekre.github.io/Literate.jl/"
+Lux = "https://lux.csail.mit.edu/stable/"
+LuxCore = "https://lux.csail.mit.edu/stable/api/Building_Blocks/LuxCore"
+Makie = "https://docs.makie.org/stable/"
+ModelingToolkit = "https://docs.sciml.ai/ModelingToolkit/stable/"
+Mooncake = "https://chalk-lab.github.io/Mooncake.jl/stable/"
+NonlinearSolve = "https://docs.sciml.ai/NonlinearSolve/stable/"
+Optim = "https://julianlsolvers.github.io/Optim.jl/stable/"
+Optimization = "https://docs.sciml.ai/Optimization/stable/"
+OptimizationBase = "https://docs.sciml.ai/Optimization/stable/"
+OptimizationLBFGSB = "https://docs.sciml.ai/Optimization/stable/optimization_packages/lbfgsb/"
+OptimizationMOI = "https://docs.sciml.ai/Optimization/stable/optimization_packages/mathoptinterface/"
+OptimizationOptimJL = "https://docs.sciml.ai/Optimization/stable/optimization_packages/optim/"
+OrdinaryDiffEq = "https://docs.sciml.ai/OrdinaryDiffEq/stable/"
+OrdinaryDiffEqTsit5 = "https://docs.sciml.ai/OrdinaryDiffEq/stable/"
+PEtab = "https://petab.readthedocs.io/en/latest/"
+ReverseDiff = "https://juliadiff.org/ReverseDiff.jl/"
+RuntimeGeneratedFunctions = "https://docs.sciml.ai/RuntimeGeneratedFunctions/stable/"
+SciMLBase = "https://docs.sciml.ai/SciMLBase/stable/"
+SciMLSensitivity = "https://docs.sciml.ai/SciMLSensitivity/stable/"
+SparseMatrixColorings = "https://juliadiff.org/SparseMatrixColorings.jl/stable/"
+SymbolicIndexingInterface = "https://docs.sciml.ai/SymbolicIndexingInterface/stable/"
+Symbolics = "https://docs.sciml.ai/Symbolics/stable/"
+TransformVariables = "https://www.tamaspapp.eu/TransformVariables.jl/stable/"
+Zygote = "https://fluxml.ai/Zygote.jl/stable/"

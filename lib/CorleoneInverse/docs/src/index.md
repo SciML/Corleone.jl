@@ -3,7 +3,7 @@
 CorleoneInverse fits the tunable values of a Corleone `ShootingLayer` to
 measurements. You describe the data as an [`Experiment`](@ref), declare which
 parameters and initial states to estimate with the usual `Tunable` and `Constant`
-annotations, and solve with NonlinearSolve.jl or Optimization.jl. A fit can then
+annotations, and solve with [NonlinearSolve.jl](https://docs.sciml.ai/NonlinearSolve/stable/) or [Optimization.jl](https://docs.sciml.ai/Optimization/stable/). A fit can then
 report covariances and confidence intervals.
 
 ## A first fit
@@ -25,7 +25,7 @@ ParameterEstimate(model, fit.u)
 
 `Experiment(1 => (t, y, σ))` says that state 1 was measured at times `t` with values
 `y` and noise standard deviation `σ`. [`CorleoneDynamicOptProblem`](@ref) sets up
-`ps` and `st` itself; pass both explicitly to reuse an existing Lux setup.
+`ps` and `st` itself; pass both explicitly to reuse an existing [Lux](https://lux.csail.mit.edu/stable/) setup.
 
 ## Residuals and objectives
 
@@ -74,7 +74,7 @@ covariance to their null space.
 [`beale_joint_confidence`](@ref) supplements these marginal intervals with
 sampled joint confidence regions. It evaluates candidate parameter combinations
 against an F-distribution-based residual threshold; pairwise samples can be
-visualized with [`plot_beale_pairs`](@ref) when a Makie backend such as CairoMakie
+visualized with [`plot_beale_pairs`](@ref) when a [Makie](https://docs.makie.org/stable/) backend such as [CairoMakie](https://docs.makie.org/stable/)
 is loaded.
 
 !!! note "Assumptions"
@@ -83,6 +83,39 @@ is loaded.
     also assumes known noise scales and a fit of half the weighted residual sum
     of squares minus the log prior: use least squares with Normal priors, or
     `reducer = x -> sum(x) / 2` with `OptimizationProblem`.
+
+## Profile likelihoods
+
+[`profile_likelihood`](@ref) profiles a fitted model from its original
+optimization problem and `ParameterEstimate`, using the method of a loaded
+profiling backend. Loading [LikelihoodProfiler.jl](https://insysbio.github.io/LikelihoodProfiler.jl/stable/) enables its methods:
+
+```julia
+using Optimization, OptimizationOptimJL, LikelihoodProfiler
+
+# Known observation noise scales; a Gaussian negative log-likelihood.
+model = CorleoneDynamicOptProblem(shooting, experiment; reducer = x -> sum(x) / 2)
+problem = OptimizationProblem(model, AutoForwardDiff())
+fit = solve(problem, LBFGS())
+estimate = ParameterEstimate(model, fit.u)
+result = profile_likelihood(problem, estimate, OptimizationProfiler(optimizer = LBFGS());
+    profile_lower = -5.0, profile_upper = 5.0)
+result.endpoints
+```
+
+LikelihoodProfiler's `OptimizationProfiler`, `IntegrationProfiler`,
+`CICOProfiler` (which also requires loading CICOBase), and
+`QuadraticApproxProfiler` are supported; the stepwise
+`OptimizationProfiler` locates the threshold crossings directly, while the others
+approximate them. The objective must be the negative log-likelihood; the
+threshold is then derived from the confidence level. Controls are excluded from the profile targets by
+default and remain free nuisance parameters. Bounds, endpoints, and curves are in
+internal optimizer coordinates.
+
+General constraints, including multiple-shooting equalities, are rejected because
+LikelihoodProfiler's profilers can violate them or fail during reoptimization.
+Its stepwise profiler requires a backend with an Optimization.jl
+`OptimizationCache`, such as [OptimizationOptimJL](https://docs.sciml.ai/Optimization/stable/optimization_packages/optim/), rather than [OptimizationMOI](https://docs.sciml.ai/Optimization/stable/optimization_packages/mathoptinterface/).
 
 ## Where to go next
 
@@ -96,6 +129,10 @@ is loaded.
 
 - [Lotka–Volterra estimation](@ref inverse_lotka_plain): positive parameters and
   uncertainty estimates.
+- [Published PEtab measurements](@ref inverse_petab_boehm): importing [PEtab](https://petab.readthedocs.io/en/latest/)
+  tables as [DataFrames](https://dataframes.juliadata.org/stable/) and fitting published signaling data.
+- [Profile likelihoods](@ref inverse_likelihood_profile): transformed parameters,
+  fitted controls, and profile confidence intervals.
 - [Joint Lotka–Volterra experiments](@ref inverse_lotka_multiexperiment): shared
   parameters across experiments.
 - [Controls from experimental design](@ref inverse_lotka_oed_control): estimation

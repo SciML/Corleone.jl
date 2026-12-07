@@ -62,7 +62,7 @@ end
 prob = ODEProblem(
     lotka_scaled, [0.5, 0.7, 0.0], (0.0, 1.0), [12.0, 0.0, 0.4, 0.2];
     abstol = 1.0e-9, reltol = 1.0e-9
-)
+);
 
 # ## Single Shooting Approach
 
@@ -80,7 +80,7 @@ layer = ShootingLayer(
     ) => cgrid,
     Constant([3, 4]; kind = Val(:parameter)) => nothing;
     controls = [2],
-)
+);
 
 # Minimize the elapsed time and steer the populations exactly to the steady state
 # ``(1, 1)`` with two terminal equality constraints.
@@ -95,8 +95,8 @@ uopt = solve(
     opt, Ipopt.Optimizer();
     tol = 1.0e-8, hessian_approximation = "limited-memory",
     max_iter = 1000, print_level = 0
-)
-@assert successful_retcode(uopt)
+);
+@assert successful_retcode(uopt) #hide
 
 # Reconstruct the optimized parameters. The trajectory stores every parameter as
 # a time series, so the horizon and the control can be read by symbol.

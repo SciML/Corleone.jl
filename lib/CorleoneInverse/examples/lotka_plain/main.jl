@@ -16,7 +16,7 @@
 # !!! info "What you will learn"
 #     How to turn observations into an [`Experiment`](@ref), declare positive
 #     parameters with a transform, and summarize a fit with `ParameterEstimate`.
-using Corleone: SciMLBase
+using Corleone: SciMLBase #hide
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve
 using StableRNGs, CairoMakie
 using Optimization, OptimizationMOI, Ipopt
@@ -37,14 +37,14 @@ prob = ODEProblem(
 )
 t = collect(0.0:0.1:10.0)
 truth = solve(prob, Tsit5(); saveat = t)
-y = reduce(hcat, truth.u) .+ 0.05 .* randn(rng, 2, length(t))
+y = reduce(hcat, truth.u) .+ 0.05 .* randn(rng, 2, length(t));
 
 # Each observation pair maps a state index to `(times, values, σ)`, where `σ` is
 # the known noise standard deviation.
-observations = Experiment(1 => (t, y[1, :], 0.05), 2 => (t, y[2, :], 0.05))
+observations = Experiment(1 => (t, y[1, :], 0.05), 2 => (t, y[2, :], 0.05));
 
 # ## Fit in internal coordinates
-# The positive transform `asℝ₊` is declared on the annotation. Lux setup maps the
+# The positive transform `asℝ₊` is declared on the annotation. [Lux](https://lux.csail.mit.edu/stable/) setup maps the
 # natural starting guesses to internal (logarithmic) coordinates, and
 # `ParameterEstimate` maps the results back. We start from a perturbed guess.
 layer = ShootingLayer(
@@ -55,9 +55,9 @@ ps, st = LuxCore.setup(rng, layer)
 model = CorleoneDynamicOptProblem(layer, observations; ps, st)
 nlls = NonlinearLeastSquaresProblem(model)
 fit = solve(nlls, LevenbergMarquardt(); abstol = 1.0e-8, reltol = 1.0e-8)
-@assert SciMLBase.successful_retcode(fit)
+@assert SciMLBase.successful_retcode(fit) #hide
 estimate = ParameterEstimate(model, fit.u)
-@assert maximum(abs.(estimate.x ./ p_true .- 1)) < 0.15
+@assert maximum(abs.(estimate.x ./ p_true .- 1)) < 0.15 #hide
 estimate
 
 # !!! note "Where the uncertainties come from"
@@ -88,15 +88,15 @@ ic_layer = ShootingLayer(
 ic_ps, ic_st = LuxCore.setup(rng, ic_layer)
 ic_model = CorleoneDynamicOptProblem(ic_layer, observations; ps = ic_ps, st = ic_st)
 ic_fit = solve(NonlinearLeastSquaresProblem(ic_model), LevenbergMarquardt())
-@assert length(ic_fit.u) == 6
+@assert length(ic_fit.u) == 6 #hide
 ParameterEstimate(ic_model, ic_fit.u)
 
 # ## Optimization.jl interface
 # The same model also defines a scalar least-squares objective, so any
-# Optimization.jl solver works, too. Here we use Ipopt.
+# [Optimization.jl](https://docs.sciml.ai/Optimization/stable/) solver works, too. Here we use [Ipopt](https://github.com/jump-dev/Ipopt.jl).
 opt = OptimizationProblem(model, Optimization.AutoForwardDiff())
 ipopt_fit = solve(opt, Ipopt.Optimizer(); print_level = 0, tol = 1.0e-8)
-@assert SciMLBase.successful_retcode(ipopt_fit)
+@assert SciMLBase.successful_retcode(ipopt_fit) #hide
 ParameterEstimate(model, ipopt_fit.u)
 
 # !!! tip "Which interface should I use?"

@@ -5,7 +5,7 @@
 `svd=true` constructs a fixed direction basis before building the augmented layer.
 This is a nominal reduction, not optimization of the basis alongside the design.
 The reference computation uses the original, unaugmented problem at `problem.p`
-and the supplied algorithm. It differentiates a nominal solve with ForwardDiff,
+and the supplied algorithm. It differentiates a nominal solve with [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/),
 selects `params`, and includes both state and direct observation sensitivities.
 
 At nominal saved times ``t_i``, it stacks all continuous and discrete observation
@@ -19,7 +19,7 @@ J_{\mathrm{ref}}(t_{i+1})^\top J_{\mathrm{ref}}(t_{i+1}).
 In particular, discrete observations enter this *reference* as a time-integrated
 surrogate, not only at their event grids. It is neither the final mixed-design
 information matrix nor a guarantee of its identifiable directions. It does not
-use current Lux design parameters, measurement weights, or `st.F_init`.
+use current [Lux](https://lux.csail.mit.edu/stable/) design parameters, measurement weights, or `st.F_init`.
 
 For ``F_{\mathrm{ref}}=U\operatorname{diag}(\sigma)V^\top``:
 
@@ -58,7 +58,7 @@ the steps above specify this implementation rather than all variants in that lit
 ## Constant mass matrices and residual DAEs
 
 The current interface expects vector states and vector physical parameters.
-The RHS and observation functions must be compatible with Symbolics tracing.
+The RHS and observation functions must be compatible with [Symbolics](https://docs.sciml.ai/Symbolics/stable/) tracing.
 It supports in-place and out-of-place functions; arbitrary numerical callbacks
 or state-dependent branches are not automatically made symbolically traceable.
 
@@ -90,7 +90,7 @@ The builder starts from the supplied physical `du0`, zero augmented derivatives,
 and a pseudoinverse correction using the initial residual Jacobian with respect
 to derivatives. This is not a general DAE consistency or initialization algorithm:
 it cannot fix arbitrary inconsistent algebraic states. Supply consistent physical
-initial data and a suitable DAE solver. No ModelingToolkit initialization system
+initial data and a suitable DAE solver. No [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/) initialization system
 or arbitrary reset sensitivity map is generated.
 
 Consistency must also hold for the augmented residual. A parameter-dependent
@@ -109,7 +109,7 @@ The OED Core tests exercise ForwardDiff gradients through mixed measurement
 weights, direct observation dependence, shared-grid multi-experiment parameter
 containers, and current prior state. They compare selected gradients with finite
 differences or analytic formulas. The tutorials use `AutoForwardDiff()` with the
-shared SciMLBase bridge and Tsit5. ForwardDiff is also used during nominal SVD
+shared [SciMLBase](https://docs.sciml.ai/SciMLBase/stable/) bridge and Tsit5. ForwardDiff is also used during nominal SVD
 construction. DAE forward regressions do not establish outer DAE-gradient support.
 
 Use the [design tutorials](@ref lotka_oed) for initialized examples with nonsingular
@@ -118,7 +118,7 @@ the criterion through `fisher_information` with parameters reconstructed from th
 current optimizer vector and the current state, including its prior. Grids and
 SVD selection remain fixed.
 
-The root package's maintained ReverseDiff and Zygote configurations are described
+The root package's maintained [ReverseDiff](https://juliadiff.org/ReverseDiff.jl/) and [Zygote](https://fluxml.ai/Zygote.jl/stable/) configurations are described
 in its [AD guide](https://github.com/SciML/Corleone.jl/blob/main/docs/src/automatic_differentiation.md).
 Those root tests do not establish all OED/criterion/DAE combinations. Backend
 compatibility depends on the solver, sensitivity algorithm, array types, criterion,
