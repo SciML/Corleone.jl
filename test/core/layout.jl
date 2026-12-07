@@ -2,10 +2,12 @@ using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
 
 @testset "Constraint layout indexes the packed residuals" begin
     ode = ODEProblem((u, p, t) -> [p[1], 2.0], [1.0, 0.0], (0.0, 3.0), [2.0])
-    layer = ShootingLayer(ode, Tsit5(),
+    layer = ShootingLayer(
+        ode, Tsit5(),
         Tunable(1; kind = Val(:variable)) => [0.0, 0.5, 1.0, 2.0, 3.0],
         Tunable(2; kind = Val(:variable)) => [1.0, 2.0],
-        Tunable(1; kind = Val(:parameter)) => nothing)
+        Tunable(1; kind = Val(:parameter)) => nothing
+    )
     ps, st = LuxCore.setup(MersenneTwister(1), layer)
     ps, st = add_parameter_segments!(layer, ps, st)
     ps.parameter.parameters.p₁.parameter.ps .= [2.0, 5.0, 9.0]
@@ -13,8 +15,10 @@ using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
     eps, est = LuxCore.setup(MersenneTwister(1), ev)
     eps, est = merge(eps, (; shooting = ps)), merge(est, (; shooting = st))
     @test isnothing(Corleone.get_hessian_pattern(ev))
-    prob = CorleoneDynamicOptProblem(ev; ps = eps, st = est,
-        lcons = (0.0, [-Inf, -Inf]), ucons = (Inf, [Inf, Inf]))
+    prob = CorleoneDynamicOptProblem(
+        ev; ps = eps, st = est,
+        lcons = (0.0, [-Inf, -Inf]), ucons = (Inf, [Inf, Inf])
+    )
     prepared_layer, _, _ = Corleone.get_layout_inputs(prob)
     pattern = Corleone.get_hessian_pattern(prepared_layer)
     @test !isnothing(pattern)
@@ -25,10 +29,13 @@ using Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, Test, ComponentArrays
     @test variables.nvariables == length(ComponentArray(reordered))
     layout, state = Corleone.get_constraint_layout(prob)
     @test state === est
-    @test layout == (; user = 1:3, state = (;
-        interval_1 = (; u0 = 4:3, interior = 4:4),
-        interval_2 = (; u0 = 5:6, interior = 7:6),
-        interval_3 = (; u0 = 7:8, interior = 9:8)), parameter = 9:10)
+    @test layout == (;
+        user = 1:3, state = (;
+            interval_1 = (; u0 = 4:3, interior = 4:4),
+            interval_2 = (; u0 = 5:6, interior = 7:6),
+            interval_3 = (; u0 = 7:8, interior = 9:8),
+        ), parameter = 9:10,
+    )
     @test first(Corleone.get_constraint_layout(prob.layer, eps, est)) == layout
     @test first(Corleone.get_constraint_layout(ev, eps, est; nuser = 3)) == layout
     @test first(Corleone.get_constraint_layout(layer, ps, st; nuser = 3)) == layout
@@ -48,12 +55,14 @@ end
 
 @testset "Shooting layout follows matching-row order" begin
     ode = ODEProblem((u, p, t) -> zero(u), ones(4), (0.0, 3.0), [2.0, 1.0])
-    layer = ShootingLayer(ode, Tsit5(),
+    layer = ShootingLayer(
+        ode, Tsit5(),
         Tunable([1, 4]; kind = Val(:variable)) => [1.0, 2.0],
         Constant(3; kind = Val(:variable)) => [1.0, 2.0],
         Tunable(2; kind = Val(:variable)) => [0.0, 0.5, 1.0, 2.0],
         Tunable(1; kind = Val(:parameter)) => [0.75, 1.0, 2.0],
-        Constant(2; kind = Val(:parameter)) => [0.75, 1.0, 2.0])
+        Constant(2; kind = Val(:parameter)) => [0.75, 1.0, 2.0]
+    )
     ps, st = LuxCore.setup(MersenneTwister(1), layer)
     packed = ComponentArray(ps)
     layout, _ = Corleone.get_shooting_layout(layer, ps, st)
@@ -109,23 +118,29 @@ end
 
 @testset "Multistage layouts merge phases at StageTransition" begin
     ode = ODEProblem((u, p, _) -> [p[1]], [1.0], (0.0, 2.0), [2.0])
-    shooting = ShootingLayer(ode, Tsit5(),
+    shooting = ShootingLayer(
+        ode, Tsit5(),
         Tunable(1; kind = Val(:variable)) => [1.0],
-        Tunable(1; kind = Val(:parameter)) => [1.0])
+        Tunable(1; kind = Val(:parameter)) => [1.0]
+    )
     single = ShootingLayer(ode, Tsit5())
     transition = StageTransition((traj, p) -> last(traj.u) .+ only(p); p = [0.5])
     linkage = StageLinkage((xf, θ) -> xf .* θ; u0 = [1.0], θ = [1.0])
     stages = Stages(shooting, transition, shooting, linkage, single)
-    prob = CorleoneDynamicOptProblem(stages, :u₁,
+    prob = CorleoneDynamicOptProblem(
+        stages, :u₁,
         (:u₁, 2) => (; t = [2.0], bounds = (0.0, Inf));
-        parameter_constraints = (ps -> ps.stage_4.θ) => (; lb = [0.0], ub = [2.0]))
+        parameter_constraints = (ps -> ps.stage_4.θ) => (; lb = [0.0], ub = [2.0])
+    )
     vars, _ = get_shooting_layout(stages, prob.ps, prob.st)
     @test vars == (;
         stage_1 = (;
             interval_1 = (; u0 = Int[], p = [2]),
             interval_2 = (; u0 = [1], p = [3, 4, 6]),
-            interval_3 = (; u0 = [5], p = [7, 9])),
-        stage_2 = (; interval_1 = (; u0 = [8], p = [10])))
+            interval_3 = (; u0 = [5], p = [7, 9]),
+        ),
+        stage_2 = (; interval_1 = (; u0 = [8], p = [10])),
+    )
     @test first(get_shooting_layout(stages, ComponentArray(prob.ps), prob.st)) == vars
     rows, _ = get_constraint_layout(prob)
     @test keys(rows.state) == keys(vars)
@@ -145,9 +160,11 @@ end
 
 @testset "Merged interval retains interior resets and parameter matches" begin
     ode = ODEProblem((u, p, _) -> [p[1], 0.0], [1.0, 1.0], (0.0, 2.0), [2.0])
-    shooting = ShootingLayer(ode, Tsit5(),
+    shooting = ShootingLayer(
+        ode, Tsit5(),
         Tunable(1; kind = Val(:variable)) => [0.5, 1.0, 1.5],
-        Tunable(2; kind = Val(:variable)) => [1.0])
+        Tunable(2; kind = Val(:variable)) => [1.0]
+    )
     stages = Stages(shooting, StageTransition((traj, _) -> last(traj.u)), shooting)
     ps, st = LuxCore.setup(MersenneTwister(1), stages)
     phase_ps, phase_st = add_parameter_segments!(shooting, ps.stage_1, st.stage_1)

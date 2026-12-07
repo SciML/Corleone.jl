@@ -3,15 +3,16 @@ function appendTunable!(coll, x::Union{Corleone.FixedLayer, Corleone.PassThrough
 function appendTunable!(coll, name, x::Union{Corleone.FixedLayer, Corleone.PassThrough}) end
 appendTunable!(coll, name, x::Corleone.ParameterCollection) = push!(coll, name => x)
 appendTunable!(coll, name, x::C) where {C <: ContainerType{(:ps,)}} = push!(coll, name => x.ps)
-appendTunable!(coll, name, x::AbstractVector) = push!(coll, name => x)    
+appendTunable!(coll, name, x::AbstractVector) = push!(coll, name => x)
 function appendTunable!(coll, x::NamedTuple)
     for (name, pc) in pairs(x)
         appendTunable!(coll, name, pc)
     end
+    return
 end
 appendTunable!(coll, name, x::NamedTuple) = appendTunable!(coll, x)
 function appendTunable!(coll, x::C) where {C <: ContainerType{(:lookup, :parameter)}}
-    appendTunable!(coll, x.name, x.parameter)
+    return appendTunable!(coll, x.name, x.parameter)
 end
 appendTunable!(coll, name, x::C) where {C <: ContainerType{(:lookup, :parameter)}} = appendTunable!(coll, name, x.parameter)
 appendTunable!(coll, x::C) where {C <: ContainerType{(:parameters,)}} = appendTunable!(coll, x.parameters)
@@ -28,7 +29,7 @@ Return the packed index range for a parameter leaf and advance `start` to
 the next available index. A scalar uses one index and an array uses
 `length(ps)` indices.
 """
-function structured_unitrange(psNT::Union{Number, AbstractArray}, start::Ref{I}) where I <: Integer
+function structured_unitrange(psNT::Union{Number, AbstractArray}, start::Ref{I}) where {I <: Integer}
     return UnitRange(start[], (start[] += I(length(psNT))) - I(1))
 end
 """
@@ -40,7 +41,6 @@ Visit fields in order and advance `start` for each parameter leaf.
 function structured_unitrange(psNT::NamedTuple{names}, start::Ref{I} = Ref{Int}(1)) where {names, I <: Integer}
     return NamedTuple{names}((structured_unitrange(psNT[key], start) for key in names))
 end
-
 
 
 multilookup(::Union{FixedLayer, PassThrough}, index, indices, ps, st) = Int[], Int[], st
@@ -87,15 +87,15 @@ end
 function multilookup(parameter::Corleone.Parameter, t, ps, st)
     ind = 0
     indicesvec = sortperm(st.permutation)
-    indices = parameter.indices .|> length |> collect .|> l -> indicesvec[(ind+1):(ind+=l)]
+    indices = parameter.indices .|> length |> collect .|> l -> indicesvec[(ind + 1):(ind += l)]
     ret, indices, ret_st = multilookup(parameter.parameters, t, indices, ps.parameters, st.parameters)
     return reduce(append!, ret; init = Int[]), merge(st, (; parameters = ret_st))
 end
 
-function multilookup(initialcondition::Corleone.InitialConditions, t, ps, st) 
+function multilookup(initialcondition::Corleone.InitialConditions, t, ps, st)
     ind = 0
     indicesvec = sortperm(st.permutation)
-    indices = initialcondition.indices .|> length |> collect .|> l -> indicesvec[(ind+1):(ind+=l)]
+    indices = initialcondition.indices .|> length |> collect .|> l -> indicesvec[(ind + 1):(ind += l)]
     ret, indices, ret_st = multilookup(initialcondition.initialconditions, t, indices, ps.initialconditions, st.initialconditions)
     ret = reduce(append!, ret; init = Int[])[sortperm(indices)]
     return ret, merge(st, (; initialconditions = ret_st))
@@ -119,12 +119,12 @@ function get_collection_layout(::ShootingLayer, msps, msst)
     ind = 0
     state_collections = Pair{Symbol, AbstractVector}[]
     appendTunable!(state_collections, msps.initialcondition)
-    state_indices = NamedTuple{((state_collections .|> first)...,)}(state_collections .|> last .|> sc -> collect((ind + 1):(ind += leaflength(sc)))) 
-    
+    state_indices = NamedTuple{((state_collections .|> first)...,)}(state_collections .|> last .|> sc -> collect((ind + 1):(ind += leaflength(sc))))
+
     parameter_collections = Pair{Symbol, AbstractVector}[]
     appendTunable!(parameter_collections, msps.parameter)
     parameter_indices = NamedTuple{((parameter_collections .|> first)...,)}(parameter_collections .|> last .|> sc -> collect((ind + 1):(ind += leaflength(sc))))
-    
+
     return (; initialcondition = state_indices, parameter = parameter_indices), msst
 end
 
@@ -151,16 +151,16 @@ get_shooting_layout(layer::ShootingLayer, ps, st) =
 function shooting_layout(mslayer::ShootingLayer, msps_indices, msst)
     tstops = msst.timestops
     sranges = shooting_ranges(mslayer, msst, tstops)
-    
+
     interval_layouts = NamedTuple[]
     for srange in sranges
         ret_dependent, msst_init = multilookup(mslayer.initialcondition, tstops[srange[1]], msps_indices.initialcondition, msst.initialcondition)
         msst = merge(msst, (; initialcondition = msst_init))
-        
+
         ret_free, msst_param = multilookup(mslayer.parameter, tstops[srange[1]], msps_indices.parameter, msst.parameter)
         msst = merge(msst, (; parameter = msst_param))
-        
-        for t_index in srange[2:end-1]
+
+        for t_index in srange[2:(end - 1)]
             temp_ret_free, msst = multilookup(mslayer, tstops[t_index], msps_indices, msst)
             append!(ret_free, temp_ret_free)
         end
@@ -375,9 +375,11 @@ function get_constraint_layout(stages::Stages, ps, st; nuser::Integer = 0, npara
         push!(states, numbered_layout(:interval_, intervals))
         push!(parameter_matches, parameters)
     end
-    return (; user = 1:nuser, state = numbered_layout(:stage_, states),
-        linkage = numbered_layout(:stage_, links), parameter_matches = numbered_layout(:stage_, parameter_matches),
-        parameter = (link_offset + 1):(link_offset + nparameter)), st
+    return (;
+            user = 1:nuser, state = numbered_layout(:stage_, states),
+            linkage = numbered_layout(:stage_, links), parameter_matches = numbered_layout(:stage_, parameter_matches),
+            parameter = (link_offset + 1):(link_offset + nparameter),
+        ), st
 end
 
 """
