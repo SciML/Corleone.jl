@@ -172,7 +172,10 @@ Corleone.SciMLBase.OptimizationProblem(::ShootingLayer, ::Corleone.SciMLBase.ADT
 These public, unexported functions let packages such as CorleoneInverse wrap
 shooting layers in their own prediction layers. They compose evaluation
 parameters, select experiments, compile observation expressions, and build
-structural derivative patterns without relying on internal functions.
+structural derivative patterns without relying on internal functions. Wrapping
+layers, such as the multi-experiment layer of CorleoneOED, specialize the schedule
+and matching hooks to join [`CorleoneDynamicOptProblem`](@ref). Their forward
+evaluation must return a trajectory, or a `Tuple`/`NamedTuple` of trajectories.
 
 ```@docs
 Corleone.evaluation_parameters
@@ -186,4 +189,7 @@ Corleone.shooting_dependency_context
 Corleone.trajectory_constraint_dependencies
 Corleone.expression_signals
 Corleone.dependency_pattern
+Corleone.optimization_schedule
+Corleone.optimization_matching
+Corleone.optimization_matching!
 ```

@@ -107,6 +107,12 @@ end
     changed = deepcopy(st)
     push!(changed.experiments.experiment_1.timestops, 0.125)
     @test_throws ArgumentError optimization_objective(model, ps, changed)
+    for (bounds, error) in (([0.0], DimensionMismatch), ("bounds", ArgumentError))
+        @test_throws error CorleoneDynamicOptProblem(
+            multi, TraceCriterionForBridge(), scalar, inplace!;
+            ps, st, M = fill(1.0, 4), lcons = bounds, ucons = bounds
+        )
+    end
     @test_throws ArgumentError CorleoneDynamicOptProblem(multi, :(u₁(1.0)); ps, st)
 end
 
