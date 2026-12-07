@@ -49,7 +49,7 @@ CorleoneOED = {path = "../../lib/CorleoneOED"}
 [compat]
 CSV = "0.10"
 Corleone = "2.2"
-CorleoneInverse = "0.2"
+CorleoneInverse = "0.1.1"
 CorleoneOED = "2.1"
 DataFrames = "1"
 Dates = "1"
