@@ -20,7 +20,11 @@ facade_helper(x) = 2x + 1
     for evaluator in (Val(:Eval), Val(:RuntimeGeneratedFunctions))
         model = CorleoneDynamicOptProblem(layer; lcons = (0.0, 0.0), ucons = (Inf, Inf), ps, st, evaluator)
         @test isnothing(layer.sparsity)
+        # The snapshot is filled lazily by the first packed sparsity query.
+        @test isnothing(model.layer.sparsity)
+        jacobian_pattern = constraint_jacobian_sparsity(model)
         stored = model.layer.sparsity
+        @test stored.jacobian == jacobian_pattern
         @test stored.jacobian == constraint_jacobian_sparsity(model)
         @test stored.hessian == lagrangian_hessian_sparsity(model)
         @test optimization_objective(model) ≈ 49.0

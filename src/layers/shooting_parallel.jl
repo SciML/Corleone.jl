@@ -74,7 +74,9 @@ private_shooting_state(x::ShootingLayer, st) = merge(
     )
 )
 
-shooting_map(f, alg, blocks) = mythreadmap(alg, f, blocks)
+shooting_map(f, ::EnsembleSerial, blocks) = map(f, blocks)
+shooting_map(f, ::EnsembleThreads, blocks) = tmap(f, blocks)
+shooting_map(f, ::EnsembleDistributed, blocks) = pmap(f, blocks)
 
 # Record and execute reverse-mode solves serially until task-local AD contexts
 # and cotangent reduction are available. This uses one forward solve per block;

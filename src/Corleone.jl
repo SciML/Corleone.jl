@@ -82,11 +82,6 @@ function trajectories_dataframe end
 
 export experiments_from_dataframe, trajectories_dataframe
 
-# For evaluation
-mythreadmap(::EnsembleSerial, args...) = map(args...)
-mythreadmap(::EnsembleThreads, args...) = tmap(args...)
-mythreadmap(::EnsembleDistributed, args...) = pmap(args...)
-
 # Extensions
 is_extension_loaded(::Val) = false
 

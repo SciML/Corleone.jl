@@ -32,3 +32,13 @@ function make_default_sys(x::SciMLBase.AbstractDEProblem)
         defaults
     )
 end
+
+# Write `values` into `res` starting at `index` and return the next free index.
+# Only `setindex!` is required, so Zygote's mutation `Buffer` is a valid `res`.
+function write_values!(res, index, values)
+    for value in values
+        res[index] = value
+        index += 1
+    end
+    return index
+end

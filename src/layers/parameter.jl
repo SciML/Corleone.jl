@@ -344,13 +344,8 @@ function append_parameter_constraints(layer::Parameter, ps, st, residuals)
 end
 
 write_parameter_entry!(res, index, ::Nothing, inserted) = index
-function write_parameter_entry!(res, index, values, inserted)
-    for i in inserted
-        res[index] = values[i] - values[i - 1]
-        index += 1
-    end
-    return index
-end
+write_parameter_entry!(res, index, values, inserted) =
+    write_values!(res, index, (values[i] - values[i - 1] for i in inserted))
 function write_parameter_constraints!(res, index, layer::Parameter, ps, st)
     flat = declared_parameter_constraint_entries(layer, ps, st)
     for i in st.permutation

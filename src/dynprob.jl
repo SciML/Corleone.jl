@@ -297,12 +297,10 @@ function prepare_dynamic_opt_problem(layer, loss, constraints, bounds, ps, st, t
     lower = vcat(map(first, bounds)..., zeros(nshooting))
     upper = vcat(map(last, bounds)..., zeros(nshooting))
     prepared_layer = layer isa EvaluationLayer ? EvaluationLayer(layer) : layer
-    prob = CorleoneDynamicOptProblem(
+    return CorleoneDynamicOptProblem(
         Val(:Prepared), prepared_layer, objective, prepared, ps, st, timepoints, grid, deepcopy(optimization_schedule(layer, st)),
         optimization_times(trajectory), lower, upper, nshooting
     )
-    layer isa EvaluationLayer && initialize_evaluation_sparsity!(prob)
-    return prob
 end
 CorleoneDynamicOptProblem(layer::LuxCore.AbstractLuxLayer; loss = nothing, constraints = (), kwargs...) =
     CorleoneDynamicOptProblem(layer, loss, constraints...; kwargs...)
@@ -350,9 +348,13 @@ AD support depends on the callback and backend's support for mutation.
 """
 function optimization_constraints(prob::CorleoneDynamicOptProblem, ps = prob.ps, st = prob.st)
     traj = optimization_trajectory(prob, ps, st)
-    evaluation = evaluation_parameters(prob.layer, ps, st)
-    return vcat(map(c -> c(traj; evaluation), prob.constraints)..., optimization_matching(prob.layer, traj))
+    return constraint_values(prob, traj, evaluation_parameters(prob.layer, ps, st))
 end
+
+# Allocating constraint outputs on a solved trajectory, followed by shooting
+# equalities. Mutation-free, so reverse-mode AD can differentiate through it.
+constraint_values(prob, traj, evaluation) =
+    vcat(map(c -> c(traj; evaluation), prob.constraints)..., optimization_matching(prob.layer, traj))
 
 """
 $(SIGNATURES)
@@ -405,6 +407,5 @@ function optimization_lagrangian(prob, ps, st, sigma, multipliers)
     evaluation = evaluation_parameters(prob.layer, ps, st)
     objective = optimization_objective_value(prob, traj, ps, st, evaluation)
     isempty(multipliers) && return sigma * objective
-    constraints = vcat(map(c -> c(traj; evaluation), prob.constraints)..., optimization_matching(prob.layer, traj))
-    return sigma * objective + LinearAlgebra.dot(multipliers, constraints)
+    return sigma * objective + LinearAlgebra.dot(multipliers, constraint_values(prob, traj, evaluation))
 end
