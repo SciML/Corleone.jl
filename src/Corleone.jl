@@ -130,8 +130,8 @@ export StageTransition, StageLinkage, linkage_residual, get_number_of_linkage_co
 @public linkage_constraint_bounds
 
 include("layout.jl")
-export get_collection_layout, get_shooting_layout, get_constraint_layout
-@public get_layout_inputs, get_variable_layout, get_hessian_pattern
+export get_collection_layout, get_shooting_layout, get_variable_layout, get_constraint_layout
+@public get_layout_inputs, get_hessian_pattern
 
 include("precompile.jl")
 
