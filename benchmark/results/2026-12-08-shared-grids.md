@@ -38,6 +38,12 @@ separate. Since 12 November, forwards allocate 2,832 more bytes and two more
 allocations (541,928 / 4,664 at that source), and the 2.3.0 native forward is
 about 5% slower in paired runs, which is similar to the run-to-run spread.
 
+Re-check: the 28 October recording commit `73d5bb76`, run today in alternation with
+2.3.0 in the same environment on an idle machine, took 80.7–85.1 µs (native) and
+84.0–88.7 µs (packed) against 82.5–83.1 µs and 84.4–85.1 µs for 2.3.0. The same
+source no longer reproduces its recorded 65.9 µs, so the difference to the 28 October
+record is environment drift, not a Corleone change.
+
 These measurements favor many variables sharing a grid and a cheap right-hand
 side. They are not a general solver speedup or a measurement of compilation
 latency.

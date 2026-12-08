@@ -55,10 +55,13 @@ annotation-construction microbenchmarks, so compiler constant folding is possibl
 Changes since 10 November:
 
 - Log priors no longer allocate and take about 20 ns instead of about 1.1 µs.
-- **Transformed bounds queries are 38% slower** (6.85 µs to 9.49 µs) with 5% more
-  bytes. The 12 November source gave 9.09–9.41 µs and 6,432 bytes / 177
-  allocations, so the time increase is not from later commits; the bytes and
-  allocation increase is.
+- Transformed bounds queries measured 9.49 µs against the recorded 6.85 µs, with 5%
+  more bytes. This is not a Corleone regression: the 10 November recording commit
+  `2581fa85`, re-run today in alternation with 2.3.0, gave 9.1–9.3 µs for this query,
+  while 2.3.0 gave 7.1–7.4 µs in the same runs (the identity query moved the other
+  way, 7.5–7.9 µs against 9.5–9.7 µs). Medians at this size shift by about ±25% with
+  run order and garbage-collection state. The bytes and allocation increase since
+  12 November (6,432 / 177 to 6,752 / 183) is real.
 - Identity layer construction is about 8% slower with 4% more bytes (12,256 bytes /
   248 allocations at the 12 November source). Small ODE forwards are 4–8% slower
   and allocate 0.6% more. The 12 November source gave 11.25–11.28 µs.

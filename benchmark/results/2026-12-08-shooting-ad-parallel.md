@@ -40,12 +40,20 @@ process; the table reports medians of those three calls.
 | 12 November source (two runs) | 0.988–1.018 | 387.2–392.2 | 58,216 |
 | 28 October record | 0.9038 | 246.8 | 50,712 |
 
-Compared with 28 October, the first call is 27% slower and the warm call 60%
-slower, with 16% more warm bytes. The warm cost already matched today's value at the
-12 November source, so most of it predates later commits or comes from dependency
-or machine changes. The first call is about 10% slower than the 12 November source
-(two further 2.3.0 runs: 1.074 s and 1.088 s), and allocates 185.6 MB instead of
-175.2 MB. Package loading is excluded; first-call timing includes JIT work.
+The 1.1498 s first call above came from a noisier run. A re-check on an idle machine
+ran the 28 October recording commit `c81906b0` and 2.3.0 three times each, alternating
+in the same environment:
+
+| Source | First call (s) | Warm call (µs) | Warm allocated bytes |
+|---|---:|---:|---:|
+| 2.3.0 | 1.012–1.024 | 371–387 | 58,616 |
+| 28 October source `c81906b0` | 0.902–0.904 | 252–264 | 50,712 |
+
+The 28 October source reproduces its record, so this is a Corleone regression:
+the first call is about 12% slower and the warm call about 45% slower, with 16% more
+warm bytes. The warm cost already matched today's value at the 12 November source,
+so the change lies between those two commits. Package loading is excluded;
+first-call timing includes JIT work.
 
 ## Threaded forward solve
 
