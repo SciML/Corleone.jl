@@ -65,7 +65,7 @@ interface. FiniteDiff is a numerical reference.
 
 The reproducible scripts and full tables, including first-use costs and forward
 allocations, are in `benchmark/README.md` and
-`benchmark/results/2026-10-28.md`. These runs use the regular
+`benchmark/results/2026-12-08-shooting-ad-parallel.md`. These runs use the regular
 `layer(nothing, ps, st)` entry point. Older measurements below used a direct
 `(problem, tstops)` call and different first-call timing boundaries, so they are
 historical snapshots rather than matched comparisons. The benchmark results do
