@@ -28,5 +28,5 @@ jobs:
         with:
           julia-version: ${{ matrix.version }}
           script: "benchmark/benchmarks.jl"
-          extra-pkgs: "LuxCore,OrdinaryDiffEqTsit5,StableRNGs"
+          extra-pkgs: "LuxCore,OrdinaryDiffEqTsit5,StableRNGs,ForwardDiff"
           job-summary: true
