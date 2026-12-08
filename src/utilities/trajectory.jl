@@ -201,11 +201,6 @@ end
 
 Base.getindex(traj::Trajectory, sym) = getsym(traj, sym)(traj)
 
-utype(traj::Trajectory) = eltype(first(traj.u))
-ttype(traj::Trajectory) = eltype(traj.t)
-is_shooting_solution(traj::Trajectory) = !isempty(traj.reset_indices)
-shooting_violations(traj::Trajectory) = traj.residuals
-
 """
 $(SIGNATURES)
 

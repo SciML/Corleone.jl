@@ -29,8 +29,8 @@ Constraint comparisons are not parsed: use numerical expressions and lcons/ucons
 `eval_module` resolves ordinary expression functions and constants (default:
 Corleone, including Base functions). Pass your own module for custom helpers.
 Signal times must be real literals within the time span; interpolate computed times.
-SymbolicUtils parsing is deferred. `evaluator = default_evaluator()` selects the
-loaded RuntimeGeneratedFunctions extension, with eval as the built-in fallback.
+SymbolicUtils parsing is deferred. `evaluator = default_evaluator()` compiles
+expressions with RuntimeGeneratedFunctions; pass `Val(:Eval)` to use eval instead.
 
 Supply `ps`/`st` together to retain them by reference, including expanded parameter
 intervals. Otherwise setup runs once. One initial prediction validates outputs and

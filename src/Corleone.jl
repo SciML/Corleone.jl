@@ -1,6 +1,5 @@
 module Corleone
 
-using Reexport: Reexport
 using DocStringExtensions: DocStringExtensions, FIELDS, SIGNATURES, TYPEDEF
 import PrecompileTools: @compile_workload, @setup_workload
 
@@ -19,6 +18,7 @@ using SymbolicIndexingInterface: SymbolicIndexingInterface, NotSymbolic,
     independent_variable_symbols, parameter_index, parameter_symbols, parameter_values,
     state_values, symbolic_type, variable_index, variable_symbols
 import RecursiveArrayTools
+using RuntimeGeneratedFunctions: RuntimeGeneratedFunctions
 
 using OhMyThreads: OhMyThreads, tmap
 using Distributed: Distributed, pmap

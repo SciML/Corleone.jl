@@ -1,23 +1,37 @@
 """
 $(SIGNATURES)
 
-Select `Val(:RuntimeGeneratedFunctions)` when its extension is loaded, otherwise
-return `Val(:Eval)`. An explicit `evaluator` keyword overrides this selection.
+Return `Val(:RuntimeGeneratedFunctions)`, the default expression compiler. An explicit
+`evaluator` keyword overrides this selection, for example `Val(:Eval)`.
 """
-function default_evaluator()
-    return isnothing(Base.get_extension(@__MODULE__, :CorleoneRuntimeGeneratedFunctionsExtension)) ?
-        Val(:Eval) : Val(:RuntimeGeneratedFunctions)
-end
+default_evaluator() = Val(:RuntimeGeneratedFunctions)
 
 """
     compile_evaluator(strategy::Val, expression::Expr, eval_module::Module)
 
-Compile a one-argument lambda expression into a numerical callable. `Val(:Eval)` uses
-Core.eval in eval_module and calls the resulting function in its latest world.
-The RuntimeGeneratedFunctions extension implements `Val(:RuntimeGeneratedFunctions)`.
-Parsing and index substitution are shared by both implementations.
+Compile a one-argument lambda expression into a numerical callable.
+`Val(:RuntimeGeneratedFunctions)` builds a RuntimeGeneratedFunction and is the default.
+`Val(:Eval)` uses Core.eval in eval_module and calls the resulting function in its
+latest world. Parsing and index substitution are shared by both implementations.
 """
 function compile_evaluator end
+
+RuntimeGeneratedFunctions.init(@__MODULE__)
+
+# Resolve globals explicitly so the user's module need not initialize RGF or be
+# modified while Corleone is being precompiled. The parser supplies one generated
+# argument and a numerical expression body.
+function expression_globals(expr::Expr, argument, context)
+    return Expr(expr.head, map(x -> expression_globals(x, argument, context), expr.args)...)
+end
+expression_globals(sym::Symbol, argument, context) = sym === argument ? sym : GlobalRef(context, sym)
+expression_globals(x, argument, context) = x
+
+function compile_evaluator(::Val{:RuntimeGeneratedFunctions}, expression::Expr, eval_module::Module)
+    argument, body = expression.args
+    qualified = Expr(:->, argument, expression_globals(body, argument, eval_module))
+    return RuntimeGeneratedFunctions.RuntimeGeneratedFunction(@__MODULE__, @__MODULE__, qualified)
+end
 
 call_eval_function(f, x) = Base.invokelatest(f, x)
 
