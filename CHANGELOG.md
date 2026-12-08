@@ -63,9 +63,9 @@ sublibrary. CorleoneOED 2.1.0 and CorleoneInverse 0.1.0 require Corleone 2.1.
 # Rewrite release
 
 Corleone and CorleoneOED contain breaking public API changes relative to their
-preceding releases. OptimalControlBenchmarks and CorleoneGame were rewritten for
-Corleone 2 and remain unregistered. Test, documentation, and sibling-package
-environments target the new release series together.
+preceding releases. OptimalControlBenchmarks and CorleoneGame are prepared for
+their initial releases. Test, documentation, and sibling-package environments
+target the new release series together.
 
 ## Corleone 2.0.0
 
@@ -85,13 +85,13 @@ environments target the new release series together.
 - Replace the separate Optimization extension with the shared Corleone
   optimization bridge.
 
-## OptimalControlBenchmarks 0.1.0 (unregistered)
+## OptimalControlBenchmarks 0.1.0 (initial release)
 
 - Provide a collection of optimal-control benchmark problems with a shared
   registry, grid handling, and Corleone 2 solver integration.
 - Include examples and documentation integrated into the Corleone manual.
 
-## CorleoneGame 0.1.0 (unregistered)
+## CorleoneGame 0.1.0 (initial release)
 
 - Provide open-loop N-player games using Corleone 2, with player-specific control
   and parameter ownership, single and multiple shooting, warm starts, and audits.

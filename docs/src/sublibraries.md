@@ -19,20 +19,6 @@ estimation. It optimizes controls and measurement schedules to maximize the Fish
 information of chosen parameters. Start with the [overview](@ref oed_overview) or the
 [Lotka–Volterra design tutorial](@ref lotka_oed).
 
-## Research and benchmark companions
-
-Two further packages in `lib/` are not registered and are not covered by this
-manual:
-
-- [OptimalControlBenchmarks](https://github.com/SciML/Corleone.jl/tree/main/lib/OptimalControlBenchmarks)
-  collects [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/)
-  optimal-control benchmark problems with a driver that solves them with Corleone.
-- [CorleoneGame](https://github.com/SciML/Corleone.jl/tree/main/lib/CorleoneGame)
-  computes open-loop Nash equilibria of N-player dynamic games and contains a
-  library of biological dynamic games.
-
-Each is used from its own project environment; see its README.
-
 ## Running the sublibrary examples
 
 CorleoneInverse and CorleoneOED keep their example scripts in
