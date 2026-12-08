@@ -1,18 +1,28 @@
 module CorleoneOED
 
 using ChainRulesCore: @non_differentiable
-using Reexport
+using Reexport: Reexport, @reexport
 @reexport using Corleone
 @reexport using Symbolics
 using ADTypes: AutoForwardDiff
-using LuxCore
-using Random
-using SymbolicIndexingInterface
-using SciMLStructures
-using ForwardDiff
-using SciMLBase
-using DocStringExtensions
-using LinearAlgebra
+using Corleone: Corleone, BoundedTransform, Constant, ControlSymbolCache,
+    CorleoneDynamicOptProblem, ShootingLayer, Trajectory, Tunable, add_parameter_segments!,
+    control_symbols, default_bounds, default_vectorizer, get_bounds,
+    get_number_of_shooting_constraints, pack, quadrature_symbols, shooting_constraints,
+    shooting_constraints!
+using Symbolics: Symbolics, Num, operation
+using LuxCore: LuxCore
+using Random: Random
+using SymbolicIndexingInterface: SymbolicIndexingInterface, SymbolCache, is_parameter,
+    is_variable, observed, parameter_index, parameter_symbols, symbolic_container,
+    variable_index, variable_symbols
+using SciMLStructures: SciMLStructures
+using ForwardDiff: ForwardDiff
+using SciMLBase: SciMLBase, DAEFunction, DAEProblem, EnsembleSerial, ODEFunction,
+    ODEProblem, remake, solve
+using DocStringExtensions: DocStringExtensions, FIELDS, SIGNATURES, TYPEDEF
+using LinearAlgebra: LinearAlgebra, I, Symmetric, UniformScaling, det, eigvals, pinv, svd,
+    tr, triu
 
 include("measurements.jl")
 export AbstractMeasurement, DiscreteMeasurement, ContinuousMeasurement
