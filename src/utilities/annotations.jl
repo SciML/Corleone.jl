@@ -82,7 +82,7 @@ inconsistent symbol/index pairs, reversed bounds, and defaults outside bounds.
 A missing default takes the current value in `problem`; without a problem, it
 falls back to the symbolic default of `indep`, then zero.
 """
-function update_annotation(x::AbstractAnnotation, indep, problem = nothing)
+function update_annotation(x::AbstractAnnotation, indep, @nospecialize(problem = nothing))
     is_minimum_specified(x) || throw(
         ArgumentError(
             "Provide an index or symbol and a parameter or variable kind for $x."
@@ -120,8 +120,10 @@ function update_annotation(x::AbstractAnnotation, indep, problem = nothing)
 end
 
 # The problem holds the values a simulation would use; symbolic defaults may predate them.
+# `problem` is not specialized on: each user problem has its own type (its function is
+# a closure), and specializing this construction-time chain recompiled it for every one.
 fallback_default(::Nothing, x, indep, sym, index) = get(SymbolicIndexingInterface.default_values(indep), sym, 0.0)
-function fallback_default(problem, x, indep, sym, index)
+function fallback_default(@nospecialize(problem), x, indep, sym, index)
     index isa Integer || return fallback_default(nothing, x, indep, sym, index)
     source = is_parameter(x) ? problem.p : problem.u0
     values, _, _ = SciMLStructures.canonicalize(SciMLStructures.Tunable(), source)
@@ -350,22 +352,22 @@ function scalar_annotations(annotation::AbstractAnnotation)
 end
 
 
-process_definition(y, x::Val, ks::Tuple, v; problem = nothing) = reduce(
+process_definition(y, x::Val, ks::Tuple, v; @nospecialize(problem = nothing)) = reduce(
     vcat, map(ks) do k
         process_definition(y, x, k, v; problem)
     end
 )
 
-process_definition(y, x::Val, ks::AbstractArray, v; problem = nothing) = map(ks) do k
+process_definition(y, x::Val, ks::AbstractArray, v; @nospecialize(problem = nothing)) = map(ks) do k
     process_definition(y, x, k, v; problem)
 end
 
-function process_definition(indep, kind::Val, k, v; problem = nothing)
+function process_definition(indep, kind::Val, k, v; @nospecialize(problem = nothing))
     var = Tunable(k, kind = kind)
     return update_annotation(var, indep, problem) => v
 end
 
-function process_definition(indep, kind::Val, annotation::AbstractAnnotation, grid; problem = nothing)
+function process_definition(indep, kind::Val, annotation::AbstractAnnotation, grid; @nospecialize(problem = nothing))
     has_kind(annotation) && get_kind(annotation) != kind &&
         throw(ArgumentError("Annotation kind does not match the layer being constructed."))
     resolved = map(scalar_annotations(annotation)) do scalar
