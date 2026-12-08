@@ -1,26 +1,32 @@
 module Corleone
 
-using Reexport
-using DocStringExtensions
+using Reexport: Reexport
+using DocStringExtensions: DocStringExtensions, FIELDS, SIGNATURES, TYPEDEF
 import PrecompileTools: @compile_workload, @setup_workload
 
 import LinearAlgebra
-using SparseArrays
-using Random
-using ConcreteStructs
+using SparseArrays: SparseArrays, SparseMatrixCSC, sparse
+using Random: Random, MersenneTwister
+using ConcreteStructs: ConcreteStructs, @concrete
 
-using SciMLBase
+using SciMLBase: SciMLBase, EnsembleDistributed, EnsembleSerial, EnsembleThreads,
+    ODEProblem, remake, solve
 using SciMLPublic: @public
-using SciMLStructures
-using SymbolicIndexingInterface
+using SciMLStructures: SciMLStructures
+using SymbolicIndexingInterface: SymbolicIndexingInterface, NotSymbolic,
+    ParameterTimeseriesCollection, ParameterTimeseriesIndex, ProblemState, SymbolCache,
+    Timeseries, current_time, get_all_timeseries_indexes, getsym,
+    independent_variable_symbols, parameter_index, parameter_symbols, parameter_values,
+    state_values, symbolic_type, variable_index, variable_symbols
 import RecursiveArrayTools
 
-using OhMyThreads
-using Distributed
+using OhMyThreads: OhMyThreads, tmap
+using Distributed: Distributed, pmap
 
-using ChainRulesCore
+using ChainRulesCore: ChainRulesCore, @non_differentiable, AbstractZero, HasReverseMode,
+    NoTangent, ProjectTo, RuleConfig, ZeroTangent, rrule_via_ad, unthunk
 
-using LuxCore
+using LuxCore: LuxCore
 
 """
     trajectoryplot(trajectory; figure = (;), kwargs...)
