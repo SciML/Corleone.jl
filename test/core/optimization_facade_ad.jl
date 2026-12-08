@@ -1,5 +1,4 @@
 using Test, Corleone, LuxCore, OrdinaryDiffEqTsit5, Random, ForwardDiff, ReverseDiff, Zygote
-using RuntimeGeneratedFunctions
 
 @testset "Symbolic facade getters preserve state and parameter gradients" begin
     prob = ODEProblem((u, p, t) -> [p[1]], [1.0], (0.0, 1.0), [0.5])

@@ -366,13 +366,6 @@ end
 """
 $(SIGNATURES)
 
-Terminal value of a compiled trajectory expression on stage `k`.
-"""
-_multistage_terminal(expr, traj) = last(expr(traj))
-
-"""
-$(SIGNATURES)
-
 Build a dynamic optimization problem from a `Stages` container of shooting layers joined
 by `StageTransition`/`StageLinkage` layers. The objective is a sum of per-stage terms and
 path constraints may target any stage.

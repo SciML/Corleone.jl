@@ -1,5 +1,4 @@
 using Test, Corleone, LuxCore, OrdinaryDiffEqTsit5, ComponentArrays, Random, ForwardDiff, SparseArrays
-using RuntimeGeneratedFunctions
 
 @testset "Structural constraint dependencies" begin
     problem = ODEProblem((u, p, t) -> [p[2] * u[2] + p[1], u[1] + p[1]], [1.0, 2.0], (0.0, 3.0), [0.2, 0.3]; abstol = 1.0e-10, reltol = 1.0e-10)

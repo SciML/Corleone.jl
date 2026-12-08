@@ -4,12 +4,12 @@ using Test
 
 # Load the numerical extensions so ExplicitImports checks their methods too.
 # Plotting and ModelingToolkit have separate test environments.
-using ComponentArrays, DataFrames, Distributions, RuntimeGeneratedFunctions, TransformVariables, Zygote
+using ComponentArrays, DataFrames, Distributions, TransformVariables, Zygote
 
 @testset "Extensions loaded" begin
     for ext in (
             :CorleoneComponentArraysExtension, :CorleoneDataFramesExtension, :CorleoneDistributionsExtension,
-            :CorleoneRuntimeGeneratedFunctionsExtension, :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension,
+            :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension,
         )
         @test Base.get_extension(Corleone, ext) !== nothing
     end
