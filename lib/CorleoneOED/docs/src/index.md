@@ -28,5 +28,5 @@ AD support. Exact signatures are in the [API reference](@ref oed_api);
 
 For shared layer construction, read Corleone's
 [shooting guide](https://github.com/SciML/Corleone.jl/blob/main/docs/src/shooting.md).
-To build this sublibrary's manual, follow the
-[build instructions](https://github.com/SciML/Corleone.jl/blob/main/lib/CorleoneOED/docs/README.md).
+This manual is built as part of the Corleone documentation; see its
+[build instructions](https://github.com/SciML/Corleone.jl/blob/main/docs/README.md).
