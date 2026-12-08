@@ -118,20 +118,74 @@ initialized parameters as a named tuple or a packed `ComponentArray`.
 """
 function get_collection_layout(::ShootingLayer, ps, st)
     parameters = layout_parameter_tree(ps)
-    start = Ref(1)
-    initialcondition = collection_layout(parameters.initialcondition, start)
-    parameter = collection_layout(parameters.parameter, start)
+    indices = Base.Fix2(structured_unitrange, Ref(1))
+    initialcondition = collection_layout(indices, parameters.initialcondition)
+    parameter = collection_layout(indices, parameters.parameter)
     return (; initialcondition, parameter), st
 end
 
-function collection_layout(parameters, start)
+function collection_layout(indices, parameters)
     collections = Pair{Symbol, AbstractVector}[]
     append_tunable!(collections, parameters)
     names = Tuple(first.(collections))
-    indices = map(collections) do (_, values)
-        return collect(structured_unitrange(values, start))
+    columns = map(collections) do (_, values)
+        return collect(indices(values))
     end
-    return NamedTuple{names}(Tuple(indices))
+    return NamedTuple{names}(Tuple(columns))
+end
+
+"""
+    get_collection_layout(stages::Stages, ps, st)
+
+Return `(layout, st)` with a collection group for each `stage_k` in the
+original container. Columns index the full packed parameter vector. Pass
+`ps` as a named tuple or a packed `ComponentArray`.
+
+Each shooting phase has its own `initialcondition` and `parameter` collections,
+including phases connected by a [`StageTransition`](@ref). Each connector has
+an empty `initialcondition` group and a `parameter` group containing its
+transition parameters under `p` or its linkage parameters under `θ`.
+
+The columns of a [`StageLinkage`](@ref)'s lifted interface state are prepended
+to the corresponding state collections of the following shooting phase.
+States without tunable resets in that phase get a collection containing just
+their interface column.
+"""
+function get_collection_layout(stages::Stages, ps, st)
+    layers = stages.layers
+    check_shooting_stage_sequence(layers)
+    names = _multistage_keys(stages)
+    ids = layout_parameter_indices(ps)
+    groups = map(eachindex(layers)) do i
+        layer = layers[i]
+        columns = ids[names[i]]
+        if layer isa StageTransition
+            return (; initialcondition = (;), parameter = (; p = collect(columns.p)))
+        elseif layer isa StageLinkage
+            return (; initialcondition = (;), parameter = (; θ = collect(columns.θ)))
+        end
+
+        initialcondition = collection_layout(identity, columns.initialcondition)
+        if i > 1 && layers[i - 1] isa StageLinkage
+            initialcondition = prepend_linkage_initialconditions(
+                layer, initialcondition, ids[names[i - 1]].u0
+            )
+        end
+        return (; initialcondition, parameter = collection_layout(identity, columns.parameter))
+    end
+    return NamedTuple{names}(Tuple(groups)), st
+end
+
+function prepend_linkage_initialconditions(layer::ShootingLayer, initialcondition, incoming)
+    symbols = Tuple(variable_symbols(layer.sys))
+    length(incoming) == length(symbols) ||
+        throw(DimensionMismatch("StageLinkage must supply the full initial state of the following shooting phase."))
+    names = map(Symbol, symbols)
+    columns = map(symbols, names) do symbol, name
+        column = incoming[variable_index(layer.sys, symbol)]
+        return [column; get(initialcondition, name, Int[])]
+    end
+    return NamedTuple{names}(columns)
 end
 
 
@@ -265,6 +319,15 @@ numbered_layout(prefix, entries) =
     NamedTuple{Tuple(Symbol(prefix, i) for i in eachindex(entries))}(Tuple(entries))
 
 
+function check_shooting_stage_sequence(layers)
+    if isempty(layers) || iseven(length(layers)) ||
+            !all(layer -> layer isa ShootingLayer, layers[1:2:end]) ||
+            !all(layer -> layer isa Union{StageTransition, StageLinkage}, layers[2:2:end])
+        throw(ArgumentError("A multistage layout requires shooting phases separated by StageTransition or StageLinkage."))
+    end
+    return nothing
+end
+
 """
     shooting_systems(stages::Stages)
 
@@ -276,11 +339,7 @@ consecutive phases.
 """
 function shooting_systems(stages::Stages)
     layers = stages.layers
-    if isempty(layers) || iseven(length(layers)) ||
-            !all(layer -> layer isa ShootingLayer, layers[1:2:end]) ||
-            !all(layer -> layer isa Union{StageTransition, StageLinkage}, layers[2:2:end])
-        throw(ArgumentError("A multistage layout requires shooting phases separated by StageTransition or StageLinkage."))
-    end
+    check_shooting_stage_sequence(layers)
     starts = [1; [i + 1 for i in 2:2:length(layers) if layers[i] isa StageLinkage]]
     stops = [starts[2:end] .- 2; length(layers)]
     return [start:2:stop for (start, stop) in zip(starts, stops)]

@@ -167,6 +167,15 @@ end
         stage_2 = (; interval_1 = (; u0 = [8], p = [10])),
     )
     @test first(get_shooting_layout(stages, ComponentArray(prob.ps), prob.st)) == vars
+    collections = (;
+        stage_1 = (; initialcondition = (; u₁ = [1]), parameter = (; p₁ = [2, 3])),
+        stage_2 = (; initialcondition = (;), parameter = (; p = [4])),
+        stage_3 = (; initialcondition = (; u₁ = [5]), parameter = (; p₁ = [6, 7])),
+        stage_4 = (; initialcondition = (;), parameter = (; θ = [9])),
+        stage_5 = (; initialcondition = (; u₁ = [8]), parameter = (; p₁ = [10])),
+    )
+    @test get_collection_layout(stages, prob.ps, prob.st) == (collections, prob.st)
+    @test get_collection_layout(stages, ComponentArray(prob.ps), prob.st) == (collections, prob.st)
     rows, _ = get_constraint_layout(prob)
     @test keys(rows.state) == keys(vars)
     @test keys(rows.state.stage_1) == keys(vars.stage_1)
@@ -199,4 +208,39 @@ end
     @test layout.state.stage_1.interval_2.interior == [4, 6]
     @test layout.parameter_matches.stage_1 == [5]
     @test layout.state.stage_1.interval_3.u0 == 7:8
+end
+
+
+@testset "Linkage states extend the following shooting collections" begin
+    first_ode = ODEProblem((u, p, _) -> copy(p), [1.0], (0.0, 2.0), [2.0])
+    first_phase = ShootingLayer(first_ode, Tsit5())
+    second_ode = ODEProblem((u, p, _) -> fill(p[1], 3), ones(3), (0.0, 2.0), [2.0])
+    second_phase = ShootingLayer(
+        second_ode, Tsit5(),
+        Tunable([1, 3]; kind = Val(:variable)) => [1.0],
+        Constant(2; kind = Val(:variable)) => [1.0]
+    )
+    jump(x, θ) = [only(x), only(θ), 1.0]
+    linkage = StageLinkage(jump; u0 = [1.0, 2.0, 3.0], θ = [2.0])
+    stages = Stages(first_phase, linkage, second_phase)
+    ps, st = LuxCore.setup(MersenneTwister(1), stages)
+    collections, _ = get_collection_layout(stages, ps, st)
+    @test collections == (;
+        stage_1 = (; initialcondition = (;), parameter = (; p₁ = [1])),
+        stage_2 = (; initialcondition = (;), parameter = (; θ = [5])),
+        stage_3 = (; initialcondition = (; u₁ = [2, 6], u₂ = [3], u₃ = [4, 7]), parameter = (; p₁ = [8])),
+    )
+    @test get_collection_layout(stages, ComponentArray(ps), st) == (collections, st)
+
+    reordered = (; ps.stage_3, stage_2 = (; ps.stage_2.θ, ps.stage_2.u0), ps.stage_1)
+    reordered_collections, _ = get_collection_layout(stages, reordered, st)
+    @test reordered_collections == (;
+        stage_1 = (; initialcondition = (;), parameter = (; p₁ = [8])),
+        stage_2 = (; initialcondition = (;), parameter = (; θ = [4])),
+        stage_3 = (; initialcondition = (; u₁ = [5, 1], u₂ = [6], u₃ = [7, 2]), parameter = (; p₁ = [3])),
+    )
+
+    invalid = Stages(first_phase, StageLinkage(ones(2)), second_phase)
+    invalid_ps, invalid_st = LuxCore.setup(MersenneTwister(1), invalid)
+    @test_throws DimensionMismatch get_collection_layout(invalid, invalid_ps, invalid_st)
 end
