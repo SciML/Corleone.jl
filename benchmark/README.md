@@ -12,34 +12,44 @@ Benchmarks do not install dependencies or change the package environment.
   Reports median nanoseconds, allocated bytes, and allocation counts over 500
   samples, plus layer storage sizes on stderr. Requires BenchmarkTools, LuxCore,
   Random, LinearAlgebra, OrdinaryDiffEqTsit5, TransformVariables, and Distributions.
+  See [results](results/2026-12-08-bounded-transforms.md).
 - `shared_grids.jl`: warmed reset, parameter lookup, and native/ComponentArray
   forward timings for 24 variables sharing 19 switching/reset times. Run against
-  each checkout with BenchmarkTools, ComponentArrays, and OrdinaryDiffEqTsit5.
+  each checkout with BenchmarkTools, ComponentArrays, LuxCore, Random, SciMLBase,
+  and OrdinaryDiffEqTsit5. See [results](results/2026-12-08-shared-grids.md).
 - `benchmarks.jl`: BenchmarkTools suite for construction, setup, control lookup,
-  and single/multiple-shooting forward calls. It retains the legacy constructor
-  branch so AirspeedVelocity can run the same workload against the old API.
-  Requires BenchmarkTools, OrdinaryDiffEqTsit5, StableRNGs, and LuxCore.
+  single/multiple-shooting forward calls, a structural constraint Jacobian pattern,
+  and a two-stage `Stages` problem (construction, setup, forward, objective).
+  AirspeedVelocity runs the pull request's copy of this script against both the
+  pull request and `main`, so it must only use API available on `main`. Requires
+  BenchmarkTools, OrdinaryDiffEqTsit5, StableRNGs, and LuxCore, the packages the
+  benchmark workflow installs. If ForwardDiff can also be loaded, the suite adds a
+  prepared ForwardDiff gradient of a multiple-shooting loss.
 - `forward_comparison.jl`: first-call and warmed forward measurements using the
   same single/multiple-shooting models as `benchmarks.jl`, including endpoint output
   for comparison across checkouts. Requires the same dependencies as that suite.
+  It skips the suite's extended cases, which solve ODEs during setup.
 - `initialization_latency.jl`: a fresh-process first-use measurement of annotation,
   setup, reset, and lookup operations. Run after precompiling each checkout;
   package loading is excluded. A second call reports the warmed cost. Requires
   SciMLBase, LuxCore, and Random alongside Corleone.
+  See [results](results/2026-12-08-shooting-ad-parallel.md).
 - `shooting_parallel.jl`: warmed serial/threaded comparisons for cheap and expensive
   ODE right-hand sides. Requires BenchmarkTools, LuxCore, OrdinaryDiffEqTsit5, and
-  Random alongside Corleone.
+  Random alongside Corleone. See [results](results/2026-12-08-shooting-ad-parallel.md).
 - `sparsity_preparation.jl`: warmed structural-pattern preparation for shared grids,
   selected/all parameter reads, and a trajectory with 10,001 saving times. Requires
   Corleone, ComponentArrays, OrdinaryDiffEqTsit5, and Statistics.
   Reports median time and allocated bytes over 20 calls after two warmups; model
   construction and compilation are excluded. Use one Julia thread and one BLAS thread.
+  See [results](results/2026-11-02-sparsity-review.md).
 - `shooting_sparse_hessian.jl`: dense versus colored exact Lagrangian Hessians,
   plus Ipopt solves using limited-memory, dense exact, and sparse exact Hessians.
   Uses the same Lotka model and dependencies as `shooting_sparse.jl`. Checks
   Hessians against ForwardDiff and verifies solver success and constraint residuals.
   Reports preparation costs, five warmed Hessian calls, first solves, and the
   median of three subsequent solves. Run with four Julia threads and one BLAS thread.
+  See [results](results/2026-12-08-lagrangian-hessian.md).
 - `shooting_sparse.jl`: dense versus structural sparse constraint Jacobians and
   Ipopt solves for the multiple-shooting Lotka tutorial. Requires ComponentArrays,
   LuxCore, OrdinaryDiffEqTsit5, Optimization, OptimizationMOI, Ipopt, ForwardDiff,
@@ -47,11 +57,13 @@ Benchmarks do not install dependencies or change the package environment.
   and Random. Checks derivatives at four inputs and the optimized solutions.
   Jacobian timings use 30 warmed calls; solve timings report the first call and
   the median of three subsequent solves. Preparation and package loading are excluded
-  from warmed timings.
+  from warmed timings. Run with four Julia threads and one BLAS thread.
+  See [results](results/2026-12-08-constraint-sparsity.md).
 - `shooting_ad.jl`: forward loss and prepared gradient timings for a Lotka ODE,
   using controls alone or joint state/parameter shooting variables. Requires
   BenchmarkTools, LuxCore, OrdinaryDiffEqTsit5, ComponentArrays,
   DifferentiationInterface, ADTypes, Random, and the selected backend.
+  See [results](results/2026-12-08-shooting-ad-parallel.md).
 
 Run timing workloads separately from tests and other benchmarks. Set
 `OPENBLAS_NUM_THREADS=1`; use one Julia thread for backend comparisons and several
