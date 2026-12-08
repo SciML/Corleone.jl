@@ -232,6 +232,38 @@ function Base.show(io::IO, ::MIME"text/plain", f::DynamicVariable{T}) where {T}
     return print(io, output)
 end
 
+# `Tunable` stores values in Lux parameters and `Constant` in Lux state; their
+# constructors differ only in the `DynamicVariable` flag. The docstrings below
+# attach to the generated keyword constructors.
+for (name, tunable) in ((:Tunable, true), (:Constant, false))
+    @eval begin
+        function $name(;
+                index = nothing, sym = nothing, kind::Val = Val{:unknown}(), default = nothing,
+                lowerbound = nothing, upperbound = nothing, integer::Union{Nothing, Bool} = nothing,
+                transform = nothing, prior = nothing
+            )
+            isnothing(index) && isnothing(sym) && isnothing(default) &&
+                throw(ArgumentError("Provide an index, a symbol, or a default for a named evaluation parameter."))
+            return DynamicVariable{$tunable}(index, sym, kind, default, integer, annotation_transform(transform, lowerbound, upperbound), prior)
+        end
+
+        function $name(index_or_sym; kwargs...)
+            return if SymbolicIndexingInterface.symbolic_type(index_or_sym) == SymbolicIndexingInterface.NotSymbolic()
+                $name(; index = index_or_sym, kwargs...)
+            else
+                $name(; sym = index_or_sym, kwargs...)
+            end
+        end
+
+        function $name(selectors::AbstractVector; kwargs...)
+            return all(x -> x isa Integer, selectors) ?
+                $name(; index = selectors, kwargs...) : $name(; sym = selectors, kwargs...)
+        end
+
+        $name(x::Pair; kwargs...) = $name(first(x); default = last(x), kwargs...)
+    end
+end
+
 """
 $(SIGNATURES)
 
@@ -270,30 +302,7 @@ length and bounds are checked during Lux setup. Vectors and callback results are
 retained by reference; use a callback that allocates when independent setup arrays
 are needed.
 """
-function Tunable(;
-        index = nothing, sym = nothing, kind::Val = Val{:unknown}(), default = nothing,
-        lowerbound = nothing, upperbound = nothing, integer::Union{Nothing, Bool} = nothing,
-        transform = nothing, prior = nothing
-    )
-    isnothing(index) && isnothing(sym) && isnothing(default) &&
-        throw(ArgumentError("Provide an index, a symbol, or a default for a named evaluation parameter."))
-    return DynamicVariable{true}(index, sym, kind, default, integer, annotation_transform(transform, lowerbound, upperbound), prior)
-end
-
-function Tunable(index_or_sym; kwargs...)
-    return if SymbolicIndexingInterface.symbolic_type(index_or_sym) == SymbolicIndexingInterface.NotSymbolic()
-        Tunable(; index = index_or_sym, kwargs...)
-    else
-        Tunable(; sym = index_or_sym, kwargs...)
-    end
-end
-
-function Tunable(selectors::AbstractVector; kwargs...)
-    return all(x -> x isa Integer, selectors) ?
-        Tunable(; index = selectors, kwargs...) : Tunable(; sym = selectors, kwargs...)
-end
-
-Tunable(x::Pair; kwargs...) = Tunable(first(x); default = last(x), kwargs...)
+Tunable(; kwargs...)
 
 """
 $(SIGNATURES)
@@ -304,30 +313,7 @@ and active fixed initial conditions do not contribute shooting residuals. For an
 [`EvaluationLayer`](@ref) keyword, supply a scalar `default` and let the keyword
 provide the name.
 """
-function Constant(;
-        index = nothing, sym = nothing, kind::Val = Val{:unknown}(), default = nothing,
-        lowerbound = nothing, upperbound = nothing, integer::Union{Nothing, Bool} = nothing,
-        transform = nothing, prior = nothing
-    )
-    isnothing(index) && isnothing(sym) && isnothing(default) &&
-        throw(ArgumentError("Provide an index, a symbol, or a default for a named evaluation parameter."))
-    return DynamicVariable{false}(index, sym, kind, default, integer, annotation_transform(transform, lowerbound, upperbound), prior)
-end
-
-function Constant(index_or_sym; kwargs...)
-    return if SymbolicIndexingInterface.symbolic_type(index_or_sym) == SymbolicIndexingInterface.NotSymbolic()
-        Constant(; index = index_or_sym, kwargs...)
-    else
-        Constant(; sym = index_or_sym, kwargs...)
-    end
-end
-
-function Constant(selectors::AbstractVector; kwargs...)
-    return all(x -> x isa Integer, selectors) ?
-        Constant(; index = selectors, kwargs...) : Constant(; sym = selectors, kwargs...)
-end
-
-Constant(x::Pair; kwargs...) = Constant(first(x); default = last(x), kwargs...)
+Constant(; kwargs...)
 
 function scalar_annotations(annotation::AbstractAnnotation)
     index, sym = get_index(annotation), get_sym(annotation)

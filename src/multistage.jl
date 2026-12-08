@@ -428,6 +428,8 @@ function CorleoneDynamicOptProblem(
 
     trajs, _ = _multistage_forward(stages, ps, st)
 
+    # `st` was reassigned above; a fresh binding keeps the captured state unboxed.
+    objective_st = st
     getters = Any[]
     for term in loss_terms
         expr, k = term isa Tuple ? term : (term, n_stages)
@@ -441,7 +443,7 @@ function CorleoneDynamicOptProblem(
             getter = getsym(stage.sys, expr) ∘ terminal_optimization_sample
             push!(getters, (traj_ -> getter(traj_), k))
         else
-            push!(getters, (traj_ -> evaluate_trajectory_objective(expr, traj_, st), k))
+            push!(getters, (traj_ -> evaluate_trajectory_objective(expr, traj_, objective_st), k))
         end
     end
     objective = let getters = tuple(getters...)
@@ -559,37 +561,22 @@ function optimization_constraints!(
     for (k, f, tidx, series) in prob.constraints.path
         values = f(trajs[k])
         if isnothing(tidx)
-            for value in values
-                res[index] = value
-                index += 1
-            end
+            index = write_values!(res, index, values)
         elseif series
-            for i in tidx
-                res[index] = values[i]
-                index += 1
-            end
+            index = write_values!(res, index, (values[i] for i in tidx))
         else
             res[index] = values
             index += 1
         end
     end
     for traj in trajs
-        for value in shooting_constraints(traj)
-            res[index] = value
-            index += 1
-        end
+        index = write_values!(res, index, shooting_constraints(traj))
     end
     for residual in resids
-        for value in residual
-            res[index] = value
-            index += 1
-        end
+        index = write_values!(res, index, residual)
     end
     if !isnothing(prob.constraints.param_fun)
-        for value in prob.constraints.param_fun(ps)
-            res[index] = value
-            index += 1
-        end
+        write_values!(res, index, prob.constraints.param_fun(ps))
     end
     return res
 end

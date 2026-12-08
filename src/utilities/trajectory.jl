@@ -247,10 +247,7 @@ function shooting_constraints!(res::AbstractVector, trajectory::Trajectory)
     )
     index = firstindex(res)
     for residual in trajectory.residuals
-        for value in residual
-            res[index] = value
-            index += 1
-        end
+        index = write_values!(res, index, residual)
     end
     write_parameter_constraints!(res, index, trajectory.layer.parameter, trajectory.ps.parameter, trajectory.st.parameter)
     return res
