@@ -179,7 +179,6 @@ get_constraint_layout
 Corleone.get_variable_layout
 Corleone.get_layout_inputs
 Corleone.get_hessian_pattern
-Corleone.linkage_constraint_bounds
 ```
 
 ## Sublibrary integration hooks
