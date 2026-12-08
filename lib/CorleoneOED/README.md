@@ -27,13 +27,13 @@ physical parameters remain fixed under the constructor's default policy.
 
 ## Documentation and executable tutorials
 
-The standalone [manual](docs/src/index.md) separates the
+The [manual](docs/src/index.md) separates the
 [mathematical formulation](docs/src/formulation.md),
 [design and optimization guide](docs/src/designs.md),
 [SVD, AD, and numerical scope](docs/src/numerics.md), and [API](docs/src/api.md).
-Build it with the [documentation environment and instructions](docs/README.md).
-The [root Corleone manual](../../docs/README.md) also includes these tutorials and
-the same guide/API sources. Both builds execute the authoritative Literate sources:
+These pages are part of the root Corleone manual
+([build instructions](../../docs/README.md)), which also executes these Literate
+tutorials:
 
 - [Lotka–Volterra](examples/lotka_oed/main.jl): fishing and continuous measurement densities.
 - [Multiple experiments](examples/lotka_multiexperiments/main.jl): independent schedules and global prior accounting.

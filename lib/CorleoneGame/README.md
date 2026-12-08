@@ -16,22 +16,23 @@ biological dynamic games described in the preprint
 | --- | --- |
 | [`src/`](src) | `CorleoneGame.jl` (game definition and solver), `utils.jl` (CSV output, plots, replotting, synthetic data, logging), and [`CorleoneGame.md`](src/CorleoneGame.md), the description of the interface |
 | [`library/`](library) | The 25 cases of the benchmark library, one directory per case with the case file and the saved results in `output/`; see [`library/README.md`](library/README.md) |
-| [`examples/`](examples) | Further games that are not part of the library: retired candidate cases and the co-evolution study; see [`examples/README.md`](examples/README.md) |
+| [`examples/`](examples) | Further games that are not part of the library: retired candidate cases; see [`examples/README.md`](examples/README.md) |
 | [`scripts/`](scripts) | `run_library.jl` (batch solve of library cases) and `plot_library.jl` (redraw plots from saved CSVs) |
 | [`test/`](test) | Package tests, started from `test/runtests.jl` |
 
 ## First-time setup
 
 CorleoneGame is used from its own project environment. `Project.toml` lists the
-dependencies and their compatible versions (Julia 1.11, Corleone 1). As in the
-rest of the monorepo, `Manifest.toml` is not tracked; it is created locally on
-the first instantiation. After cloning the repository:
+dependencies and their compatible versions (Julia 1.11, Corleone 2), and its
+`[sources]` entry uses the checked-out Corleone from the repository root. As in
+the rest of the monorepo, `Manifest.toml` is not tracked; it is created locally
+on the first instantiation. After cloning the repository:
 
 ```bash
 juliaup add 1.11            # once, if Julia 1.11 is not installed
 juliaup default 1.11
 cd Corleone.jl/lib/CorleoneGame
-julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate(); Pkg.precompile()'
+julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 ```
 
 `Pkg.instantiate()` resolves the dependencies, writes `Manifest.toml`, and
@@ -39,7 +40,7 @@ installs the packages into the Julia depot; nothing global is modified otherwise
 several minutes. Command-line runs additionally need the system `tee` utility on
 `PATH` (used for the dual console/log output).
 
-The solver uses the rewritten Corleone APIs (version 1.0.1 or later). Player-owned
+The solver uses the Corleone 2 APIs. Player-owned
 controls and coefficients are tunable annotations; opponents' values remain fixed
 in Lux state. Multiple shooting lifts interior states and quadratures while
 sharing the control histories and physical coefficients. Objectives, bounds, and
