@@ -72,10 +72,16 @@ end
     @test trajectory.t == collect(0.0:0.25:1.0)
     @test last(trajectory.u) ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
     @test all(isapprox(sum(u), 1.0; atol = 1.0e-9) for u in trajectory.u)
+    # The integrator's final derivative is carried across control switches (see
+    # solve_dae_segment), so a DAEProblem whose solution saves no derivative
+    # history still hands off consistently — no per-segment re-initialization is
+    # needed when the carried du0 is consistent at the switch.
     for initializealg in (nothing, SciMLBase.CheckInit(), SciMLBase.NoInit())
         kwargs = isnothing(initializealg) ? (;) : (; initializealg)
         stale = DAEProblem(dae_residual!, [-1.0, 1.0], [1.0, 0.0], (0.0, 1.0), [1.0]; differential_vars = [true, false], kwargs...)
         stale_layer = ShootingLayer(stale, DFBDF(), Constant(1; default = 1.0) => [0.5]; controls = [1])
-        @test_throws ArgumentError stale_layer(nothing, LuxCore.setup(MersenneTwister(1), stale_layer)...)
+        trajectory, _ = stale_layer(nothing, LuxCore.setup(MersenneTwister(1), stale_layer)...)
+        @test last(trajectory.u) ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
+        @test all(isapprox(sum(u), 1.0; atol = 1.0e-9) for u in trajectory.u)
     end
 end

@@ -215,7 +215,28 @@ solve_problems(alg, ::ShootingLayer, prob, ps, st, tstops) = throw(ArgumentError
     # (possibly empty) residual vector has already been constructed.
     residual_type = promote_type(eltype(variable_residuals), eltype(terminal_state(sol)))
     residuals = residual_type === eltype(variable_residuals) ? variable_residuals : residual_type.(variable_residuals)
-    return buffered_solve(x, prob, sol, residuals, ps, next_st, tstops[2:end], save_options)
+    return buffered_solve(x, prob, sol, nothing, residuals, ps, next_st, tstops[2:end], save_options)
+end
+
+# DAEs solve through `init`/`solve!` and carry the integrator's final derivative
+# into the next segment (see solve_dae_segment); the algebraic initial states are
+# lifted optimization variables, so the problem's own du0 seeds the first segment.
+@inline function solve_problems(::EnsembleSerial, x::ShootingLayer, prob::SciMLBase.AbstractDAEProblem, ps, st, tstops)
+    t0, tinf = tstops[1:2]
+    saveat = get(st, :saveat, nothing)
+    save_options = isnothing(saveat) ? (;) : (; saveat)
+    (u0, variable_residuals), st_ic = x.initialcondition(
+        (prob.u0, t0), ps.initialcondition, st.initialcondition;
+        matching = t0 != first(prob.tspan)
+    )
+    p, st_p = x.parameter(t0, ps.parameter, st.parameter)
+    tspan = sampling_tspan((t0, tinf), saveat)
+    sol, last_du = solve_dae_segment(prob, x.alg, u0, prob.du0, p, tspan, save_options)
+    sol = pad_failed_segment!(sol, t0, tinf, get(save_options, :saveat, ()))
+    next_st = merge(st, (; initialcondition = st_ic, parameter = st_p))
+    residual_type = promote_type(eltype(variable_residuals), eltype(terminal_state(sol)))
+    residuals = residual_type === eltype(variable_residuals) ? variable_residuals : residual_type.(variable_residuals)
+    return buffered_solve(x, prob, sol, last_du, residuals, ps, next_st, tstops[2:end], save_options)
 end
 
 sampling_tspan(tspan, ::Nothing) = tspan
@@ -255,6 +276,31 @@ internal_solve_with_du0(prob, alg, u0, p, tspan, ::Nothing, save_options) =
     solve(prob, alg; u0, p, tspan, save_everystep = false, dense = false, save_start = true, save_end = true, save_options...)
 internal_solve_with_du0(prob, alg, u0, p, tspan, du0, save_options) =
     solve(prob, alg; u0, du0, p, tspan, save_everystep = false, dense = false, save_start = true, save_end = true, save_options...)
+
+# One shooting segment: solve it and report the derivative at its end time for
+# the next segment's du0 (`nothing` for problems without a derivative state).
+@inline function segment_solve(prob, alg, prev_sol, last_du, u0, p, tspan, save_options)
+    return internal_solve(prob, alg, prev_sol, u0, p, tspan, save_options), nothing
+end
+@inline function segment_solve(prob::SciMLBase.AbstractDAEProblem, alg, prev_sol, last_du, u0, p, tspan, save_options)
+    du0 = isnothing(last_du) ? get_du0(prob, prev_sol) : last_du
+    return solve_dae_segment(prob, alg, u0, du0, p, tspan, save_options)
+end
+
+# BDF-type DAE solvers restart at every segment (control switch) and carry no
+# derivative history in the solution (sol.du === nothing), so the consistent du0
+# of the next segment must come from the previous segment's integrator. Solving
+# through `init`/`solve!` exposes the integrator's final derivative `integ.du`,
+# which keeps the handoff consistent without a nonlinear re-initialization per
+# switch. Returns the solution and the derivative at its end time (`nothing` for
+# non-DAE problems or when the solver provides no derivative).
+function solve_dae_segment(prob, alg, u0, du0, p, tspan, save_options)
+    segment = remake(prob; u0, du0, p, tspan)
+    integ = SciMLBase.init(segment, alg; save_everystep = false, dense = false,
+        save_start = true, save_end = true, save_options...)
+    sol = SciMLBase.solve!(integ)
+    return sol, (isnothing(integ.du) ? nothing : copy(integ.du))
+end
 
 # A failed segment (e.g. DAE initialization failure) may save only its initial
 # point; an integrator that exhausted its iterations still saves its last computed
@@ -351,12 +397,12 @@ function wrapbuffer end # Implemented by the Zygote extension.
 
 unwrapbuffer(x) = x
 
-function buffered_solve(x::ShootingLayer, prob, sol::T, res::R, ps, st, tstops, save_options) where {T, R}
+function buffered_solve(x::ShootingLayer, prob, sol::T, last_du, res::R, ps, st, tstops, save_options) where {T, R}
     solbuff = mkbuffer(sol, tstops)
     solbuff[1] = sol
     resbuff = mkbuffer(res, tstops)
     resbuff[1] = res
-    return buffered_solve!(solbuff, x, prob, resbuff, ps, st, tstops, save_options)
+    return buffered_solve!(solbuff, x, prob, resbuff, last_du, ps, st, tstops, save_options)
 end
 
 """
@@ -369,12 +415,12 @@ terminal_state(sol::SciMLBase.AbstractTimeseriesSolution) = last(sol.u)
 terminal_state(sol::Base.AbstractVecOrTuple) = last(sol)
 terminal_state(sol::AbstractArray) = sol[:, end]
 
-@inline function buffered_solve!(sols, x::ShootingLayer, prob, res, ps, st, tstops, save_options)
+@inline function buffered_solve!(sols, x::ShootingLayer, prob, res, last_du, ps, st, tstops, save_options)
     @inbounds for i in Base.OneTo(length(tstops) - 1)
         (u0, res[i + 1]), st_ic = x.initialcondition((terminal_state(sols[i]), tstops[i]), ps.initialcondition, st.initialcondition)
         p, st_p = x.parameter(tstops[i], ps.parameter, st.parameter)
         tspan = (tstops[i], tstops[i + 1])
-        solution = internal_solve(prob, x.alg, sols[i], u0, p, tspan, save_options)
+        solution, last_du = segment_solve(prob, x.alg, sols[i], last_du, u0, p, tspan, save_options)
         sols[i + 1] = pad_failed_segment!(solution, tspan..., get(save_options, :saveat, ()))
         st = merge(st, (; initialcondition = st_ic, parameter = st_p))
     end
