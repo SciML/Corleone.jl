@@ -45,6 +45,7 @@ CorleoneDistributionsExtension = "Distributions"
 CorleoneTransformVariablesExtension = "TransformVariables"
 
 [compat]
+ADTypes = "1"
 DataFrames = "1"
 Distributions = "0.25"
 TransformVariables = "0.8"
@@ -86,6 +87,7 @@ Zygote = "0.7.13"
 julia = "1.10"
 
 [extras]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 OrdinaryDiffEqBDF = "6ad6398a-0878-4a85-9266-38940aa047c8"
 OrdinaryDiffEqNonlinearSolve = "127b3ac7-2247-4354-8eb6-78cf4e7c58e8"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -104,4 +106,4 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [targets]
-test = ["OrdinaryDiffEqBDF", "OrdinaryDiffEqNonlinearSolve", "Distributions", "TransformVariables", "DiffEqBase", "ForwardDiff", "ComponentArrays", "Test", "OrdinaryDiffEqTsit5", "SafeTestsets", "SciMLTesting", "Pkg", "StableRNGs", "ReverseDiff", "StaticArrays", "Zygote"]
+test = ["ADTypes", "OrdinaryDiffEqBDF", "OrdinaryDiffEqNonlinearSolve", "Distributions", "TransformVariables", "DiffEqBase", "ForwardDiff", "ComponentArrays", "Test", "OrdinaryDiffEqTsit5", "SafeTestsets", "SciMLTesting", "Pkg", "StableRNGs", "ReverseDiff", "StaticArrays", "Zygote"]

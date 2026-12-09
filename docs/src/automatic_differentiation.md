@@ -16,8 +16,17 @@ saved states and continuity residuals:
 | ReverseDiff | ✓ (pass-through sensitivities, see below) | — | — |
 | Zygote | ✓ (default sensitivities) | ✓ (reverse pass runs serially) | — |
 
+True index-1 `DAEProblem`s (residual form, BDF solvers) are checked separately on a
+linear DAE with an analytic gradient, solved serially over four segments:
+
+| Backend | `DFBDF()` | `DFBDF(; autodiff = AutoFiniteDiff())` |
+|---|---|---|
+| ForwardDiff | ✓ | ✓ |
+| Zygote | ✓ (needs SciMLSensitivity loaded) | ✓ (needs SciMLSensitivity loaded) |
+| ReverseDiff | ✗ (the solver's Jacobian AD fails on tracked values) | ✗ (`SensitivityADPassThrough` rejects the algorithm) |
+
 Configurations outside the table may work but are not tested. That includes
-compiled [ReverseDiff](https://juliadiff.org/ReverseDiff.jl/) tapes, GPU solves, DAEs, SDEs, higher-order derivatives other
+compiled [ReverseDiff](https://juliadiff.org/ReverseDiff.jl/) tapes, GPU solves, threaded or distributed DAE layers, SDEs, higher-order derivatives other
 than the [sparse Hessians](@ref sparse_derivatives), and derivatives with respect to
 switching or reset times. Earlier experiments with [Mooncake](https://chalk-lab.github.io/Mooncake.jl/stable/) and [Enzyme](https://enzymead.github.io/Enzyme.jl/stable/) are recorded
 in the [validation archive](automatic_differentiation_history.md).
@@ -97,3 +106,17 @@ trajectory's data between the forward and the reverse pass; see
 `test/README.md` lists the maintained test groups. Reproduction commands and dated
 measurements are in the
 [validation archive](automatic_differentiation_history.md#Reproducing-checks-and-measurements).
+
+## DAEs
+
+Corleone hands the state and the derivative over at every control switch of a
+`DAEProblem`: the integrator's final derivative becomes the next segment's `du0`, so
+`initializealg = NoInit()` with lifted algebraic initial states needs no
+re-initialization per switch (see `examples/lotka_dae`).
+
+Reverse mode treats that carried derivative as a startup guess without a gradient. For
+a consistent index-1 DAE the solution depends on `(u0, p)` only, so the segment
+pullback differentiates with respect to `u0` and `p` through SciMLSensitivity's DAE
+adjoint, which also does not differentiate `du0`. Load SciMLSensitivity for Zygote.
+Reverse mode scales with the number of states and parameters per segment (the default
+sensitivity is forward-based for small segments), not with the number of segments.

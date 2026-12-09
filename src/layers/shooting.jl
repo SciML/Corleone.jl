@@ -302,6 +302,35 @@ function solve_dae_segment(prob, alg, u0, du0, p, tspan, save_options)
     return sol, (isnothing(integ.du) ? nothing : copy(integ.du))
 end
 
+# Reverse mode must not trace `init`/`solve!` (it would differentiate the BDF
+# stepping and its Newton Jacobian AD). The forward pass keeps the integrator
+# route for the carried derivative; the pullback re-enters the ordinary `solve`
+# through the caller's AD, which reaches the sensitivity rule for DAE problems.
+# Those rules differentiate with respect to `u0` and `p` only. That is the
+# complete dependence: the converged solution of a consistent index-1 DAE is
+# fixed by (u0, p), and `du0` is just the derivative guess that starts the
+# integrator. The carried derivative is therefore returned without a tangent.
+function ChainRulesCore.rrule(
+        config::RuleConfig{>:HasReverseMode}, ::typeof(solve_dae_segment),
+        prob, alg, u0, du0, p, tspan, save_options
+    )
+    result = solve_dae_segment(prob, alg, u0, du0, p, tspan, save_options)
+    function solve_dae_segment_pullback(Δ)
+        Δsol = Δ isa AbstractZero ? Δ : Δ[1]
+        Δsol isa AbstractZero && return ntuple(_ -> NoTangent(), 8)
+        # `du0` is not a differentiable `solve` keyword, so it travels in the problem.
+        segment = remake(prob; du0, tspan)
+        _, back = rrule_via_ad(config, solve_u0_p, segment, alg, u0, p, save_options)
+        Δ_ = back(Δsol)
+        # Arguments of `solve_u0_p`: (f, segment, alg, u0, p, save_options).
+        return NoTangent(), NoTangent(), NoTangent(), Δ_[4], NoTangent(), Δ_[5], NoTangent(), NoTangent()
+    end
+    return result, solve_dae_segment_pullback
+end
+
+solve_u0_p(segment, alg, u0, p, save_options) =
+    solve(segment, alg; u0, p, save_everystep = false, dense = false, save_start = true, save_end = true, save_options...)
+
 # A failed segment (e.g. DAE initialization failure) may save only its initial
 # point; an integrator that exhausted its iterations still saves its last computed
 # step. Fill every expected saved time the failed segment did not reach, repeating

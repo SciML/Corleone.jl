@@ -1,6 +1,9 @@
 using Corleone, ComponentArrays, LuxCore, OrdinaryDiffEqTsit5, ForwardDiff, ReverseDiff, SciMLBase
 using StaticArrays, Random, Test
+include("../shared/dae_shooting_case.jl")
+using .DAEShootingCase
 using OrdinaryDiffEqBDF, OrdinaryDiffEqNonlinearSolve
+using ADTypes: AutoFiniteDiff
 using DiffEqBase: SensitivityADPassThrough
 
 const DT = 0.01
@@ -78,10 +81,44 @@ end
     # needed when the carried du0 is consistent at the switch.
     for initializealg in (nothing, SciMLBase.CheckInit(), SciMLBase.NoInit())
         kwargs = isnothing(initializealg) ? (;) : (; initializealg)
-        stale = DAEProblem(dae_residual!, [-1.0, 1.0], [1.0, 0.0], (0.0, 1.0), [1.0]; differential_vars = [true, false], kwargs...)
+        stale = DAEProblem(
+            dae_residual!, [-1.0, 1.0], [1.0, 0.0], (0.0, 1.0), [1.0];
+            differential_vars = [true, false], abstol = 1.0e-10, reltol = 1.0e-10, kwargs...
+        )
         stale_layer = ShootingLayer(stale, DFBDF(), Constant(1; default = 1.0) => [0.5]; controls = [1])
         trajectory, _ = stale_layer(nothing, LuxCore.setup(MersenneTwister(1), stale_layer)...)
         @test last(trajectory.u) ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
         @test all(isapprox(sum(u), 1.0; atol = 1.0e-9) for u in trajectory.u)
+    end
+end
+
+@testset "DAE shooting across control switches" begin
+    c = dae_case(DFBDF())
+    q = [0.5, 1.0, 1.5, 2.0]
+    trajectory, _ = c.layer(nothing, c.reconstruct(q), c.st)
+    # Four segments with three switches: every saved state follows the analytic
+    # solution, which a stale derivative or state at a switch would break.
+    @test trajectory.t == collect(0.0:0.25:1.0)
+    @test first.(trajectory.u) ≈ [1.0; analytic_dae_state(q)] rtol = 1.0e-7
+    @test all(isapprox(sum(u), 1.0; atol = 1.0e-9) for u in trajectory.u)
+    @test c.objective(q) ≈ analytic_dae_objective(q) rtol = 1.0e-7
+
+    # The derivative carried out of a segment is the endpoint derivative of the
+    # solve (here ∂ₜu₁ = -p u₁, ∂ₜu₂ = p u₁), accurate to the solver tolerance.
+    segment = remake(c.layer.problem; p = [2.0], tspan = (0.0, 0.5), u0 = [1.0, 0.0], du0 = [-2.0, 2.0])
+    sol, du = Corleone.solve_dae_segment(segment, DFBDF(), segment.u0, segment.du0, segment.p, segment.tspan, (;))
+    @test sol.u[end] ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
+    @test du ≈ 2exp(-1) .* [-1.0, 1.0] rtol = 1.0e-7
+end
+
+@testset "DAE shooting forward-mode gradient" begin
+    # Default internal Newton Jacobian AD (nested duals) and the finite-difference
+    # Jacobian must both reproduce the analytic gradient -0.25 exp(-0.25 Σq).
+    for alg in (DFBDF(), DFBDF(; autodiff = AutoFiniteDiff()))
+        c = dae_case(alg)
+        for q in ([0.5, 1.0, 1.5, 2.0], [0.2, 0.2, 0.2, 0.2])
+            expected = fill(-0.25 * analytic_dae_objective(q), 4)
+            @test ForwardDiff.gradient(c.objective, q) ≈ expected rtol = 1.0e-6
+        end
     end
 end
