@@ -2,7 +2,8 @@
 
 Corleone's core package builds and optimizes shooting problems. Two sublibraries
 build on it for the two most common follow-up questions: *which parameters explain
-my data?* and *which experiment should I run next?*
+my data?* and *which experiment should I run next?* A third, CorleoneMCP, makes
+these tools available to AI assistants.
 
 ## CorleoneInverse
 
@@ -18,6 +19,13 @@ the [first fit](@ref inverse_index) or the
 estimation. It optimizes controls and measurement schedules to maximize the Fisher
 information of chosen parameters. Start with the [overview](@ref oed_overview) or the
 [Lotka–Volterra design tutorial](@ref lotka_oed).
+
+## CorleoneMCP
+
+[CorleoneMCP](@ref mcp) is a Model Context Protocol server that exposes simulation,
+optimal control, parameter estimation and experimental design as tools for AI
+assistants. Users describe a model by its equations, and the assistant sets up and
+solves the problem.
 
 ## Running the sublibrary examples
 

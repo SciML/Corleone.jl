@@ -18,6 +18,8 @@ chooses the values.
 - **Optimal experimental design** with [CorleoneOED](lib/CorleoneOED)
 - **Universal differential equations** with Lux neural networks
 - **ModelingToolkit** models, sparse derivatives, and threaded or distributed shooting
+- **AI assistants** through the Model Context Protocol server
+  [CorleoneMCP](lib/CorleoneMCP)
 
 ## Installation
 

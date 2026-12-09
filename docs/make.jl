@@ -102,6 +102,7 @@ makedocs(
                 "API reference" => "oed/api.md",
                 "References and attribution" => "oed/references.md",
             ],
+            "CorleoneMCP" => "mcp.md",
         ],
         "References" => "references.md",
         "API reference" => [
