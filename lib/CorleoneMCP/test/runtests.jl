@@ -18,8 +18,11 @@ withenv("GROUP" => GROUP) do
             @safetestset "Protocol" begin
                 include("core/protocol.jl")
             end
-            return @safetestset "Tools" begin
+            @safetestset "Tools" begin
                 include("core/tools.jl")
+            end
+            return @safetestset "Lotka–Volterra example" begin
+                include("core/lotka_volterra.jl")
             end
         end,
         qa = (; env = joinpath(@__DIR__, "qa"), body = joinpath(@__DIR__, "qa", "qa.jl")),

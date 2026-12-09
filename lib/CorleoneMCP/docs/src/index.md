@@ -138,6 +138,10 @@ After a fit, `estimate_parameters` warns when parameters are strongly correlated
 determined. `design_experiment` then proposes sampling times for a more informative follow-up
 experiment.
 
+The [Lotka–Volterra example](lotka_volterra.md) follows a whole session: simulating a
+prey–predator model, fitting it to survey counts, designing the next survey and scheduling
+fishing.
+
 ## Limitations
 
 - Controls are piecewise constant on a fixed grid, and the final time is fixed.

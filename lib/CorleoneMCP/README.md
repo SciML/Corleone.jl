@@ -87,7 +87,9 @@ Models are JSON objects of states, parameters, optional definitions, equations a
 }
 ```
 
-The [manual page](../../docs/src/mcp.md) describes models, expressions and every tool.
+The [manual page](docs/src/index.md) describes models, expressions and every tool, and the
+[Lotka–Volterra example](docs/src/lotka_volterra.md) walks through simulation, fitting, experimental
+design and optimal control in one session.
 
 ## Safety and performance
 
