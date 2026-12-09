@@ -227,7 +227,8 @@ end
 
 function to_point(ex::Real, ::ExpressionScope, what::AbstractString)
     (ex isa Bool || !isfinite(ex)) && input_error("$(what) contains the invalid number $(ex).")
-    return Float64(ex)
+    # Keep machine integers, so that x^2 stays an integer power as in dynamic expressions.
+    return ex isa Integer && typemin(Int) <= ex <= typemax(Int) ? Int(ex) : Float64(ex)
 end
 
 function to_point(ex::Expr, scope::ExpressionScope, what::AbstractString)

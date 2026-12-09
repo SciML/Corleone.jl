@@ -23,7 +23,7 @@ using CorleoneOED: ACriterion, DCriterion, DiscreteMeasurement, ECriterion, OEDL
 using ForwardDiff: ForwardDiff
 using Ipopt: Ipopt
 using JSON: JSON
-using LinearAlgebra: Symmetric, det, diag, eigvals
+using LinearAlgebra: LAPACKException, SingularException, Symmetric, det, diag, eigvals
 using LuxCore: LuxCore
 using NonlinearSolve: LevenbergMarquardt, NonlinearLeastSquaresProblem
 using Optimization: OptimizationProblem, solve

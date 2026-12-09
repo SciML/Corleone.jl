@@ -144,6 +144,12 @@ end
     )
     result = call("estimate_parameters", (; model = product, estimate = (; a = (; lower = 0.1, upper = 10), b = (; lower = 0.1, upper = 10)), experiments = [experiment]))
     @test !isempty(result["warnings"])
+    # A parameter without effect makes the Gauss-Newton matrix exactly singular.
+    unused = merge(decay, Dict("parameters" => Dict("k" => 1.0, "unused" => 1.0)))
+    result = call("estimate_parameters", (; model = unused, estimate = (; k = (; lower = 0), unused = (; lower = 0)), experiments = [experiment]))
+    @test result["estimates"]["k"]["value"] ≈ 1.3 rtol = 1.0e-2
+    @test isnothing(result["estimates"]["unused"]["std_error"])
+    @test occursin("do not determine all of k, unused together", only(result["warnings"]))
 
     @test occursin(
         "for every observation or for none", call_error(

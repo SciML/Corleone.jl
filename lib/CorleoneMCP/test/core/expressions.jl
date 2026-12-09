@@ -25,7 +25,8 @@ point(source) = point_expression(source, scope, "test")
 end
 
 @testset "Point expressions" begin
-    @test point("(x(tf) - 1)^2") == :((x(10.0) - 1.0)^2)
+    @test point("(x(tf) - 1)^2") == :((x(10.0) - 1)^2)
+    @test point("10^-1 * x(tf)") == :(10^-1 * x(10.0))
     @test point("x(tf/2) + k(0)") == :(x(5.0) + k(0.0))
     # Definitions are read at a time by substituting the time into each name.
     @test point("r(2.5)") == :(k(2.5) * x(2.5))

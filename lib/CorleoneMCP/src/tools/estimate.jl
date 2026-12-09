@@ -162,7 +162,7 @@ function run_estimate_parameters(request::AbstractDict)
     max_iterations = getfield_or(request, "max_iterations", 200)
     max_iterations isa Integer && max_iterations > 0 || input_error("max_iterations must be a positive integer.")
     fit = solve(NonlinearLeastSquaresProblem(dynamic), LevenbergMarquardt(); maxiters = max_iterations, abstol = 1.0e-10, reltol = 1.0e-10)
-    estimate = ParameterEstimate(dynamic, fit.u; α = 1 - level)
+    estimate = parameter_statistics(dynamic, fit; α = 1 - level)
     labels = packed_labels(layer, ps, st, unknowns, model)
 
     sd = estimate.std_errors
@@ -191,6 +191,26 @@ function run_estimate_parameters(request::AbstractDict)
         warnings = estimation_warnings(names, estimate, correlation, labels),
         fit = [experiment_fit(fitted, e) for e in experiments],
     )
+end
+
+"""
+    parameter_statistics(dynamic, fit; α)
+
+Standard errors, covariance and confidence intervals of a least-squares fit. When the
+parameters are not identifiable, the Gauss-Newton matrix is singular and its numerical
+inverse can have a negative diagonal; the statistics are then reported as unbounded.
+"""
+function parameter_statistics(dynamic, fit; α)
+    try
+        return ParameterEstimate(dynamic, fit.u; α)
+    catch err
+        err isa Union{DomainError, SingularException, LAPACKException} || rethrow()
+        n = length(fit.u)
+        return (;
+            x = fit.u, std_errors = fill(Inf, n), covariance = fill(NaN, n, n),
+            confidence_intervals = fill((-Inf, Inf), n), rss = sum(abs2, fit.resid), dof = length(fit.resid) - n,
+        )
+    end
 end
 
 function refit_model(model::ModelSpec, labels::Vector{Unknown}, x)
@@ -223,10 +243,15 @@ end
 
 function estimation_warnings(names, estimate, correlation, labels)
     warnings = String[]
+    singular = length(names) > 1 && !any(isfinite, estimate.std_errors)
+    singular && push!(
+        warnings,
+        "The data do not determine all of $(join(names, ", ")) together: some combination of them has no effect on the fit, so no standard errors are available. Estimate fewer parameters, fix some to known values, or add measurements; design_experiment can suggest informative ones."
+    )
     for (i, name) in enumerate(names)
         sd = estimate.std_errors[i]
         if !isfinite(sd)
-            push!(warnings, "$(name) is not identifiable from these data (infinite standard error).")
+            singular || push!(warnings, "$(name) is not identifiable from these data (infinite standard error).")
         elseif sd > abs(estimate.x[i])
             push!(warnings, "$(name) is poorly determined: its standard error exceeds its value.")
         end

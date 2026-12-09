@@ -25,6 +25,11 @@ RuntimeGeneratedFunctions = "7e49a35a-f44a-4d26-94aa-eba1b4ca6b47"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 SymbolicIndexingInterface = "2efcf032-c050-4f8e-a9bb-153293bab1f5"
 
+[weakdeps]
+# CorleoneInverse requires OptimizationBase >= 5.10.1 when it is loaded, which it always is
+# here; state the floor so downgrade tests resolve it.
+OptimizationBase = "bca83a33-5cc9-4baa-983d-23429ab6bcbb"
+
 [sources]
 Corleone = {path = "../.."}
 CorleoneInverse = {path = "../CorleoneInverse"}
@@ -43,6 +48,7 @@ LinearAlgebra = "1"
 LuxCore = "1.4"
 NonlinearSolve = "4"
 Optimization = "5"
+OptimizationBase = "5.10.1"
 OptimizationMOI = "1.4.1"
 OrdinaryDiffEqRosenbrock = "2"
 OrdinaryDiffEqTsit5 = "2"
