@@ -368,13 +368,25 @@ function optimization_constraints!(res, prob::CorleoneDynamicOptProblem, ps = pr
     length(res) == length(prob.lcons) || throw(DimensionMismatch("Expected $(length(prob.lcons)) constraint entries, got $(length(res))."))
     traj = optimization_trajectory(prob, ps, st)
     evaluation = evaluation_parameters(prob.layer, ps, st)
-    index = firstindex(res)
+    # Start at 1 rather than `firstindex(res)`, and write out-of-place results element by
+    # element: Zygote's mutation `Buffer` (the output OptimizationBase's Zygote backend
+    # passes) supports `setindex!` but neither `firstindex` nor `view`.
+    index = 1
     for c in prob.constraints
-        c(view(res, index:(index + length(c) - 1)), traj; evaluation)
-        index += length(c)
+        index = write_constraint!(res, index, c, traj, evaluation)
     end
-    optimization_matching!(view(res, index:lastindex(res)), prob.layer, traj)
+    write_values!(res, index, optimization_matching(prob.layer, traj))
     return res
+end
+
+# In-place user callbacks fill their own slice of `res`, which needs a view; every other
+# constraint returns its values.
+write_constraint!(res, index, c::PreparedTrajectoryConstraint{F, false}, traj, evaluation) where {F} =
+    write_values!(res, index, c(traj; evaluation))
+function write_constraint!(res, index, c, traj, evaluation)
+    stop = index + length(c) - 1
+    c(view(res, index:stop), traj; evaluation)
+    return stop + 1
 end
 
 # Callback-based layers can specialize these hooks without duplicating optimizer

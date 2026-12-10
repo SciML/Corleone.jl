@@ -42,6 +42,10 @@ source = "examples/lotka_dae/main.jl"
 name = "lotka_volterra_fishing_dae"
 
 [[tutorials]]
+source = "examples/reactor_dae/main.jl"
+name = "batch_reactor_dae"
+
+[[tutorials]]
 source = "examples/lotka_multistage/main.jl"
 name = "multistage_lotka_volterra"
 

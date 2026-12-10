@@ -354,7 +354,8 @@ from the ChainRules differentiation path.
 Validation covers numerical gradients on **fixed time grids**. It does not
 establish gradients with respect to event times, control-knot positions, or
 changes in grid topology. The full-solver matrix covers ODEs; it does not establish
-DAE, SDE, GPU, or higher-order derivative support.
+SDE, GPU, or higher-order derivative support. DAE support is limited to the serial
+`DAEProblem` cases listed in the main page (ForwardDiff and Zygote with BDF solvers).
 
 ### Preserving metadata for array-returning solve rules
 
@@ -362,7 +363,8 @@ Actual saved times cannot generally be reconstructed from the outer control grid
 or segment boundaries. `saveat`, callbacks, and other saving settings can affect
 the samples saved by the solver. Internal `tstops` affect integration and need
 not each appear as a saved sample. States and timestamps must correspond to the
-same actual solve. DAE derivative values may need preserving as well.
+same actual solve. DAE derivative values are preserved separately: the segment solve
+returns the integrator's final `du`, because BDF solutions do not save it.
 
 If support for the default ReverseDiff sensitivity path becomes necessary, the
 adapter belongs at the segment-solve boundary. It should perform one primal

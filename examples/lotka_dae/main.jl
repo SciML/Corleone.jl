@@ -16,13 +16,14 @@
 
 # Corleone defines the shooting layer and the optimization model. The other
 # packages provide layer initialization (`LuxCore`, `Random`), DAE integration
-# (`OrdinaryDiffEqRosenbrock`), optimization (`Optimization`, `OptimizationMOI`,
+# (`OrdinaryDiffEqRosenbrock`, `OrdinaryDiffEqBDF`), optimization (`Optimization`, `OptimizationMOI`,
 # `Ipopt`, `ComponentArrays`), derivatives (`ForwardDiff`) and plots (`CairoMakie`).
 using Corleone
 
 using LuxCore
 using Random
 using OrdinaryDiffEqRosenbrock
+using OrdinaryDiffEqBDF
 using SymbolicIndexingInterface
 using Optimization
 using OptimizationMOI
@@ -140,4 +141,53 @@ trajectoryplot(optsol)
             dynprob, optimized_parameters, opt.p
         )
     ),
+)
+
+# ## The same problem as a true `DAEProblem`
+
+# The mass-matrix form above is the fast path. Corleone also shoots true
+# index-1 `DAEProblem`s in implicit residual form `F(du, u, p, t) = 0`, solved with
+# a BDF method. Each segment hands its final derivative to the next one, so the
+# skipped initialization and the lifted algebraic states work unchanged.
+function lotka_dae_residual(res, du, u, p, t)
+    x, y, z, w, cost = u
+    v, c₁, c₂ = p
+    res[1] = du[1] - x * z
+    res[2] = du[2] - y * w
+    res[3] = z - (1.0 - y - c₁ * v)
+    res[4] = w - (-1.0 + x - c₂ * v)
+    res[5] = du[5] - ((x - 1.0)^2 + (y - 1.0)^2)
+    return nothing
+end
+
+# `du0` is consistent with `u0` and the initial control; the algebraic components
+# of `differential_vars` are `false`.
+du0 = [u0[1] * u0[3], u0[2] * u0[4], 0.0, 0.0, (u0[1] - 1.0)^2 + (u0[2] - 1.0)^2]
+dae_prob = DAEProblem(
+    lotka_dae_residual, du0, u0, tspan, p0;
+    differential_vars = [true, true, false, false, true],
+    abstol = 1.0e-9, reltol = 1.0e-9, initializealg = SciMLBase.NoInit()
+);
+dae_layer = ShootingLayer(
+    dae_prob, DFBDF(), control, catch_coefficients, algebraic_initial_conditions...;
+    controls = [1], quadratures = [5]
+);
+
+# The layer has the same parameters as before, so the optimized values from the
+# mass-matrix solve can be evaluated directly. Both forms agree on the cost, and
+# the ForwardDiff gradients of the terminal cost agree as well. The reverse-mode
+# `Zygote` gradient also works for the DAE form when SciMLSensitivity is loaded.
+_, dae_state = LuxCore.setup(Random.default_rng(), dae_layer)
+function terminal_cost(layer, state, q)
+    trajectory, _ = layer(nothing, reconstruct(q), state)
+    return last(trajectory.u)[5]
+end
+q_opt = uopt.u
+dae_cost = terminal_cost(dae_layer, dae_state, q_opt)
+gradient_mass_matrix = ForwardDiff.gradient(q -> terminal_cost(layer, opt.p, q), q_opt)
+gradient_dae = ForwardDiff.gradient(q -> terminal_cost(dae_layer, dae_state, q), q_opt)
+(;
+    dae_cost,
+    cost_difference = abs(dae_cost - uopt.objective),
+    gradient_difference = maximum(abs, gradient_dae - gradient_mass_matrix),
 )
