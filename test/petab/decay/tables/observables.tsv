@@ -1,0 +1,2 @@
+observableId	observableFormula	noiseFormula
+obs_A	scale * A	sd

@@ -1,0 +1,4 @@
+parameterId	lowerBound	upperBound	nominalValue	estimate	priorDistribution	priorParameters
+k	0.01	10	0.5	true	normal	0.5;0.2
+scale	0.1	10	2	true		
+sd			0.1	false		

@@ -28,8 +28,11 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
 - Add PEtab v2 table readers in `Corleone.PEtabFormat` for observables,
   measurements, conditions, experiments, parameters with priors, and mappings,
   and `measurement_experiments` to group measurements into `Experiment`s. With CSV
-  and YAML loaded, `read_problem` reads a problem file and its tables. Model
-  import and conditions follow separately.
+  and YAML loaded, `read_problem` reads a problem file and its tables.
+- Add `Corleone.PEtabFormat.load_model`, which imports SBML models with
+  SBMLImporter and ModelingToolkit, and `assemble`, which turns a PEtab problem
+  into `Experiments` with estimated parameters, priors, initial states, state
+  resets, and parameter switches from its conditions.
 
 ## CorleoneInverse 0.1.2
 

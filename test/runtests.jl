@@ -110,6 +110,9 @@ else
             @safetestset "PEtab tables" begin
                 include("core/petab_tables.jl")
             end
+            @safetestset "PEtab assembly" begin
+                include("core/petab_assemble.jl")
+            end
             @safetestset "Trajectory" begin
                 include("core/trajectory.jl")
             end
@@ -146,7 +149,8 @@ else
             "PEtab" => (;
                 env = joinpath(@__DIR__, "petab"),
                 body = function ()
-                    return @safetestset "PEtab problem files" include("petab/petab.jl")
+                    @safetestset "PEtab problem files" include("petab/petab.jl")
+                    return @safetestset "PEtab SBML models" include("petab/sbml.jl")
                 end,
             ),
             "Distributed" => (;

@@ -12,6 +12,8 @@ The module is not exported; use qualified names such as
 module PEtabFormat
 
 import ..Corleone
+import SciMLBase
+import SymbolicIndexingInterface
 using SciMLPublic: @public
 
 @public FormulaParser, PEtabMath, JuliaMath, parse_formula, parse_expression
@@ -19,7 +21,7 @@ using SciMLPublic: @public
 @public PEtabObservable, PEtabMeasurement, PEtabCondition, PEtabPeriod, PEtabExperiment, PEtabPrior, PEtabParameter
 @public PEtabModelFile, PEtabProblem, read_observables, read_measurements, read_conditions, read_experiments
 @public read_parameters, read_mapping, read_problem, observation, parameter_priors, prior_density, distribution_prior
-@public measurement_experiments
+@public measurement_experiments, load_model, assemble, model_identifier, model_names
 
 const RESERVED = ("true", "false", "inf", "time", "nan")
 const NUMBER = r"^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?$"
@@ -517,5 +519,6 @@ function noise_expression(σ, kind, name)
 end
 
 include("tables.jl")
+include("assemble.jl")
 
 end
