@@ -26,8 +26,8 @@ optional_id(x, table, column, row) = blank(x) ? nothing : id_cell(x, table, colu
 function number_cell(x, table, column, row; infinite = ())
     x isa Real && !(x isa Bool) && (isfinite(x) || x in infinite) && return Float64(x)
     value = text(x)
-    value == "inf" && Inf in infinite && return Inf
-    value == "-inf" && -Inf in infinite && return -Inf
+    lowercase(value) == "inf" && Inf in infinite && return Inf
+    lowercase(value) == "-inf" && -Inf in infinite && return -Inf
     occursin(NUMBER, value) && return parse(Float64, value)
     occursin(r"^[-+]", value) && occursin(NUMBER, value[2:end]) && return parse(Float64, value)
     return cell_error(table, column, row, "`$x` is not a number$(isempty(infinite) ? "" : " or $(join(map(i -> i > 0 ? "inf" : "-inf", infinite), " or "))").")
@@ -262,7 +262,8 @@ const PRIOR_ARITY = Dict(
     PEtabParameter
 
 One row of a PEtab parameter table. Unset bounds are infinite and an unset
-nominal value is `NaN`.
+nominal value is `NaN`. `array` marks the nominal value `array` of PEtab SciML,
+whose values come from array files; its `nominal` is `NaN`.
 """
 struct PEtabParameter
     id::Symbol
@@ -272,7 +273,10 @@ struct PEtabParameter
     nominal::Float64
     estimate::Bool
     prior::Union{Nothing, PEtabPrior}
+    array::Bool
 end
+PEtabParameter(id, name, lower, upper, nominal, estimate, prior) =
+    PEtabParameter(id, name, lower, upper, nominal, estimate, prior, false)
 
 function estimate_cell(x, table, row)
     x isa Bool && return x
@@ -301,12 +305,13 @@ function read_parameters(columns::NamedTuple)
         estimate = estimate_cell(estimates[row], table, row)
         bound(values, name, default) = blank(cell(values, row)) ? default : number_cell(cell(values, row), table, name, row; infinite = (-Inf, Inf))
         lower, upper = bound(lowers, :lowerBound, -Inf), bound(uppers, :upperBound, Inf)
-        nominal = bound(nominals, :nominalValue, NaN)
+        array = !blank(cell(nominals, row)) && text(cell(nominals, row)) == "array"
+        nominal = array ? NaN : bound(nominals, :nominalValue, NaN)
         if estimate
             !blank(cell(lowers, row)) && !blank(cell(uppers, row)) || cell_error(table, :lowerBound, row, "estimated parameters need lowerBound and upperBound.")
             lower <= upper || cell_error(table, :lowerBound, row, "lowerBound exceeds upperBound.")
         else
-            isnan(nominal) && cell_error(table, :nominalValue, row, "fixed parameters need a nominal value.")
+            isnan(nominal) && !array && cell_error(table, :nominalValue, row, "fixed parameters need a nominal value.")
         end
         prior = nothing
         if !blank(cell(priors, row))
@@ -318,7 +323,7 @@ function read_parameters(columns::NamedTuple)
             # Priors of fixed parameters are ignored.
             estimate && (prior = PEtabPrior(kind, values))
         end
-        PEtabParameter(id, text(cell(names, row)), lower, upper, nominal, estimate, prior)
+        PEtabParameter(id, text(cell(names, row)), lower, upper, nominal, estimate, prior, array)
     end
     unique_ids(map(p -> p.id, parameters), table, :parameterId)
     return parameters
@@ -413,7 +418,8 @@ end
     PEtabProblem
 
 The tables of a PEtab v2 problem, as read by [`read_problem`](@ref). Models are
-keyed by model ID.
+keyed by model ID. `sciml` holds the networks, hybridizations, and arrays of the
+PEtab SciML extension, or `nothing`.
 """
 Base.@kwdef struct PEtabProblem
     id::Union{Nothing, Symbol} = nothing
@@ -426,6 +432,7 @@ Base.@kwdef struct PEtabProblem
     experiments::Vector{PEtabExperiment} = PEtabExperiment[]
     mapping::Dict{Symbol, String} = Dict{Symbol, String}()
     extensions::Dict{String, Any} = Dict{String, Any}()
+    sciml::Union{Nothing, PEtabSciML} = nothing
 end
 
 """

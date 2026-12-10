@@ -12,6 +12,8 @@ The module is not exported; use qualified names such as
 module PEtabFormat
 
 import ..Corleone
+import LuxCore
+import Random
 import SciMLBase
 import SymbolicIndexingInterface
 using SciMLPublic: @public
@@ -23,6 +25,7 @@ using SciMLPublic: @public
 @public read_parameters, read_mapping, read_problem, observation, parameter_priors, prior_density, distribution_prior
 @public measurement_experiments, import_model, load_model, assemble, model_identifier, model_names, petab_ode
 @public network_model, load_network, network_parameters, read_arrays
+@public PEtabNetworkModel, PEtabArrayValue, PEtabSciML, read_hybridization, NetworkCall
 
 const RESERVED = ("true", "false", "inf", "time", "nan")
 const NUMBER = r"^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?$"
@@ -519,8 +522,9 @@ function noise_expression(σ, kind, name)
     return Expr(:->, name, closed(Expr(:call, GlobalRef(Corleone, nameof(density)), name, σ, log)))
 end
 
+include("sciml.jl")
 include("tables.jl")
 include("assemble.jl")
-include("sciml.jl")
+include("hybrid.jl")
 
 end

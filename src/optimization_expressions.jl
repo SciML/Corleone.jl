@@ -194,6 +194,10 @@ function replace_expression_samples(expr::Expr, indices, times, input)
     end
     # Keyword argument names are not signal values either.
     expr.head === :kw && return Expr(:kw, first(expr.args), replace_expression_samples(last(expr.args), indices, times, input))
+    if expr.head === :call && first(expr.args) isa ParameterFunction
+        args = map(x -> replace_expression_samples(x, indices, times, input), expr.args[2:end])
+        return parameter_function_call(first(expr.args), Expr(:., input, QuoteNode(:parameters)), args)
+    end
     # Function names are not signal values. Preserve ordinary Julia calls, while
     # replacing their arguments; other expression heads retain their Julia meaning.
     args = expr.head === :call ?
@@ -247,6 +251,9 @@ function collect_expression_dependencies!(dependencies, expr, indices, times)
         if expr.head === :call && first(expr.args) isa Symbol && haskey(indices, first(expr.args))
             push!(dependencies, (indices[first(expr.args)]..., convert(eltype(times), expression_time(expr.args[2]))))
         else
+            if expr.head === :call && first(expr.args) isa ParameterFunction
+                foreach(i -> push!(dependencies, (:parameters, i, nothing)), parameter_dependencies(first(expr.args)))
+            end
             args = expr.head === :call ? expr.args[2:end] : expr.args
             foreach(arg -> collect_expression_dependencies!(dependencies, arg, indices, times), args)
         end
@@ -346,7 +353,12 @@ function compile_observation_expression(expression, sys, times, layer, eval_modu
 end
 @non_differentiable compile_observation_expression(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
+contains_parameter_function(x) = x isa ParameterFunction
+contains_parameter_function(expr::Expr) = any(contains_parameter_function, expr.args)
+
 function compile_trajectory_expression(expr::Union{Expr, Symbol}, indices, times, eval_module, evaluator)
+    contains_parameter_function(expr) &&
+        throw(ArgumentError("Trajectory expressions cannot call a ParameterFunction; use it in observations or assignments."))
     input = EXPRESSION_SAMPLES_ARGUMENT
     # Source locations would otherwise distinguish identical expressions.
     body = Base.remove_linenums!(replace_expression_samples(expr, indices, times, input))
