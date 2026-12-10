@@ -111,6 +111,31 @@ negative_log_likelihood
 Corleone.least_squares_noise
 ```
 
+### PEtab format
+
+`Corleone.PEtabFormat` parses PEtab v2 identifiers, lists, and math expressions
+without additional dependencies. Observable and noise formulas become observation
+expressions and noise maps. Formula text goes through a parser: PEtab math, a safe
+subset of Julia, or any callable. Parsed formulas are closed: they may only read
+model names, so text from files cannot reach globals or run arbitrary code.
+
+```@docs
+Corleone.PEtabFormat
+Corleone.PEtabFormat.FormulaParser
+Corleone.PEtabFormat.PEtabMath
+Corleone.PEtabFormat.JuliaMath
+Corleone.PEtabFormat.parse_formula
+Corleone.closed_formula
+Corleone.PEtabFormat.parse_expression
+Corleone.PEtabFormat.observable_formula
+Corleone.PEtabFormat.noise_model
+Corleone.PEtabFormat.is_petab_id
+Corleone.PEtabFormat.petab_id
+Corleone.PEtabFormat.parse_list
+Corleone.PEtabFormat.parse_parameter_value
+Corleone.PEtabFormat.substitute
+```
+
 ## Symbolic bookkeeping
 
 ```@docs

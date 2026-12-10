@@ -1,7 +1,7 @@
 module CorleoneTablesExtension
 
 import Corleone
-using Corleone: Experiment, Trajectory, Observation
+using Corleone: Experiment, Trajectory, Observation, PEtabFormat
 import Tables
 import SymbolicIndexingInterface: variable_symbols, symbolic_container, variable_index
 
@@ -57,7 +57,13 @@ function measurement_columns(table)
     return columns
 end
 
-function Corleone.experiments_from_table(table; observables = nothing, initial_states = nothing)
+# Text selectors are formulas read with `parser`; code-defined selectors pass through.
+selector_formula(selector, parser, time) = selector
+selector_formula(selector::AbstractString, parser, time) = PEtabFormat.observable_formula(selector; parser, time)
+
+function Corleone.experiments_from_table(
+        table; observables = nothing, initial_states = nothing, parser = PEtabFormat.PEtabMath(), time::Symbol = :t
+    )
     columns = measurement_columns(table)
     all(t -> t isa Real && isfinite(t), columns.time) ||
         throw(ArgumentError("Measurement times must be finite real numbers; steady-state measurements are unsupported."))
@@ -75,7 +81,8 @@ function Corleone.experiments_from_table(table; observables = nothing, initial_s
     for (id, rows) in grouped(ids)
         observations = Observation[]
         for (observable_id, observable_rows) in grouped(observable_ids, rows)
-            selector = isnothing(observables) ? Symbol(observable_id) : lookup(observables, observable_id)
+            selector = isnothing(observables) ? Symbol(observable_id) :
+                selector_formula(lookup(observables, observable_id), parser, time)
             # Put the nth measurement at each time into lane n. Each lane has
             # unique sorted times while all replicates remain in the objective.
             counts = Dict{eltype(times), Int}()

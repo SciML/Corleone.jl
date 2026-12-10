@@ -129,6 +129,15 @@ data = experiments_from_table(measurements;
 batch = Experiments(shooting, data) # shooting is your existing ShootingLayer
 ```
 
+Observable mappings may also hold formula text, such as `Dict("x" => "scale * u")`.
+Text is read as [PEtab math](https://petab.readthedocs.io/en/latest/v2/documentation_data_format.html)
+by default, where `time` is the independent variable (`time = :t` names it). Pass
+`parser = Corleone.PEtabFormat.JuliaMath()` for Julia syntax restricted to
+arithmetic and elementary functions, or any function from text to a Julia
+expression. Parsed formulas may only use the model's states, parameters, and
+independent variable; any other name is an error, so formulas read from files
+cannot run arbitrary code.
+
 Experiment IDs become named tuple keys in first-appearance order. IDs must be
 nonempty strings or symbols. Without `observables`, observable IDs become state
 symbols (such as `"u₁"`); mappings can instead provide state indices, state
