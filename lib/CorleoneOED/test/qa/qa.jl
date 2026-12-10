@@ -66,6 +66,11 @@ run_qa(
                 :get_timestops, :is_tunable, :parameter_values_at_time,
                 :optimization_schedule, :optimization_matching, :optimization_matching!,
                 :parameter_bound_tree, :constraint_bound_entries,
+                # The static layer pins ForwardDiff's chunk size (needed for inference)
+                # and differentiates inputs with `gradient`; neither is declared public.
+                :Chunk, :JacobianConfig, :gradient,
+                # Optimization-bridge hook specialized for the static trajectory.
+                :optimization_times,
             ),
         ),
     ),
