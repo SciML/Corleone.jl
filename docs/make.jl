@@ -47,6 +47,7 @@ makedocs(
                 "Path and terminal constraints" => "examples/lotka_volterra_path_constraints.md",
                 "Minimal-time problem" => "examples/minimal_time_lotka_volterra.md",
                 "Fishing as an index-1 DAE" => "examples/lotka_volterra_fishing_dae.md",
+                "Batch reactor as an implicit DAE" => "examples/batch_reactor_dae.md",
                 "ModelingToolkit integration" => "examples/modelingtoolkit_integration.md",
                 "LTI control with unknown coefficients" => "examples/lti_control_with_unknown_coefficients.md",
                 "Two-stage chemical reactor" => "examples/optimal_control_of_a_two_stage_reactor_system.md",

@@ -119,13 +119,17 @@ primal solve time; a segment with other scalar types (for example AD duals after
 
 Reverse mode treats the carried derivative as a startup guess without a gradient. For
 a consistent index-1 DAE the solution depends on `(u0, p)` only, so the segment
-pullback differentiates with respect to `u0` and `p` through SciMLSensitivity's DAE
-adjoint, which also does not differentiate `du0`. Load SciMLSensitivity for Zygote.
-Each segment is differentiated separately, so the cost per gradient does not grow
-with the number of controls the way chunked forward mode does. On the Lotka fishing
-DAE with 120 controls and `DFBDF()` at `abstol = reltol = 1e-9`, one gradient takes
-about 60 ms with Zygote and about 145 ms with ForwardDiff. Through the optimization
-facade, use `AutoZygote()` with the default in-place constraints.
+pullback differentiates with respect to `u0` and `p` and never with respect to `du0`.
+With ForwardDiff loaded and plain vector states and parameters, the pullback is a
+matrix-vector product with the segment's dense Jacobian, obtained from one
+forward-mode solve per segment, for any number of states and parameters. Other
+parameter types fall back to SciMLSensitivity's DAE adjoint (load SciMLSensitivity for
+Zygote), which cannot differentiate BDF DAE segments with more than 100 inputs. Each
+segment is differentiated separately, so the cost per gradient does not grow with the number of controls the way
+chunked forward mode does. On the Lotka fishing DAE with 120 controls and `DFBDF()` at
+`abstol = reltol = 1e-9`, one gradient takes about 33 ms with Zygote and about 120 ms
+with ForwardDiff. Through the optimization facade, use `AutoZygote()` with the default
+in-place constraints.
 
 ### Optimizing with BDF solvers
 

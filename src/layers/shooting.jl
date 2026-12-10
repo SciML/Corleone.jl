@@ -345,6 +345,28 @@ function ChainRulesCore.rrule(
         carry, prob, alg, u0, du0, p, tspan, save_options
     )
     result = solve_dae_segment(carry, prob, alg, u0, du0, p, tspan, save_options)
+    pullback = segment_pullback(
+        dense_segment_jacobian(u0, p), config, result, prob, alg, u0, du0, p, tspan, save_options
+    )
+    return result, pullback
+end
+
+# Segments with at most this many inputs (states plus parameters) are differentiated by
+# a dense forward-mode Jacobian when ForwardDiff is loaded (see
+# `CorleoneForwardDiffExtension`). There is no limit by default: the generic route
+# cannot differentiate BDF DAE segments with more than 100 inputs, because
+# SciMLSensitivity then defaults to `ReverseDiffAdjoint`, and the solver's Newton
+# cache does not accept ReverseDiff-tracked values. The dense Jacobian still works
+# there and only costs more forward-mode chunks.
+const DENSE_SEGMENT_JACOBIAN_MAX = Ref(typemax(Int))
+
+# Whether a segment's pullback is a dense Jacobian: the extension overrides this for
+# plain vectors, so the default is the generic route.
+dense_segment_jacobian(u0, p) = Val(false)
+
+function segment_pullback(
+        ::Val{false}, config, result, prob, alg, u0, du0, p, tspan, save_options
+    )
     function solve_dae_segment_pullback(Δ)
         Δsol = Δ isa AbstractZero ? Δ : Δ[1]
         Δsol isa AbstractZero && return ntuple(_ -> NoTangent(), 9)
@@ -355,7 +377,7 @@ function ChainRulesCore.rrule(
         # Arguments of `solve_u0_p`: (f, segment, alg, u0, p, save_options).
         return NoTangent(), NoTangent(), NoTangent(), NoTangent(), Δ_[4], NoTangent(), Δ_[5], NoTangent(), NoTangent()
     end
-    return result, solve_dae_segment_pullback
+    return solve_dae_segment_pullback
 end
 
 solve_u0_p(segment, alg, u0, p, save_options) =
