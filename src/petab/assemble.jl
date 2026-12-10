@@ -79,12 +79,13 @@ end
 
 """
     assemble(problem::PEtabProblem; model = nothing)
-    assemble(problem::PEtabProblem, ode; model = nothing, initial_values = Dict())
+    assemble(problem::PEtabProblem, ode; model = nothing, initial_values = Dict(), events = ())
 
 Translate a PEtab problem into Corleone objects. The first form imports the model
 with [`import_model`](@ref). The second uses `ode`, an `ODEProblem` whose states
-and parameters carry the model's identifiers, and `initial_values`, formulas of
-initial values such as SBML initial assignments. Returns a named tuple with
+and parameters carry the model's identifiers, `initial_values`, formulas of
+initial values such as SBML initial assignments, and `events`, time events as
+from [`import_model`](@ref). Returns a named tuple with
 
 - `problem`: `ode` with states and parameters named by PEtab identifiers, the time
   span of the experiments, and the PEtab parameters that conditions and initial
@@ -104,13 +105,20 @@ evaluated after the changes of the first period, and parameter-table values take
 precedence over initial values of parameters. A first period at time `-inf`
 pre-equilibrates: its changes apply, the model is integrated to steady state, and the
 next period starts from there. Every experiment must start at the same time.
+
+A time event fires when time reaches its threshold, a number or a parameter that is
+neither estimated nor changed by conditions. A threshold at or before the start fires
+at the start unless the trigger is initially true. Events assign states after the
+condition changes of the same time, one event after another in model order, and are
+not supported with pre-equilibration.
 """
 function assemble(problem::PEtabProblem; model = nothing, kwargs...)
     imported = import_model(problem; model)
-    return assemble(problem, imported.problem; model, imported.initial_values, kwargs...)
+    events = hasproperty(imported, :events) ? imported.events : ()
+    return assemble(problem, imported.problem; model, imported.initial_values, events, kwargs...)
 end
 
-function assemble(problem::PEtabProblem, ode; model = nothing, initial_values = Dict{Symbol, Any}())
+function assemble(problem::PEtabProblem, ode; model = nothing, initial_values = Dict{Symbol, Any}(), events = ())
     names = model_names(ode)
     states, parameters = Set(names.states), Set(names.parameters)
     # Mapping table entries name model entities by other PEtab IDs.
@@ -160,6 +168,9 @@ function assemble(problem::PEtabProblem, ode; model = nothing, initial_values = 
         union!(read, formula_names(rename(value)))
     end
     foreach(formula -> union!(read, formula_names(formula)), values(initials))
+    for event in events, (_, formula) in event.assignments
+        union!(read, formula_names(rename(formula)))
+    end
     extras = sort!([id for id in read if haskey(tables.parameters, id) && !(id in parameters)])
     extended = petab_ode(ode, extras, [tables.parameters[id].nominal for id in extras])
 
@@ -180,22 +191,58 @@ function assemble(problem::PEtabProblem, ode; model = nothing, initial_values = 
         haskey(tables.parameters, id) || push!(shared, Corleone.Constant(id; kind = Val(:parameter)) => nothing)
     end
 
-    specs = map(collect(keys(data))) do id
-        schedule = experiment_assignments(id, periods(id), tables.conditions, initials, t0, states, model_id, rename)
-        id => (; observations = data[id], assignments = schedule)
-    end
     final = maximum(
         vcat(
             [maximum(o.t) for experiment in values(data) for o in experiment.observations],
             [period.time for id in keys(data) for period in periods(id)],
         )
     )
+    # Events after the last measurement or change cannot affect the likelihood.
+    fired = filter(e -> first(e) <= final, fired_events(events, ode, tables.parameters, targets, states, t0, model_id, rename))
+    specs = map(collect(keys(data))) do id
+        schedule = experiment_assignments(id, periods(id), tables.conditions, initials, t0, states, model_id, rename)
+        isempty(fired) || any(period -> period.time == -Inf, periods(id)) &&
+            throw(ArgumentError("Experiment $id pre-equilibrates, which is not supported with events."))
+        # Events follow the condition changes of the same time.
+        append!(schedule, fired)
+        id => (; observations = data[id], assignments = schedule)
+    end
     # Changes at the last time need a following segment to apply, and measurements
     # only at the start still need a time span to solve on.
-    changes_last = any(period -> period.time == final, (period for id in keys(data) for period in periods(id)))
+    changes_last = any(period -> period.time == final, (period for id in keys(data) for period in periods(id))) ||
+        any(e -> first(e) == final, fired)
     timed = SciMLBase.remake(extended; tspan = (t0, final > t0 && !changes_last ? final : final + 1))
     experiments = Corleone.Experiments(timed, shared...; experiments = NamedTuple(specs))
     return (; problem = timed, experiments, observation_parameters = NamedTuple(observation_parameters), measurements = data)
+end
+
+# The firing times and state assignments of time events, in model order.
+function fired_events(events, ode, parameters, targets, states, t0, model_id, rename)
+    fired = Pair{Float64, Vector{Pair{Symbol, Any}}}[]
+    for event in events
+        threshold = event.trigger isa Real ? Float64(event.trigger) :
+            event_threshold(event, model_id(event.trigger), ode, parameters, targets)
+        # A trigger already true at the start fires there unless it is initially true.
+        time = threshold > t0 ? threshold : event.initial_value ? nothing : t0
+        isnothing(time) && continue
+        changes = Pair{Symbol, Any}[model_id(target) => rename(formula) for (target, formula) in event.assignments]
+        for (target, _) in changes
+            target in states || throw(ArgumentError("Event $(event.id) assigns $target, which is not a model state."))
+        end
+        push!(fired, time => changes)
+    end
+    return fired
+end
+
+function event_threshold(event, id, ode, parameters, targets)
+    id in targets && throw(ArgumentError("The trigger of event $(event.id) reads $id, which conditions change."))
+    if haskey(parameters, id)
+        parameters[id].estimate && throw(ArgumentError("The trigger of event $(event.id) reads the estimated parameter $id."))
+        return Float64(parameters[id].nominal)
+    end
+    SymbolicIndexingInterface.is_parameter(ode, id) ||
+        throw(ArgumentError("The trigger of event $(event.id) reads $id, which is not a parameter; only time events are supported."))
+    return Float64(ode.p[SymbolicIndexingInterface.parameter_index(ode, id)])
 end
 
 # The assignment schedule of one experiment. Parameter formulas read the layer's

@@ -442,11 +442,18 @@ function read_problem end
     import_model(file::PEtabModelFile; tspan = (0.0, 1.0))
 
 Import a PEtab model. Returns a named tuple with `problem`, an `ODEProblem` whose
-symbols carry the model's identifiers, and `initial_values`, a dictionary from
-state and parameter identifiers to the formulas of their initial values, such as
-SBML initial assignments. Constant initial values are omitted. SBML models
-require SBMLImporter and ModelingToolkit. With several models, select one with
-`model`.
+symbols carry the model's identifiers, `initial_values`, a dictionary from state
+and parameter identifiers to the formulas of their initial values, such as SBML
+initial assignments, and `events`, the model's time events. Constant initial values
+are omitted. SBML models require SBMLImporter and ModelingToolkit. With several
+models, select one with `model`.
+
+Each event is a named tuple with `id`, `trigger`, the number or parameter that time
+must reach, `initial_value`, whether the trigger is true at the start, and
+`assignments`, pairs of states and formulas evaluated with the values before the
+event. SBML events must be triggered by `time >= c` or `time > c` and have no delays
+or priorities. An event that resizes a compartment keeps the amounts of the species
+in it that are stored as concentrations.
 """
 function import_model end
 import_model(problem::PEtabProblem; model = nothing, kwargs...) = import_model(model_file(problem, model); kwargs...)
