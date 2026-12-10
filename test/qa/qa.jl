@@ -9,6 +9,7 @@ using ComponentArrays, DataFrames, Distributions, TransformVariables, Zygote
 @testset "Extensions loaded" begin
     for ext in (
             :CorleoneComponentArraysExtension, :CorleoneDataFramesExtension, :CorleoneDistributionsExtension,
+            :CorleoneTablesExtension,
             :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension,
         )
         @test Base.get_extension(Corleone, ext) !== nothing
@@ -39,6 +40,8 @@ run_qa(
                 :eval,
                 # SII timeseries dispatch hook, not declared public upstream.
                 :parameter_values_at_time,
+                # Tables' documented table check is not declared public.
+                :istable,
                 # Zygote's documented mutation buffer is not declared public.
                 :Buffer,
                 # Corleone's own internals. The extensions exist to add methods to

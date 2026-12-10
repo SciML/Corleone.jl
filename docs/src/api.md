@@ -68,6 +68,7 @@ Stages
 
 ```@docs
 Trajectory
+trajectories_table
 trajectories_dataframe
 Trajectory(::Any, ::Any, ::Any, ::AbstractVector, ::Any)
 trajectoryplot
@@ -84,6 +85,7 @@ CorleoneInverse. Prepare the observation grid with `experiment_state`, predict w
 ```@docs
 Observation
 Experiment
+experiments_from_table
 experiments_from_dataframe
 experiment_state
 Experiments

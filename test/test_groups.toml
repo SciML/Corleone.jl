@@ -28,3 +28,7 @@ os = ["ubuntu-latest"]
 [DataFrames]
 versions = ["lts", "1"]
 os = ["ubuntu-latest"]
+
+[Tables]
+versions = ["lts", "1"]
+os = ["ubuntu-latest"]

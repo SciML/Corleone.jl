@@ -131,6 +131,12 @@ else
                     return @safetestset "PEtab-style DataFrames" include("dataframes/dataframes.jl")
                 end,
             ),
+            "Tables" => (;
+                env = joinpath(@__DIR__, "tables"),
+                body = function ()
+                    return @safetestset "PEtab-style Tables" include("tables/tables.jl")
+                end,
+            ),
             "Distributed" => (;
                 env = joinpath(@__DIR__, "distributed"),
                 body = function ()
