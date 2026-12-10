@@ -47,6 +47,9 @@ else
             @safetestset "Shared-grid collections" begin
                 include("core/shared_grid_collections.jl")
             end
+            @safetestset "Parameter blocks" begin
+                include("core/parameter_blocks.jl")
+            end
             @safetestset "Symbolic bookkeeping" begin
                 include("core/symbolic_metadata.jl")
             end

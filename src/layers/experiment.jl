@@ -16,6 +16,16 @@ function experiment_entries(layer, sys, variable)
     for (child, indices) in zip(values(children), layer.indices)
         fixed = child isa FixedLayer
         child = fixed ? child.layer : child
+        if child isa VectorParameter
+            collection = child.parameter
+            push!(
+                entries, (;
+                    index = first(indices), indices = collect(indices), sym = nothing, name = child.name,
+                    grid = nothing, parameter = collection, fixed, block = true,
+                )
+            )
+            continue
+        end
         if child isa PassThrough
             index = only(indices)
             sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
@@ -46,7 +56,7 @@ function experiment_collection(template, entries, constructor; separate)
             end
         )
     )
-    indices = Tuple([entry.index for entry in group] for group in groups)
+    indices = Tuple(map(group_indices, groups))
     return constructor === InitialCondition ? InitialConditions(template.name, template.repack, children, indices) :
         Parameter(template.name, template.repack, children, indices)
 end
@@ -102,7 +112,7 @@ end
 
 function update_experiment_bounds!(bounds, entries)
     for entry in entries
-        isnothing(entry.parameter) || (bounds[entry.sym] = get_bounds(entry.parameter.transform))
+        isnothing(entry.parameter) || is_block_entry(entry) || (bounds[entry.sym] = get_bounds(entry.parameter.transform))
     end
     return bounds
 end
@@ -200,6 +210,8 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
     global_variables = experiment_entries(shooting.initialcondition, shooting.sys, true)
     parameters = experiment_entries(shooting.parameter, shooting.sys, false)
     indices = control_indices(shooting.sys)
+    any(entry -> is_block_entry(entry) && any(in(indices), entry.indices), parameters) &&
+        throw(ArgumentError("Parameter blocks cannot contain controls."))
     controls = filter(entry -> entry.index in indices, parameters)
     shared_parameters = filter(entry -> entry.index ∉ indices, parameters)
     observation_times = experiment_observation_times(map(spec -> spec.data, values(specs)))
@@ -282,6 +294,10 @@ function experiment_warm_values(layer, ps, st)
         child = children[name]
         child isa PassThrough && continue
         child, child_ps, child_st = warm_branch(child, getproperty(parameters, name), states[name])
+        if child isa VectorParameter
+            result[first(indices)] = (; grid = nothing, values = natural_values(child.parameter.transform, child_ps.ps))
+            continue
+        end
         collections = child.parameter
         if collections isa NamedTuple
             for (index, key) in zip(indices, keys(collections))
@@ -566,6 +582,7 @@ end
 experiment_bounds(layer, ps, select) = unbounded_parameter_bounds(ps, select((-Inf, Inf)))
 experiment_bounds(layer::ParameterCollection, ps, select) = parameter_bound_tree(ps, select(get_bounds(layer.transform)))
 experiment_bounds(::FixedLayer, ps, select) = (;)
+experiment_bounds(layer::VectorParameter, ps, select) = experiment_bounds(layer.parameter, ps, select)
 function experiment_bounds(layer::LuxCore.AbstractLuxContainerLayer{fields}, ps, select) where {fields}
     operation = (child, values, state) -> experiment_bounds(child, values, select)
     return container_parameter_bounds(operation, layer, ps, nothing, fields)

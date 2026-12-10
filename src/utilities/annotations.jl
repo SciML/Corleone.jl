@@ -384,3 +384,96 @@ function process_definition(indep, kind::Val, annotation::AbstractAnnotation, gr
     end
     return resolved isa Tuple ? only(resolved) : resolved
 end
+
+"""
+$(TYPEDEF)
+
+A block of parameters stored together as one vector of Lux parameters, such as the
+weights of a neural network. Wrap a [`Tunable`](@ref) or [`Constant`](@ref)
+annotation that selects the parameters by a vector of indices or symbols, or by
+one symbol whose parameter index is a vector, and pass the block to a
+[`ShootingLayer`](@ref) or [`Experiments`](@ref) alone or paired with `nothing`.
+
+A block is constant in time and shared by all experiments. Its entries share one
+transform, one pair of bounds and one prior, which applies to each entry. `default`
+is a scalar, a vector with one value per entry, or a callback `(rng, n::Int) -> values`;
+without one, the entries keep their values in the problem. Integer blocks are not
+supported.
+
+# Fields
+$(FIELDS)
+"""
+struct ParameterBlock{A <: AbstractAnnotation}
+    "The block's name, which keys its Lux parameters."
+    name::Symbol
+    "The annotation selecting the block's parameters."
+    annotation::A
+end
+
+is_variable(::ParameterBlock) = false
+is_parameter(::ParameterBlock) = true
+
+Base.show(io::IO, ::MIME"text/plain", x::ParameterBlock) =
+    print(io, "ParameterBlock ", x.name, " (", is_tunable(x.annotation) ? "free" : "fixed", ")")
+
+# A block given alone, or paired with `nothing` as constant definitions are.
+block_definition(x::ParameterBlock) = x
+function block_definition(x::Pair{<:ParameterBlock})
+    isnothing(last(x)) || throw(ArgumentError("Parameter block $(first(x).name) is constant in time; pair it with `nothing` or pass it alone."))
+    return first(x)
+end
+block_definition(::Any) = nothing
+
+function block_indices(sys, x::ParameterBlock)
+    annotation = x.annotation
+    index, sym = get_index(annotation), get_sym(annotation)
+    indices = if !isnothing(index)
+        index isa Integer ? [index] : index
+    elseif sym isa AbstractVector
+        map(s -> SymbolicIndexingInterface.parameter_index(sys, s), sym)
+    elseif !isnothing(sym)
+        resolved = SymbolicIndexingInterface.parameter_index(sys, sym)
+        resolved isa Integer ? [resolved] : resolved
+    else
+        throw(ArgumentError("Select the parameters of block $(x.name) by indices or symbols."))
+    end
+    indices isa AbstractVector && all(i -> i isa Integer, indices) ||
+        throw(ArgumentError("Parameters of block $(x.name) must resolve to integer indices."))
+    isempty(indices) && throw(ArgumentError("Parameter block $(x.name) must select at least one parameter."))
+    allunique(indices) || throw(ArgumentError("Parameter block $(x.name) selects a parameter more than once."))
+    return collect(Int, indices)
+end
+
+"""
+$(SIGNATURES)
+
+Resolve a [`ParameterBlock`](@ref) against `sys` and the canonical tunable values
+`values` of a problem. Return a construction entry with the block's indices and a
+[`ParameterCollection`](@ref) holding one value per entry.
+"""
+function resolve_parameter_block(sys, x::ParameterBlock, values)
+    annotation = x.annotation
+    has_kind(annotation) && !is_parameter(annotation) &&
+        throw(ArgumentError("Parameter block $(x.name) must select parameters."))
+    something(get_integer(annotation), false) && throw(ArgumentError("Parameter block $(x.name) cannot be integer-valued."))
+    indices = block_indices(sys, x)
+    all(i -> 1 <= i <= length(values), indices) ||
+        throw(ArgumentError("Parameter block $(x.name) selects indices outside the tunable parameters."))
+    transform = resolve_transform(get_transform(annotation), (-Inf, Inf))
+    validate_transform(transform)
+    lowerbound, upperbound = get_bounds(transform)
+    lowerbound <= upperbound || throw(ArgumentError("Lower bound exceeds upper bound."))
+    prior = get_prior(annotation)
+    validate_prior(prior)
+    default = has_default(annotation) ? get_default(annotation) : values[indices]
+    default isa Number && validate_annotation_default(default, transform)
+    initialize = (rng, n) -> initialize_annotation_values(default, rng, n, nothing, transform)
+    parameter = ParameterCollection(initialize, length(indices), transform, prior)
+    return (;
+        index = first(indices), indices, sym = nothing, name = x.name, grid = nothing,
+        parameter, fixed = !is_tunable(annotation), block = true,
+    )
+end
+
+is_block_entry(entry) = get(entry, :block, false)
+group_indices(group) = is_block_entry(first(group)) ? copy(first(group).indices) : [entry.index for entry in group]

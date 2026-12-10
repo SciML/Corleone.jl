@@ -21,7 +21,7 @@ const CORLEONE_REEXPORTS = (
     :trajectoryplot, :trajectoryplot!, :log_prior,
     :experiments_from_table, :trajectories_table, :experiments_from_dataframe, :trajectories_dataframe,
     :BoundedTransform, :Experiments, :append_experiment, :Observation, :Experiment, :experiment_state, :residual, :n_observations,
-    :CorleoneNormal, :CorleoneLaplace, :negative_log_likelihood,
+    :CorleoneNormal, :CorleoneLaplace, :negative_log_likelihood, :ParameterBlock,
     :StageLinkage, :StageTransition, :Stages, :get_number_of_linkage_constraints, :linkage_residual,
 )
 run_qa(

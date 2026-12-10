@@ -430,10 +430,22 @@ function shooting_parameter_bounds(operation, select, layer, ps, st)
     )
 end
 
+# Parameter blocks carry their bounds in their transform rather than in symbolic metadata.
+struct BlockBounds{B}
+    bounds::B
+end
+get_bounds(cache::BlockBounds, ::Nothing) = cache.bounds
+is_integer_variable(::BlockBounds, ::Nothing) = false
+
 function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, select, layers)
     names = keys(template)
     fields = map(names) do name
         child = layers[name]
+        if child isa VectorParameter
+            cache = BlockBounds(get_bounds(child.parameter.transform))
+            return parameter_bound_tree(template[name], select(child, cache, nothing))
+        end
+        is_block_layer(child) && return template[name]
         if child isa Union{InitialCondition, PiecewiseConstant} && child.parameter isa NamedTuple
             inner_names = keys(template[name].parameter)
             inner = NamedTuple{inner_names}(
