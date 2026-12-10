@@ -1,7 +1,7 @@
 # Assemble a PEtab problem into Corleone layers for a model given as an ODEProblem.
 
 """
-    model_identifier(sym) -> Symbol
+    model_identifier(sym) -> Union{Symbol, Nothing}
 
 The identifier by which PEtab tables name the model symbol `sym`, or `nothing` for
 symbols PEtab cannot name. Plain symbols are their own identifiers; the
@@ -14,37 +14,59 @@ model_identifier(sym) = throw(ArgumentError("PEtab cannot name model symbols of 
 """
     model_names(problem) -> NamedTuple
 
-The states and parameters of `problem` as dictionaries from their PEtab
-identifiers to the names Corleone's expressions use for them.
+The states and parameters of `problem` as vectors of PEtab identifiers in index
+order. Generated parameters PEtab cannot name keep the names Corleone's
+expressions use for them.
 """
 function model_names(problem)
-    function names(symbols)
-        dictionary = Dict{Symbol, Symbol}()
+    function names(symbols, index)
+        ids = Vector{Symbol}(undef, length(symbols))
         for sym in symbols
             id = model_identifier(sym)
-            isnothing(id) || (dictionary[id] = Corleone.expression_symbol_name(sym))
+            ids[index(problem, sym)] = isnothing(id) ? Corleone.expression_symbol_name(sym) : id
         end
-        return dictionary
+        return ids
     end
     return (;
-        states = names(SymbolicIndexingInterface.variable_symbols(problem)),
-        parameters = names(SymbolicIndexingInterface.parameter_symbols(problem)),
+        states = names(SymbolicIndexingInterface.variable_symbols(problem), SymbolicIndexingInterface.variable_index),
+        parameters = names(SymbolicIndexingInterface.parameter_symbols(problem), SymbolicIndexingInterface.parameter_index),
     )
 end
 
-# Condition values must be constants: Corleone schedules fixed values, not
-# expressions of other parameters.
-contains_names(expr::Expr) = any(contains_names, expr.args)
-contains_names(::Symbol) = true
-contains_names(x) = false
-function constant_value(value, condition, target)
-    value isa Real && return Float64(value)
-    contains_names(value) &&
-        throw(ArgumentError("Condition $condition sets $target to an expression of model or parameter values; only constant target values are supported."))
-    return Float64(Core.eval(@__MODULE__, value))
+"""
+    petab_ode(ode, extra_parameters = (), extra_values = ())
+
+`ode` with states and parameters named by their PEtab identifiers, and with the
+parameters `extra_parameters` appended. The right-hand side ignores the appended
+parameters, which assignments can read.
+"""
+function petab_ode(ode, extra_parameters = (), extra_values = ())
+    names = model_names(ode)
+    n = length(ode.p)
+    f = ode.f
+    iip = SciMLBase.isinplace(ode)
+    rhs = if isempty(extra_parameters)
+        iip ? ((du, u, p, t) -> f(du, u, p, t)) : ((u, p, t) -> f(u, p, t))
+    else
+        iip ? ((du, u, p, t) -> f(du, u, view(p, 1:n), t)) : ((u, p, t) -> f(u, p[1:n], t))
+    end
+    cache = SymbolicIndexingInterface.SymbolCache(names.states, vcat(names.parameters, collect(Symbol, extra_parameters)), :t)
+    function_ = SciMLBase.ODEFunction{iip}(rhs; sys = Corleone.ControlSymbolCache(cache))
+    p = vcat(collect(Float64, ode.p), collect(Float64, extra_values))
+    return SciMLBase.ODEProblem{iip}(function_, collect(Float64, ode.u0), ode.tspan, p; ode.kwargs...)
+end
+
+# The names a formula reads, without its function names.
+formula_names(x) = Symbol[]
+formula_names(sym::Symbol) = [sym]
+function formula_names(expr::Expr)
+    args = expr.head === :call ? expr.args[2:end] : expr.args
+    return reduce(vcat, map(formula_names, args); init = Symbol[])
 end
 
 function annotation_options(parameter::PEtabParameter, priors)
+    parameter.estimate && isfinite(parameter.nominal) && !(parameter.lower <= parameter.nominal <= parameter.upper) &&
+        throw(ArgumentError("Estimated parameter $(parameter.id) has the nominal value $(parameter.nominal) outside its bounds [$(parameter.lower), $(parameter.upper)]."))
     options = Dict{Symbol, Any}()
     isfinite(parameter.nominal) && (options[:default] = parameter.nominal)
     if parameter.estimate
@@ -56,43 +78,57 @@ function annotation_options(parameter::PEtabParameter, priors)
 end
 
 """
-    assemble(problem::PEtabProblem, ode; model = nothing)
+    assemble(problem::PEtabProblem; model = nothing)
+    assemble(problem::PEtabProblem, ode; model = nothing, initial_values = Dict())
 
-Translate a PEtab problem for the model `ode`, an `ODEProblem` whose states and
-parameters carry the model's identifiers, into Corleone objects. Returns a named
-tuple with
+Translate a PEtab problem into Corleone objects. The first form imports the model
+with [`import_model`](@ref). The second uses `ode`, an `ODEProblem` whose states
+and parameters carry the model's identifiers, and `initial_values`, formulas of
+initial values such as SBML initial assignments. Returns a named tuple with
 
-- `problem`: `ode` with the time span of the experiments,
+- `problem`: `ode` with states and parameters named by PEtab identifiers, the time
+  span of the experiments, and the PEtab parameters that conditions and initial
+  values read appended to its parameters,
 - `experiments`: an [`Experiments`](@ref) container with one entry per experiment,
-- `observation_parameters`: annotations of the parameters outside the model, such
-  as noise and observable parameters, to pass as keywords to [`EvaluationLayer`](@ref).
+- `observation_parameters`: annotations of the other parameters outside the model,
+  such as noise and observable parameters, to pass as keywords to
+  [`EvaluationLayer`](@ref Corleone.EvaluationLayer),
+- `measurements`: the measurements of each experiment, as from
+  [`measurement_experiments`](@ref).
 
-Estimated model parameters become shared `Tunable`s with bounds and priors; fixed
-and untabulated model parameters become `Constant`s. Conditions set initial states,
-reset states, and switch parameters at the start of each experiment period.
-Condition values must be constants, every experiment must start at the same time,
-and pre-equilibration is not supported yet. Initial states keep the values of
-`ode`, so initial assignments do not follow the parameter table.
+Estimated parameters become shared `Tunable`s with bounds and priors; fixed and
+untabulated parameters become `Constant`s. Conditions and initial values become
+[`Assignments`](@ref Corleone.Assignments): parameter changes hold until changed again and may read
+parameters, state changes apply at the start of their period. Initial values are
+evaluated after the changes of the first period, and parameter-table values take
+precedence over initial values of parameters. Every experiment must start at the
+same time, and pre-equilibration is not supported yet.
 """
-function assemble(problem::PEtabProblem, ode; model = nothing)
+function assemble(problem::PEtabProblem; model = nothing, kwargs...)
+    imported = import_model(problem; model)
+    return assemble(problem, imported.problem; model, imported.initial_values, kwargs...)
+end
+
+function assemble(problem::PEtabProblem, ode; model = nothing, initial_values = Dict{Symbol, Any}())
     names = model_names(ode)
+    states, parameters = Set(names.states), Set(names.parameters)
     # Mapping table entries name model entities by other PEtab IDs.
-    model_id(id) = haskey(problem.mapping, id) ? Symbol(problem.mapping[id]) : id
-    renames = Dict{Symbol, Any}()
-    for dictionary in (names.states, names.parameters), (id, name) in dictionary
-        renames[id] = name
-    end
+    aliases = Dict{Symbol, Any}()
     for (id, entity) in problem.mapping
         target = Symbol(entity)
-        haskey(renames, target) || throw(ArgumentError("Mapping $id refers to $entity, which is not a model state or parameter."))
-        renames[id] = renames[target]
+        target in states || target in parameters ||
+            throw(ArgumentError("Mapping $id refers to $entity, which is not a model state or parameter."))
+        aliases[id] = target
     end
-    data = measurement_experiments(problem.measurements, problem.observables; model, renames)
+    model_id(id) = get(aliases, id, id)
+    rename(formula) = substitute(formula, aliases)
 
     tables = (;
         experiments = Dict(e.id => e for e in problem.experiments),
         conditions = Dict(c.id => c for c in problem.conditions),
+        parameters = Dict(model_id(p.id) => p for p in problem.parameters),
     )
+    data = measurement_experiments(problem.measurements, problem.observables; model, renames = aliases)
     periods(id) = haskey(tables.experiments, id) ? tables.experiments[id].periods : PEtabPeriod[]
     for id in keys(data), period in periods(id)
         isinf(period.time) && throw(ArgumentError("Experiment $id pre-equilibrates (time -inf), which is not supported yet."))
@@ -104,71 +140,47 @@ function assemble(problem::PEtabProblem, ode; model = nothing)
     length(starts) == 1 || throw(ArgumentError("All experiments must start at the same time, got $(join(starts, ", "))."))
     t0 = only(starts)
 
-    targets = Set(model_id(target) for c in problem.conditions for target in first.(c.changes))
-    # Parameters that conditions change are experiment-local controls.
-    controls = sort!([id for id in targets if haskey(names.parameters, id)])
+    targets = Set(model_id(target) for c in problem.conditions for (target, _) in c.changes)
+    for target in targets
+        target in states || target in parameters ||
+            throw(ArgumentError("Conditions change $target, which is not a model state or parameter."))
+        haskey(tables.parameters, target) &&
+            throw(ArgumentError("Parameter $target is a condition target and must not be in the parameter table."))
+    end
+    # Parameter-table values take precedence over initial values of parameters.
+    initials = Dict{Symbol, Any}(model_id(id) => rename(formula) for (id, formula) in initial_values if !haskey(tables.parameters, model_id(id)))
+    for id in keys(initials)
+        id in states || id in parameters || throw(ArgumentError("Initial value of $id, which is not a model state or parameter."))
+    end
+    # PEtab parameters outside the model that conditions or initial values read join the model.
+    read = Set{Symbol}()
+    for c in problem.conditions, (_, value) in c.changes
+        union!(read, formula_names(rename(value)))
+    end
+    foreach(formula -> union!(read, formula_names(formula)), values(initials))
+    extras = sort!([id for id in read if haskey(tables.parameters, id) && !(id in parameters)])
+    extended = petab_ode(ode, extras, [tables.parameters[id].nominal for id in extras])
+
     priors = parameter_priors(problem.parameters)
     shared, observation_parameters = Any[], Pair{Symbol, Any}[]
-    tabulated = Set{Symbol}()
     for parameter in problem.parameters
         id = model_id(parameter.id)
         annotation = parameter.estimate ? Corleone.Tunable : Corleone.Constant
         options = annotation_options(parameter, priors)
-        if haskey(names.parameters, id)
-            id in targets && throw(ArgumentError("Parameter $(parameter.id) is a condition target and must not be in the parameter table."))
+        if id in parameters || id in extras
             push!(shared, annotation(id; kind = Val(:parameter), options...) => nothing)
-            push!(tabulated, id)
         else
             push!(observation_parameters, parameter.id => annotation(; options...))
         end
     end
-    # Other model parameters outside the parameter table keep their model values.
-    for id in keys(names.parameters)
-        id in tabulated || id in controls || push!(shared, Corleone.Constant(id; kind = Val(:parameter)) => nothing)
-    end
-    # Generated parameters PEtab cannot name, such as `Initial(x(t))`, stay fixed too.
-    for sym in SymbolicIndexingInterface.parameter_symbols(ode)
-        isnothing(model_identifier(sym)) && push!(shared, Corleone.Constant(sym; kind = Val(:parameter)) => nothing)
+    # Other model parameters keep their model values.
+    for id in names.parameters
+        haskey(tables.parameters, id) || push!(shared, Corleone.Constant(id; kind = Val(:parameter)) => nothing)
     end
 
     specs = map(collect(keys(data))) do id
-        changes = Dict{Symbol, Vector{Tuple{Float64, Float64}}}()
-        for period in periods(id), condition in period.conditions, (target, value) in tables.conditions[condition].changes
-            schedule = get!(changes, model_id(target), Tuple{Float64, Float64}[])
-            any(change -> first(change) == period.time, schedule) &&
-                throw(ArgumentError("Experiment $id changes $target twice at time $(period.time)."))
-            push!(schedule, (period.time, constant_value(value, condition, target)))
-        end
-        u0 = nothing
-        annotations = Any[]
-        for (target, schedule) in changes
-            initial = [v for (t, v) in schedule if t == t0]
-            later = [(t, v) for (t, v) in schedule if t > t0]
-            if haskey(names.states, target)
-                if !isempty(initial)
-                    u0 = isnothing(u0) ? collect(ode.u0) : u0
-                    u0[SymbolicIndexingInterface.variable_index(ode, target)] = only(initial)
-                end
-                isempty(later) ||
-                    push!(annotations, Corleone.Constant(target; kind = Val(:variable), default = last.(later)) => first.(later))
-            elseif !haskey(names.parameters, target)
-                throw(ArgumentError("Experiment $id changes $target, which is not a model state or parameter."))
-            end
-        end
-        # Every experiment annotates every control: unchanged ones keep the model value.
-        for control in controls
-            schedule = get(changes, control, Tuple{Float64, Float64}[])
-            initial = [v for (t, v) in schedule if t == t0]
-            later = [(t, v) for (t, v) in schedule if t > t0]
-            start = isempty(initial) ? SymbolicIndexingInterface.getp(ode, control)(ode) : only(initial)
-            push!(
-                annotations, isempty(later) ?
-                    Corleone.Constant(control; kind = Val(:parameter), default = start) => nothing :
-                    Corleone.Constant(control; kind = Val(:parameter), default = [start; last.(later)]) => first.(later)
-            )
-        end
-        spec = (; observations = data[id], annotations = Tuple(annotations))
-        id => (isnothing(u0) ? spec : merge(spec, (; u0)))
+        schedule = experiment_assignments(id, periods(id), tables.conditions, initials, t0, states, model_id, rename)
+        id => (; observations = data[id], assignments = schedule)
     end
     final = maximum(
         vcat(
@@ -176,12 +188,55 @@ function assemble(problem::PEtabProblem, ode; model = nothing)
             [period.time for id in keys(data) for period in periods(id)],
         )
     )
-    timed = SciMLBase.remake(ode; tspan = (t0, max(final, t0)))
-    # Control selections are the model's own parameter symbols.
-    symbols = SymbolicIndexingInterface.parameter_symbols(ode)
-    selected = [symbols[findfirst(sym -> model_identifier(sym) === id, symbols)] for id in controls]
-    experiments = Corleone.Experiments(
-        timed, shared...; experiments = NamedTuple(specs), controls = isempty(selected) ? nothing : selected
-    )
-    return (; problem = timed, experiments, observation_parameters = NamedTuple(observation_parameters))
+    # Changes at the last time need a following segment to apply, and measurements
+    # only at the start still need a time span to solve on.
+    changes_last = any(period -> period.time == final, (period for id in keys(data) for period in periods(id)))
+    timed = SciMLBase.remake(extended; tspan = (t0, final > t0 && !changes_last ? final : final + 1))
+    experiments = Corleone.Experiments(timed, shared...; experiments = NamedTuple(specs))
+    return (; problem = timed, experiments, observation_parameters = NamedTuple(observation_parameters), measurements = data)
+end
+
+# The assignment schedule of one experiment. Parameter formulas read the layer's
+# parameter values, so earlier and simultaneous parameter changes are substituted
+# into them; state formulas read the values after the parameter changes.
+function experiment_assignments(id, periods, conditions, initials, t0, states, model_id, rename)
+    schedule = Pair{Float64, Vector{Pair{Symbol, Any}}}[]
+    current = Dict{Symbol, Any}()
+    function changes_at(period)
+        changes = Pair{Symbol, Any}[
+            model_id(target) => rename(value)
+                for condition in period.conditions for (target, value) in conditions[condition].changes
+        ]
+        for (target, _) in changes
+            count(change -> first(change) === target, changes) == 1 ||
+                throw(ArgumentError("Experiment $id changes $target twice at time $(period.time)."))
+        end
+        return changes
+    end
+    first_changes = isempty(periods) || first(periods).time != t0 ? Pair{Symbol, Any}[] : changes_at(first(periods))
+    # The first period's parameter changes, then initial values of parameters.
+    merge!(current, Dict(target => value for (target, value) in first_changes if !(target in states)))
+    initial_parameters = Dict(target => value for (target, value) in initials if !(target in states) && !haskey(current, target))
+    for _ in 1:length(initial_parameters), (target, value) in initial_parameters
+        # Initial values may read each other; substitute until none is left.
+        initial_parameters[target] = substitute(value, merge(initial_parameters, current))
+    end
+    merge!(current, initial_parameters)
+    isempty(current) || push!(schedule, t0 => collect(Pair{Symbol, Any}, current))
+    # Initial values of states that the first period does not set, then its state changes.
+    set = Set(target for (target, _) in first_changes if target in states)
+    initial_states = Pair{Symbol, Any}[target => value for (target, value) in initials if target in states && !(target in set)]
+    isempty(initial_states) || push!(schedule, t0 => initial_states)
+    first_states = filter(change -> first(change) in states, first_changes)
+    isempty(first_states) || push!(schedule, t0 => first_states)
+    for period in periods
+        period.time == t0 && continue
+        changes = changes_at(period)
+        updates = Dict(target => substitute(value, current) for (target, value) in changes if !(target in states))
+        merge!(current, updates)
+        isempty(updates) || push!(schedule, period.time => collect(Pair{Symbol, Any}, updates))
+        state_changes = filter(change -> first(change) in states, changes)
+        isempty(state_changes) || push!(schedule, period.time => state_changes)
+    end
+    return schedule
 end

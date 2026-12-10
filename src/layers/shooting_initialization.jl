@@ -190,6 +190,7 @@ function forward_initialization(
         end
         (u0, _), ic_st = layer.initialcondition((incoming, t), work_ps.initialcondition, work_st.initialcondition; matching = false)
         p, p_st = layer.parameter(t, work_ps.parameter, work_st.parameter)
+        u0, p = apply_assignments(layer.assignments, u0, p, t)
         work_st = merge(work_st, (; initialcondition = ic_st, parameter = p_st))
         k == length(times) && break
         sol = solve(
