@@ -106,6 +106,10 @@ name = "the_lotka_volterra_multiexperiment_problem"
 source = "lib/CorleoneOED/examples/compartmental_oed/main.jl"
 name = "compartmental_oed_problem"
 
+[[tutorials]]
+source = "lib/CorleoneOED/examples/static_oed/main.jl"
+name = "static_oed_problem"
+
 # Manual pages executed like tutorials, so the documentation environment does not
 # need their packages. `page = true` renders docs/src/<name>.md outside the gallery.
 
