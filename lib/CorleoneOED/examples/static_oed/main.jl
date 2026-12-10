@@ -25,7 +25,7 @@ using Optimization, OptimizationMOI, Ipopt, ComponentArrays, CairoMakie
 
 # ## The static model
 #
-# A [`StaticProblem`](@ref) plays the role the `ODEProblem` plays for dynamic
+# A [`StaticProblem`](@ref CorleoneOED.StaticProblem) plays the role the `ODEProblem` plays for dynamic
 # designs: it holds the model `f(x, p)`, a nominal input and parameter vector, names,
 # and input bounds. The input `x` is always a vector, so multidimensional designs
 # (temperature, pH, dose, …) need no special treatment.
@@ -37,7 +37,7 @@ problem = StaticProblem(
 
 # ## The design layer
 #
-# A [`StaticOEDLayer`](@ref) considers `npoints` candidate experiments, each with
+# A [`StaticOEDLayer`](@ref CorleoneOED.StaticOEDLayer) considers `npoints` candidate experiments, each with
 # its own input and a sampling weight in `[0, 1]`. The information matrix is
 # ``F = \sum_i w_i J_i^\top J_i`` with the output Jacobians ``J_i`` at the nominal
 # parameters; there is no solve, only one forward-mode Jacobian per candidate.
