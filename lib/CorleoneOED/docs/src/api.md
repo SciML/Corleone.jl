@@ -28,6 +28,16 @@ OEDLayer
 MultiExperimentLayer
 ```
 
+## Static models
+
+For models without dynamics, `y = f(x, p)` with array-valued design inputs `x`:
+
+```@docs
+StaticProblem
+StaticOEDLayer
+StaticTrajectory
+```
+
 ## Information and sampling
 
 ```@docs
@@ -46,8 +56,8 @@ update_fim
 ## Optimization facade
 
 ```@docs
-Corleone.CorleoneDynamicOptProblem(::Union{OEDLayer,MultiExperimentLayer})
-CorleoneOED.SciMLBase.OptimizationProblem(::Union{OEDLayer,MultiExperimentLayer}, ::AbstractCriterion)
+Corleone.CorleoneDynamicOptProblem(::CorleoneOED.DesignLayer)
+CorleoneOED.SciMLBase.OptimizationProblem(::CorleoneOED.DesignLayer, ::AbstractCriterion)
 ```
 
 ## Criteria

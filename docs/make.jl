@@ -70,6 +70,7 @@ makedocs(
             "Optimal experimental design" => [
                 "Lotka–Volterra experimental design" => "examples/the_lotka_volterra_optimal_experimental_design_problem.md",
                 "Discrete compartmental design" => "examples/compartmental_oed_problem.md",
+                "Designs for static models" => "examples/static_oed_problem.md",
                 "Multiple experiments" => "examples/the_lotka_volterra_multiexperiment_problem.md",
             ],
         ],
