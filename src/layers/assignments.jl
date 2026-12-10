@@ -14,10 +14,15 @@ applies once, at its time, after the parameter assignments of that time. State
 assignments at the same time apply in the order given, and each formula reads the
 values before its own group.
 
+Assignments at time `-Inf` pre-equilibrate the layer: they apply first, and the
+layer then integrates from the start of the time span under their parameter values
+until the states are steady, before the assignments of the start time. Parameter
+assignments at `-Inf` hold afterwards until reassigned.
+
 # Fields
 $(FIELDS)
 """
-struct Assignments{B, P, C, S}
+struct Assignments{B, P, C, S, E}
     "Start times of the parameter periods, sorted."
     period_times::Vector{Float64}
     "The function `(p, t) -> p` before the first period, or `nothing` without periods."
@@ -30,24 +35,33 @@ struct Assignments{B, P, C, S}
     state_base::C
     "One function `(u, p, t) -> u` per state group, returning all states."
     states::S
+    "Steady-state tolerances `(; abstol, reltol)` of the pre-equilibration, or `nothing` without one."
+    equilibration::E
 end
 
 """
-    Assignments(problem, schedule)
+    Assignments(problem, schedule; abstol = 1.0e-8, reltol = 1.0e-6)
 
 Compile `schedule`, a collection of `time => (target => formula, ...)` pairs, for
 `problem`. Targets are state or parameter symbols. A formula is a number, a symbol,
 or an expression of state and parameter symbols and the independent variable;
 functions are resolved in Corleone. Groups with equal times apply in the order
 given. Parameter values must be a vector.
+
+Time `-Inf`, with changes or with an empty collection, pre-equilibrates. The states
+count as steady once every derivative is at most `abstol + reltol * abs(u)`, so the
+problem's solver tolerances must be tighter. A pre-equilibration that does not reach
+this gives `NaN` states.
 """
-function Assignments(problem, schedule; sys = get_symbolic_container(problem))
+function Assignments(problem, schedule; sys = get_symbolic_container(problem), abstol = 1.0e-8, reltol = 1.0e-6)
     groups = [Float64(time) => collect(Pair, changes isa Pair ? (changes,) : changes) for (time, changes) in schedule]
     isempty(groups) || problem.p isa AbstractVector || throw(ArgumentError("Assignments require parameter values in a vector."))
     first_time, last_time = problem.tspan
     for (time, _) in groups
-        first_time <= time <= last_time || throw(ArgumentError("Assignment time $time is outside the problem time span."))
+        time == -Inf || first_time <= time <= last_time ||
+            throw(ArgumentError("Assignment time $time is outside the problem time span."))
     end
+    equilibration = any(group -> first(group) == -Inf, groups) ? (; abstol = Float64(abstol), reltol = Float64(reltol)) : nothing
     time_symbols = Symbol.(SymbolicIndexingInterface.independent_variable_symbols(sys))
     resolve(target) = assignment_target(sys, target)
     state_groups = Pair{Float64, Vector{Pair{Int, Any}}}[]
@@ -88,7 +102,7 @@ function Assignments(problem, schedule; sys = get_symbolic_container(problem))
     # vector, so all segments share one element type.
     parameter_base = isempty(periods) ? nothing : compile_assignment(:((p, t) -> $(assigned_vector(:(p[$i]) for i in 1:n_parameters))))
     state_base = isempty(states) ? nothing : compile_assignment(:((u, p, t) -> $(assigned_vector(:(u[$i]) for i in 1:n_states))))
-    return Assignments(period_times, parameter_base, Tuple(periods), first.(state_groups), state_base, Tuple(states))
+    return Assignments(period_times, parameter_base, Tuple(periods), first.(state_groups), state_base, Tuple(states), equilibration)
 end
 
 Assignments(problem, a::Assignments; kwargs...) = a
@@ -137,12 +151,13 @@ end
 # The assignments of a layer that executes them, or `nothing`.
 layer_assignments(layer) = nothing
 state_assignment_times(::Nothing) = ()
-state_assignment_times(a::Assignments) = a.state_times
+# Pre-equilibration (time -Inf) lies before the time span and has no segment.
+state_assignment_times(a::Assignments) = filter(isfinite, a.state_times)
 with_state_assignment_times(times, ::Nothing) = times
-with_state_assignment_times(times, a::Assignments) = vcat(times, a.state_times)
+with_state_assignment_times(times, a::Assignments) = vcat(times, state_assignment_times(a))
 
 assignment_times(::Nothing) = Float64[]
-assignment_times(a::Assignments) = sort!(unique!(vcat(a.period_times, a.state_times)))
+assignment_times(a::Assignments) = filter!(isfinite, sort!(unique!(vcat(a.period_times, a.state_times))))
 @non_differentiable assignment_times(::Any)
 
 # Select the function of a runtime index without widening a heterogeneous tuple.
@@ -172,4 +187,32 @@ end
 function apply_assignments(a, u0, p, t)
     p = assign_parameters(a, p, t)
     return assign_states(a, u0, p, t), p
+end
+
+# At the start of the time span, pre-equilibrate before the start assignments.
+function start_assignments(a, problem, alg, u0, p, t)
+    u0 = t == first(problem.tspan) ? equilibrate(a, problem, alg, u0, p, t) : u0
+    return apply_assignments(a, u0, p, t)
+end
+
+equilibrate(::Nothing, problem, alg, u0, p, t) = u0
+equilibrate(a::Assignments, problem, alg, u0, p, t) = equilibrate(a.equilibration, a, problem, alg, u0, p, t)
+equilibrate(::Nothing, a, problem, alg, u0, p, t) = u0
+function equilibrate(tolerances::NamedTuple, a, problem, alg, u0, p, t)
+    p = assign_parameters(a, p, -Inf)
+    u0 = assign_states(a, u0, p, -Inf)
+    steady = SciMLBase.DiscreteCallback(
+        (u, _, integrator) -> is_steady(SciMLBase.get_du(integrator), u, tolerances),
+        SciMLBase.terminate!; save_positions = (false, false)
+    )
+    callback = SciMLBase.CallbackSet(get(problem.kwargs, :callback, nothing), steady)
+    sol = SciMLBase.solve(
+        SciMLBase.remake(problem; u0, p, tspan = (t, oftype(t, Inf))), alg;
+        callback, save_everystep = false, save_start = false, save_end = true
+    )
+    u = last(sol.u)
+    return sol.retcode == SciMLBase.ReturnCode.Terminated ? u : u .* oftype(t, NaN)
+end
+function is_steady(du, u, tolerances)
+    return all(abs(du[i]) <= tolerances.abstol + tolerances.reltol * abs(u[i]) for i in eachindex(u, du))
 end

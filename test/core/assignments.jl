@@ -52,6 +52,37 @@ end
     @test only(ForwardDiff.gradient(final, parameters)) ≈ ForwardDiff.derivative(a0 -> state(2.0, a0), 4.0) rtol = 1.0e-4
 end
 
+@testset "Pre-equilibration" begin
+    # Before the start, feed = a0 / 2 drives A to its steady state a0 / (2k); A
+    # then jumps by 1 and relaxes back, A(t) = a0 / (2k) + exp(-k t), as the feed
+    # persists. The steady-state check needs tighter solver tolerances.
+    tight = remake(ode; kwargs = (; abstol = 1.0e-10, reltol = 1.0e-10))
+    equilibrated = (-Inf => (:feed => :(a0 / 2),), 0.0 => (:A => :(A + 1),))
+    constants = (Constant(name; kind = Val(:parameter)) => nothing for name in (:feed, :scale, :offset))
+    layer = ShootingLayer(
+        tight, Tsit5(), Tunable(:a0; kind = Val(:parameter)) => nothing, Tunable(:k; kind = Val(:parameter)) => nothing,
+        constants...; assignments = equilibrated
+    )
+    ps, st = LuxCore.setup(StableRNG(1), layer)
+    @test st.timestops == [0.0, 2.0]
+    trajectory, _ = layer(nothing, ps, st)
+    @test first.(trajectory.u) ≈ 4.0 .+ exp.(-trajectory.t ./ 2) rtol = 1.0e-5
+    @test parameter_values_at_time(trajectory, trajectory, 1.0) ≈ [0.5, 2.0, 4.0, 3.0, 0.0]
+    final(q) = last(first(layer(nothing, q, st)).u)[1]
+    exact(a0, k) = a0 / (2k) + exp(-2k)
+    gradient = ForwardDiff.gradient(final, ComponentArray(ps))
+    @test sort(collect(gradient)) ≈ sort(collect(ForwardDiff.gradient(x -> exact(x...), [4.0, 0.5]))) rtol = 1.0e-5
+    # Without changes, the steady state of the problem's own parameters.
+    plain = ShootingLayer(tight, Tsit5(); assignments = (-Inf => (),))
+    trajectory, _ = plain(nothing, LuxCore.setup(StableRNG(1), plain)...)
+    @test all(abs.(first.(trajectory.u)) .< 1.0e-6)
+    # Growth never settles, which gives NaN states.
+    growth = remake(tight; p = [-0.5, 0.0, 4.0, 3.0, 0.0])
+    diverging = ShootingLayer(growth, Tsit5(); assignments = (-Inf => (),))
+    trajectory, _ = diverging(nothing, LuxCore.setup(StableRNG(1), diverging)...)
+    @test all(isnan, first(trajectory.u))
+end
+
 @testset "Invalid assignments" begin
     build(schedule) = ShootingLayer(ode, Tsit5(); assignments = schedule)
     @test_throws ArgumentError build((0.0 => (:B => 1.0),))

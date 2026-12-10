@@ -101,8 +101,9 @@ untabulated parameters become `Constant`s. Conditions and initial values become
 [`Assignments`](@ref Corleone.Assignments): parameter changes hold until changed again and may read
 parameters, state changes apply at the start of their period. Initial values are
 evaluated after the changes of the first period, and parameter-table values take
-precedence over initial values of parameters. Every experiment must start at the
-same time, and pre-equilibration is not supported yet.
+precedence over initial values of parameters. A first period at time `-inf`
+pre-equilibrates: its changes apply, the model is integrated to steady state, and the
+next period starts from there. Every experiment must start at the same time.
 """
 function assemble(problem::PEtabProblem; model = nothing, kwargs...)
     imported = import_model(problem; model)
@@ -131,12 +132,13 @@ function assemble(problem::PEtabProblem, ode; model = nothing, initial_values = 
     data = measurement_experiments(problem.measurements, problem.observables; model, renames = aliases)
     periods(id) = haskey(tables.experiments, id) ? tables.experiments[id].periods : PEtabPeriod[]
     for id in keys(data), period in periods(id)
-        isinf(period.time) && throw(ArgumentError("Experiment $id pre-equilibrates (time -inf), which is not supported yet."))
         for condition in period.conditions
             haskey(tables.conditions, condition) || throw(ArgumentError("Experiment $id uses the unknown condition $condition."))
         end
     end
-    starts = unique(isempty(periods(id)) ? first(ode.tspan) : first(periods(id)).time for id in keys(data))
+    # Pre-equilibration (time -inf) precedes the start.
+    simulated(id) = filter(period -> isfinite(period.time), periods(id))
+    starts = unique(isempty(simulated(id)) ? first(ode.tspan) : first(simulated(id)).time for id in keys(data))
     length(starts) == 1 || throw(ArgumentError("All experiments must start at the same time, got $(join(starts, ", "))."))
     t0 = only(starts)
 
@@ -213,7 +215,9 @@ function experiment_assignments(id, periods, conditions, initials, t0, states, m
         end
         return changes
     end
-    first_changes = isempty(periods) || first(periods).time != t0 ? Pair{Symbol, Any}[] : changes_at(first(periods))
+    # The first period is the pre-equilibration (time -inf) or the one at the start.
+    start = !isempty(periods) && first(periods).time == -Inf ? -Inf : t0
+    first_changes = isempty(periods) || first(periods).time != start ? Pair{Symbol, Any}[] : changes_at(first(periods))
     # The first period's parameter changes, then initial values of parameters.
     merge!(current, Dict(target => value for (target, value) in first_changes if !(target in states)))
     initial_parameters = Dict(target => value for (target, value) in initials if !(target in states) && !haskey(current, target))
@@ -222,15 +226,17 @@ function experiment_assignments(id, periods, conditions, initials, t0, states, m
         initial_parameters[target] = substitute(value, merge(initial_parameters, current))
     end
     merge!(current, initial_parameters)
-    isempty(current) || push!(schedule, t0 => collect(Pair{Symbol, Any}, current))
+    isempty(current) || push!(schedule, start => collect(Pair{Symbol, Any}, current))
     # Initial values of states that the first period does not set, then its state changes.
     set = Set(target for (target, _) in first_changes if target in states)
     initial_states = Pair{Symbol, Any}[target => value for (target, value) in initials if target in states && !(target in set)]
-    isempty(initial_states) || push!(schedule, t0 => initial_states)
+    isempty(initial_states) || push!(schedule, start => initial_states)
     first_states = filter(change -> first(change) in states, first_changes)
-    isempty(first_states) || push!(schedule, t0 => first_states)
+    isempty(first_states) || push!(schedule, start => first_states)
+    # An empty group still marks the pre-equilibration.
+    start == -Inf && isempty(schedule) && push!(schedule, start => Pair{Symbol, Any}[])
     for period in periods
-        period.time == t0 && continue
+        period.time == start && continue
         changes = changes_at(period)
         updates = Dict(target => substitute(value, current) for (target, value) in changes if !(target in states))
         merge!(current, updates)

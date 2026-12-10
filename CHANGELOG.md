@@ -36,10 +36,11 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
 - Add `Corleone.Assignments`: state and parameter values computed from formulas of
   states, parameters, and time while solving, passed as `assignments` to
   `ShootingLayer` or to an experiment. Observations at a state assignment read the
-  assigned state.
-- PEtab problems support parametric conditions and SBML initial assignments, and
-  reproduce the log-likelihoods of 25 of the 34 SBML cases of the PEtab v2 test
-  suite.
+  assigned state. Assignments at time `-Inf` pre-equilibrate: the layer integrates
+  to steady state under them before its start.
+- PEtab problems support parametric conditions, SBML initial assignments, and
+  pre-equilibration, and reproduce the log-likelihoods of 30 of the 34 SBML cases
+  of the PEtab v2 test suite.
 
 ## CorleoneInverse 0.1.2
 

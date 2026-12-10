@@ -213,7 +213,7 @@ solve_problems(alg, ::ShootingLayer, prob, ps, st, tstops) = throw(ArgumentError
         matching = t0 != first(prob.tspan)
     )
     p, st_p = x.parameter(t0, ps.parameter, st.parameter)
-    u0, p = apply_assignments(x.assignments, u0, p, t0)
+    u0, p = start_assignments(x.assignments, prob, x.alg, u0, p, t0)
     # Put the effective inputs in the problem before solve dispatch so scalar-type
     # changes (e.g. Float64 to Dual) retain an inferable solution type.
     tspan = sampling_tspan((t0, tinf), saveat)
