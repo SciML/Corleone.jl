@@ -1,0 +1,5 @@
+parameterId	parameterName	lowerBound	upperBound	nominalValue	estimate	priorDistribution	priorParameters
+k	growth rate	0	10	2	true	normal	2;0.5
+scale		0.1	10	2	true		
+sd_rel		1e-3	1	0.05	true	log-normal	-3;1
+sd_abs				0.1	false		

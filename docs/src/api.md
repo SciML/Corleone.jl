@@ -136,6 +136,37 @@ Corleone.PEtabFormat.parse_parameter_value
 Corleone.PEtabFormat.substitute
 ```
 
+#### PEtab tables and problems
+
+The readers take a named tuple of columns, or any Tables.jl table once Tables is
+loaded. `read_problem` reads a problem file and its tables, and requires CSV and
+YAML. Models are located but not imported, and conditions and experiment periods
+are not applied yet.
+
+```@docs
+Corleone.PEtabFormat.read_problem
+Corleone.PEtabFormat.PEtabProblem
+Corleone.PEtabFormat.PEtabModelFile
+Corleone.PEtabFormat.read_observables
+Corleone.PEtabFormat.PEtabObservable
+Corleone.PEtabFormat.observation
+Corleone.PEtabFormat.read_measurements
+Corleone.PEtabFormat.PEtabMeasurement
+Corleone.PEtabFormat.measurement_experiments
+Corleone.PEtabFormat.read_conditions
+Corleone.PEtabFormat.PEtabCondition
+Corleone.PEtabFormat.read_experiments
+Corleone.PEtabFormat.PEtabExperiment
+Corleone.PEtabFormat.PEtabPeriod
+Corleone.PEtabFormat.read_parameters
+Corleone.PEtabFormat.PEtabParameter
+Corleone.PEtabFormat.PEtabPrior
+Corleone.PEtabFormat.parameter_priors
+Corleone.PEtabFormat.prior_density
+Corleone.PEtabFormat.distribution_prior
+Corleone.PEtabFormat.read_mapping
+```
+
 ## Symbolic bookkeeping
 
 ```@docs

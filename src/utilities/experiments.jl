@@ -270,3 +270,29 @@ Return the total number of observations of `experiments`.
 """
 n_observations(experiments::Union{Tuple, NamedTuple})::Int =
     sum(n_observations, values(experiments))
+
+# Row indices grouped by key, with groups and rows in first-appearance order.
+function grouped_rows(keys, rows = eachindex(keys))
+    order = eltype(keys)[]
+    groups = Dict{eltype(keys), Vector{Int}}()
+    for row in rows
+        key = keys[row]
+        haskey(groups, key) || (push!(order, key); groups[key] = Int[])
+        push!(groups[key], row)
+    end
+    return [key => groups[key] for key in order]
+end
+
+# Put the nth measurement at each time into lane n. Each lane has unique sorted
+# times, so replicates become separate observations and all stay in the objective.
+function replicate_lanes(times, rows)
+    counts = Dict{eltype(times), Int}()
+    lanes = Vector{Int}[]
+    for row in rows[sortperm(times[rows])]
+        lane = get(counts, times[row], 0) + 1
+        counts[times[row]] = lane
+        lane > length(lanes) && push!(lanes, Int[])
+        push!(lanes[lane], row)
+    end
+    return lanes
+end

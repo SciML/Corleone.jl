@@ -16,6 +16,10 @@ using SciMLPublic: @public
 
 @public FormulaParser, PEtabMath, JuliaMath, parse_formula, parse_expression
 @public observable_formula, noise_model, is_petab_id, petab_id, parse_list, parse_parameter_value, substitute
+@public PEtabObservable, PEtabMeasurement, PEtabCondition, PEtabPeriod, PEtabExperiment, PEtabPrior, PEtabParameter
+@public PEtabModelFile, PEtabProblem, read_observables, read_measurements, read_conditions, read_experiments
+@public read_parameters, read_mapping, read_problem, observation, parameter_priors, prior_density, distribution_prior
+@public measurement_experiments
 
 const RESERVED = ("true", "false", "inf", "time", "nan")
 const NUMBER = r"^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?$"
@@ -493,13 +497,25 @@ with a closed body, in which the observable ID refers to the prediction.
 function noise_model(formula, distribution, observable_id, placeholders = (), values = (); parser = PEtabMath(), time::Symbol = :t)
     name = petab_id(observable_id)
     kind = blank(distribution) ? "normal" : String(strip(string(distribution)))
-    haskey(DISTRIBUTIONS, kind) ||
-        throw(ArgumentError("Unsupported noiseDistribution `$kind`; use normal, log-normal, laplace, or log-laplace."))
-    density, log = DISTRIBUTIONS[kind]
+    check_distribution(kind)
     replacements = placeholder_values(placeholders, values, "noiseParameters")
     σ = formula isa Real ? Float64(formula) : substitute(parse_formula(parser, String(formula); time), replacements)
+    return noise_expression(σ, kind, name)
+end
+
+function check_distribution(kind)
+    haskey(DISTRIBUTIONS, kind) ||
+        throw(ArgumentError("Unsupported noiseDistribution `$kind`; use normal, log-normal, laplace, or log-laplace."))
+    return kind
+end
+
+# Translate a parsed noise scale into a fixed standard deviation or a noise map.
+function noise_expression(σ, kind, name)
+    density, log = DISTRIBUTIONS[kind]
     σ isa Real && density === Corleone.CorleoneNormal && !log && return Float64(σ)
     return Expr(:->, name, closed(Expr(:call, GlobalRef(Corleone, nameof(density)), name, σ, log)))
 end
+
+include("tables.jl")
 
 end
