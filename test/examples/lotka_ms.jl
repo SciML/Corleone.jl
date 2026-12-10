@@ -10,7 +10,7 @@ using Optimization, OptimizationMOI, Ipopt, ForwardDiff
     end
     prob = ODEProblem(
         dynamics!, [0.5, 0.7, 0.0], (0.0, 12.0), [0.0, 1.0, 1.0];
-        abstol = 1.0e-9, reltol = 1.0e-9
+        abstol = 1.0e-10, reltol = 1.0e-10
     )
     controls = Tunable(1; kind = Val(:parameter)) => collect(0.1:0.1:11.9)
     fixed = (
