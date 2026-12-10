@@ -5,8 +5,13 @@ Measurements `y` of one observed quantity at the sorted, unique times `t`. The
 `selector` is a state symbol or index, a map `(u, p, t) -> y` returning a scalar,
 or a scalar Julia expression such as `:(p₁ * u₁)`. Expressions use state and
 parameter values at each observation time. Prepared fits compile them once.
-The noise scale `σ` is `nothing` (unweighted residuals), a scalar, or a vector
-matching `y`.
+The noise `σ` is `nothing` (unweighted residuals), a standard deviation of
+additive normal noise as a scalar or a vector matching `y`, or a noise map that
+returns the density of each measurement: a map `(ŷ, u, p, t) -> d` of the
+prediction `ŷ`, or an expression `:(ŷ -> d)` that may read states, parameters,
+time, and observation parameters. Densities implement DensityInterface, such as
+[`CorleoneNormal`](@ref), [`CorleoneLaplace`](@ref), or Distributions.jl
+distributions. Noise maps require the [`negative_log_likelihood`](@ref).
 
 # Fields
 $(FIELDS)
@@ -18,23 +23,23 @@ $(FIELDS)
     t
     "The measured values."
     y
-    "The noise scale, or `nothing` for unweighted residuals."
+    "The noise scale or noise map, or `nothing` for unweighted residuals."
     σ
 end
 
 """
 $(SIGNATURES)
 
-Construct an [`Observation`](@ref) from `selector => (t, y)` or `selector => (t, y, σ)`.
+Construct an [`Observation`](@ref) from `selector => (t, y)` or `selector => (t, y, σ)`,
+where `σ` is a standard deviation, a vector of them, or a noise map such as
+`:(ŷ -> CorleoneNormal(ŷ, sd; log = true))`.
 """
 function Observation((selector, data)::Pair)
     length(data) in (2, 3) || throw(ArgumentError("Observation data must contain (t, y) or (t, y, σ)."))
     t, y, σ = length(data) == 2 ? (data..., nothing) : data
     length(t) == length(y) || throw(DimensionMismatch("Expected $(length(t)) values for $selector, got $(length(y))."))
     issorted(t) && allunique(t) || throw(ArgumentError("Observation times of $selector must be sorted and unique."))
-    isnothing(σ) || (σ isa Real ? σ > 0 : all(>(0), σ)) || throw(ArgumentError("Noise scales of $selector must be positive."))
-    isnothing(σ) || σ isa Real || length(σ) == length(y) ||
-        throw(DimensionMismatch("Noise scales of $selector must be scalar or match its values."))
+    isnothing(σ) || check_noise(σ, y, selector)
     return Observation(selector, collect(t), collect(float.(y)), σ)
 end
 
@@ -158,22 +163,83 @@ function residual_from_samples(layer, experiment::Experiment, traj, values, eval
 end
 
 function residual_from_samples(layer, observation::Observation, traj, values, eval_module, evaluator)
-    indices = sample_indices(traj.t, observation.t)
-    all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its trajectory."))
-    selector = observation.selector
-    if selector isa Expr
-        selector = compile_observation_expression(selector, SymbolicIndexingInterface.symbolic_container(traj), traj.t, layer, eval_module, evaluator)
-    end
+    indices = observation_sample_indices(traj, observation)
+    selector = sample_selector(observation.selector, traj, layer, eval_module, evaluator)
     return observation_residual(observation, traj, indices, values, selector)
 end
 
-function observation_residual(observation, traj, indices, values = (), selector = observation.selector)
-    prediction = map(k -> observe(selector, traj, k, values), indices)
-    return weighted(observation.σ, observation.y .- prediction)
+function observation_sample_indices(traj, observation)
+    indices = sample_indices(traj.t, observation.t)
+    all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its trajectory."))
+    return indices
 end
 
-weighted(::Nothing, r) = r
-weighted(σ, r) = r ./ σ
+sample_selector(selector, traj, layer, eval_module, evaluator) = selector
+sample_selector(selector::Expr, traj, layer, eval_module, evaluator) =
+    compile_observation_expression(selector, SymbolicIndexingInterface.symbolic_container(traj), traj.t, layer, eval_module, evaluator)
+
+function observation_residual(observation, traj, indices, values = (), selector = observation.selector)
+    prediction = map(k -> observe(selector, traj, k, values), indices)
+    return weighted(observation.σ, observation.y, prediction)
+end
+
+weighted(::Nothing, y, prediction) = y .- prediction
+weighted(σ::Union{Real, AbstractArray}, y, prediction) = (y .- prediction) ./ σ
+weighted(σ, y, prediction) = no_residual_form()
+
+"""
+$(SIGNATURES)
+
+Return the negative log-likelihood of `experiment` or `observation` for its
+predicted trajectory, summed over all measurements. Every observation needs a
+noise scale or model; a plain scale is the standard deviation of additive normal
+noise. Each measurement `y` contributes `-logdensityof(d, y)` for its density `d`.
+Unlike the squared residuals, the result includes the normalization terms, so it
+supports estimated noise scales and arbitrary measurement densities. Expressions in
+selectors and noise maps are compiled as for [`residual`](@ref); pass the module
+that defines their density constructors as `eval_module`.
+"""
+function negative_log_likelihood(experiment::Experiment, traj; eval_module::Module = @__MODULE__, evaluator = default_evaluator())
+    return likelihood_from_samples(nothing, experiment, traj, (), eval_module, evaluator)
+end
+
+function negative_log_likelihood(observation::Observation, traj; eval_module::Module = @__MODULE__, evaluator = default_evaluator())
+    return likelihood_from_samples(nothing, observation, traj, (), eval_module, evaluator)
+end
+
+"""
+$(SIGNATURES)
+
+Return the summed negative log-likelihood of `experiments` for their predicted
+trajectories, matched by position.
+"""
+negative_log_likelihood(experiments::Union{Tuple, NamedTuple}, trajectories::Union{Tuple, NamedTuple}) =
+    sum(values(map(negative_log_likelihood, experiments, trajectories)))
+
+function likelihood_from_samples(layer, experiment::Experiment, traj, values, eval_module, evaluator)
+    return sum(
+        map(experiment.observations) do observation
+            likelihood_from_samples(layer, observation, traj, values, eval_module, evaluator)
+        end
+    )
+end
+
+function likelihood_from_samples(layer, observation::Observation, traj, values, eval_module, evaluator)
+    indices = observation_sample_indices(traj, observation)
+    selector = sample_selector(observation.selector, traj, layer, eval_module, evaluator)
+    noise = prepare_noise(
+        observation.σ, SymbolicIndexingInterface.symbolic_container(traj), traj.t, layer, eval_module, evaluator
+    )
+    return observation_negative_log_likelihood(observation, traj, indices, values, selector, noise)
+end
+
+function observation_negative_log_likelihood(
+        observation, traj, indices, values = (), selector = observation.selector, noise = observation.σ
+    )
+    isnothing(noise) && throw(ArgumentError("The negative log-likelihood requires a noise scale or model for every observation."))
+    terms = map(i -> sample_likelihood_term(noise, observation.y[i], traj, indices[i], i, selector, values), eachindex(indices))
+    return sum(terms)
+end
 
 observe(selector, traj, k, values) = observe(selector, traj, k)
 function observe(selector, traj, k)
@@ -186,6 +252,7 @@ state_index(traj, selector) = SymbolicIndexingInterface.variable_index(traj, sel
 sample_indices(times, t) = map(ti -> findfirst(==(ti), times), t)
 ChainRulesCore.@non_differentiable state_index(::Any, ::Any)
 ChainRulesCore.@non_differentiable sample_indices(::Any, ::Any)
+ChainRulesCore.@non_differentiable observation_sample_indices(::Any, ::Any)
 
 """
 $(SIGNATURES)

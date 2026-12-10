@@ -48,6 +48,7 @@ function beale_joint_confidence(
         n_accept::Integer = 500, max_samples::Integer = 100_000,
         confidence::Real = 0.95, rng::Random.AbstractRNG = Random.default_rng()
     )
+    check_least_squares(model, "beale_joint_confidence")
     p = length(estimate.x)
     names = map(string, collect(names))
     length(names) == p || throw(ArgumentError("Expected $p names, got $(length(names))."))

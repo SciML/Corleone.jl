@@ -10,7 +10,10 @@ prior_residuals(layer, ps, st) = reduce(
 )
 prior_residual(::Nothing, transform, x) = similar(x, 0)
 prior_residual(prior::Normal, ::BoundedTransform, x) = (x .- mean(prior)) ./ std(prior)
-prior_residual(prior, transform, x) = throw(
+prior_residual(prior::CorleoneNormal, transform::BoundedTransform, x) =
+    prior.log ? unsupported_prior_residual() : (x .- prior.μ) ./ prior.σ
+prior_residual(prior, transform, x) = unsupported_prior_residual()
+unsupported_prior_residual() = throw(
     ArgumentError(
         "Least-squares problems support Normal priors on untransformed parameters only; use OptimizationProblem."
     )
@@ -21,7 +24,7 @@ $(SIGNATURES)
 
 Construct a residual least-squares problem from an experiment
 [`CorleoneDynamicOptProblem`](@ref). The prepared observation maps and sampling
-indices are reused. Untransformed Normal priors add residual rows. Finite
+indices are reused. Untransformed Normal or `CorleoneNormal` priors add residual rows. Finite
 parameter bounds are passed as `lb` and `ub` in internal coordinates; NonlinearSolve
 honors them natively or through a bounds transform. General priors and constraints
 use `OptimizationProblem(model, ad)`.
@@ -37,6 +40,7 @@ function SciMLBase.NonlinearLeastSquaresProblem(
     )
     all(==(-Inf), model.lcons) && all(==(Inf), model.ucons) ||
         throw(ArgumentError("Least-squares problems require an unconstrained model; use OptimizationProblem."))
+    check_least_squares(model, "A least-squares problem")
     owner = model.objective.owner
     q0, reconstruct = pack(vectorize, ps)
     n_prior = length(prior_residuals(owner, ps, st))

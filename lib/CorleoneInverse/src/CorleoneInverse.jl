@@ -6,14 +6,15 @@ import Corleone: CorleoneDynamicOptProblem, append_experiment, evaluate_trajecto
     get_number_of_shooting_constraints, n_observations, optimization_matching,
     optimization_matching!, optimization_prediction, optimization_schedule, residual, log_prior, parameter_collections,
     optimization_dependency_rows
-using Corleone: Corleone, BoundedTransform, ShootingLayer, Experiment, Experiments, EvaluationLayer,
+using Corleone: Corleone, BoundedTransform, CorleoneNormal, ShootingLayer, Experiment, Experiments, EvaluationLayer,
     control_indices, default_evaluator, default_vectorizer, get_bounds, internal_values, natural_values, optimization_constraints,
     pack, shooting_constraints,
     collect_expression_times!, compile_trajectory_expression,
     experiment_fields, expression_sample_grid,
     expression_symbol_indices, get_saveat, observation_residual, optimization_times,
     optimization_trajectory, prepare_constraint_bounds, prepare_dynamic_opt_problem,
-    sample_indices, scalar_objective, state_index
+    sample_indices, scalar_objective, state_index,
+    least_squares_noise, negative_log_likelihood, noise_scale_map, observation_negative_log_likelihood, prepare_noise
 # Public integration hooks for layers that wrap shooting layers.
 using Corleone: compile_observation_expression, compose_evaluation, dependency_column_ids, dependency_pattern,
     evaluation_parameters, experiment_components, experiment_trajectories, expression_signals, shooting_dependency_context,

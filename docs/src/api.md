@@ -20,7 +20,8 @@ Annotations
 ```
 
 Annotations accept a `transform` (load [TransformVariables](https://www.tamaspapp.eu/TransformVariables.jl/stable/)) and a univariate `prior`
-(load [Distributions](https://juliastats.org/Distributions.jl/stable/)). Transformed values are stored in internal coordinates in the
+implementing [DensityInterface](https://github.com/JuliaMath/DensityInterface.jl), such as [`CorleoneNormal`](@ref) or a
+[Distributions](https://juliastats.org/Distributions.jl/stable/) distribution. Transformed values are stored in internal coordinates in the
 [Lux](https://lux.csail.mit.edu/stable/) parameters; layer outputs and defaults stay natural. Without an explicit
 transform, `BoundedTransform` stores the bounds and uses identity coordinates.
 Explicit TransformVariables transforms replace it and use unbounded optimizer
@@ -77,7 +78,8 @@ trajectoryplot!
 
 Observations and experiments belong to Corleone and can be used independently of
 CorleoneInverse. Prepare the observation grid with `experiment_state`, predict with
-`layer(experiment, ps, st)`, and compare predictions with `residual`.
+`layer(experiment, ps, st)`, and compare predictions with `residual` or
+`negative_log_likelihood`.
 
 ```@docs
 Observation
@@ -88,6 +90,23 @@ Experiments
 append_experiment
 residual
 n_observations
+```
+
+### Noise models
+
+A plain noise scale is the standard deviation of additive normal noise. A noise
+map `:(ŷ -> d)` or `(ŷ, u, p, t) -> d` returns the density `d` of each measurement,
+which may depend on the trajectory, parameters, or observation parameters. Densities
+implement [DensityInterface](https://github.com/JuliaMath/DensityInterface.jl), as
+the two below and Distributions.jl distributions do.
+
+```@docs
+CorleoneNormal
+CorleoneNormal(::Any, ::Any)
+CorleoneLaplace
+CorleoneLaplace(::Any, ::Any)
+negative_log_likelihood
+Corleone.least_squares_noise
 ```
 
 ## Symbolic bookkeeping

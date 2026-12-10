@@ -1,9 +1,13 @@
 module CorleoneDistributionsExtension
 
 import Corleone
-using Distributions: UnivariateDistribution, logpdf
+using Distributions: Distribution, Univariate
 
-Corleone.log_density(prior::UnivariateDistribution, x) = logpdf(prior, x)
-Corleone.validate_prior(::UnivariateDistribution) = nothing
+# DensityInterface evaluates Distributions.jl priors; each prior applies to one value.
+function Corleone.validate_prior(prior::Distribution)
+    prior isa Distribution{Univariate} ||
+        throw(ArgumentError("Unsupported prior $(typeof(prior)); priors must be univariate."))
+    return nothing
+end
 
 end

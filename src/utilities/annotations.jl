@@ -130,9 +130,18 @@ function fallback_default(@nospecialize(problem), x, indep, sym, index)
     return values[index]
 end
 
-# Prior support is supplied by the Distributions extension.
+# Priors are univariate densities implementing DensityInterface; the Distributions
+# extension rejects multivariate distributions.
 validate_prior(::Nothing) = nothing
-validate_prior(prior) = throw(ArgumentError("Unsupported prior $(typeof(prior)); load Distributions for univariate priors."))
+function validate_prior(prior)
+    DensityKind(prior) === HasDensity() || throw(
+        ArgumentError(
+            "Unsupported prior $(typeof(prior)); priors must be univariate densities implementing DensityInterface, " *
+                "such as CorleoneNormal or a Distributions.jl distribution."
+        )
+    )
+    return nothing
+end
 
 # Callbacks are checked after evaluation, without drawing from their RNG twice.
 # Each natural value must lie in the transform's domain, so its internal value is finite.

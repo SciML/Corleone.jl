@@ -266,3 +266,17 @@ function residual(
     )
     return residual_from_samples(layer, experiment, trajectory, evaluation_values(layer, parameters, evaluation_state), eval_module, evaluator)
 end
+
+"""
+    negative_log_likelihood(layer::EvaluationLayer, experiment::Experiment, trajectory, parameters; evaluation_state, eval_module, evaluator)
+
+Evaluate the negative log-likelihood of observations against saved samples. Noise
+scale expressions may read observation parameters. Values are supplied as for
+[`residual`](@ref).
+"""
+function negative_log_likelihood(
+        layer::EvaluationLayer, experiment::Experiment, trajectory, parameters;
+        eval_module::Module = @__MODULE__, evaluator = default_evaluator(), evaluation_state = layer.fixed
+    )
+    return likelihood_from_samples(layer, experiment, trajectory, evaluation_values(layer, parameters, evaluation_state), eval_module, evaluator)
+end

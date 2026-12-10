@@ -27,6 +27,9 @@ withenv("GROUP" => GROUP) do
             @safetestset "Experiment layers" begin
                 include("core/experiment_layers.jl")
             end
+            @safetestset "Likelihood objectives" begin
+                include("core/likelihood.jl")
+            end
             @safetestset "Linear regression" begin
                 include("core/linear_regression.jl")
             end

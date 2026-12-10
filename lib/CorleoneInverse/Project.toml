@@ -43,7 +43,7 @@ Corleone = "2.2"
 # Earlier Enzyme extensions reference the removed has_easy_rule API.
 DiffEqBase = "7.21.6"
 DifferentiationInterface = "0.7"
-Distributions = "0.25"
+Distributions = "0.25.30"
 DocStringExtensions = "0.9.3"
 ForwardDiff = "1.3"
 Ipopt = "1"

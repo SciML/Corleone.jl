@@ -33,7 +33,8 @@ also requires loading CICOBase. `problem` is the
 fitted model and packed layout. Returns a [`ProfileLikelihoodResult`](@ref).
 
 The objective must be the negative log-likelihood, such as a model constructed
-with `reducer = x -> sum(x) / 2` and known noise scales. Profiling starts at the
+with `reducer = negative_log_likelihood`, or with `reducer = x -> sum(x) / 2` and
+known noise scales. Profiling starts at the
 retained internal optimum, so bounds, endpoints, and curves are in internal
 optimizer coordinates, also for transformed parameters. The objective and its
 box bounds are used unchanged.

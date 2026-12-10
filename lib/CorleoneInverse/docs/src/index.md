@@ -42,7 +42,7 @@ Two solver problems are available:
 
 | Solver problem | Use it for |
 | --- | --- |
-| `NonlinearLeastSquaresProblem(model)` | Plain least squares with annotation bounds and untransformed Normal priors. |
+| `NonlinearLeastSquaresProblem(model)` | Plain least squares with annotation bounds and untransformed Normal or `CorleoneNormal` priors. |
 | `OptimizationProblem(model, ad)` | General priors, user constraints, and multiple-shooting equalities. |
 
 The scalar objective used by `OptimizationProblem` is the mean squared residual
@@ -50,6 +50,14 @@ minus `log_prior`. Pass `reducer = x -> sum(x) / 2` to the model constructor for
 the Gaussian half-sum, which is the scaling the [statistics](#Uncertainty-estimates)
 assume when priors are present. The reducer receives the squared, noise-scaled
 residuals; priors and constraints are added separately.
+
+Pass `reducer = negative_log_likelihood` to minimize the full negative
+log-likelihood of the noise models instead. It includes the normalization terms,
+such as ``\log \sigma`` for normal noise, so it can estimate noise scales and fit
+noise maps such as `:(ŷ -> CorleoneLaplace(ŷ, b))` or any Distributions.jl density. Residual reducers, `NonlinearLeastSquaresProblem`,
+`ParameterEstimate`, and `beale_joint_confidence` reject noise that has no residual
+form; [`profile_likelihood`](@ref) works with either objective. See
+[noise models](@ref inverse_noise_models).
 
 ## Uncertainty estimates
 
@@ -81,7 +89,7 @@ is loaded.
     The estimate is a local, linearized approximation. It assumes an interior
     optimum, away from active inequalities and parameter bounds. With priors, it
     also assumes known noise scales and a fit of half the weighted residual sum
-    of squares minus the log prior: use least squares with Normal priors, or
+    of squares minus the log prior: use least squares with Normal or `CorleoneNormal` priors, or
     `reducer = x -> sum(x) / 2` with `OptimizationProblem`.
 
 ## Profile likelihoods
