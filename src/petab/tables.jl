@@ -531,6 +531,12 @@ function __init__()
             print(io, "\nReading PEtab problem files requires CSV and YAML; load them with `using CSV, YAML`.")
         elseif exception.f === import_model
             print(io, "\nLoading SBML models requires SBMLImporter and ModelingToolkit; load them with `using SBMLImporter, ModelingToolkit`.")
+        elseif exception.f === network_model || exception.f === network_parameters
+            print(io, "\nPEtab SciML networks require Lux and NNlib; load them with `using Lux, NNlib`.")
+        elseif exception.f === load_network
+            print(io, "\nReading PEtab SciML networks requires YAML, Lux, and NNlib; load them with `using YAML, Lux, NNlib`.")
+        elseif exception.f === read_arrays
+            print(io, "\nReading PEtab SciML array files requires HDF5; load it with `using HDF5`.")
         elseif exception.f in TABLE_READERS
             print(io, "\nPEtab readers take a named tuple of columns; load Tables, or a package that loads it such as DataFrames or CSV, for other tables.")
         end

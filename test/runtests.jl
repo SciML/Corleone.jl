@@ -162,6 +162,12 @@ else
                     return @safetestset "PEtab test suite" include("petabsuite/suite.jl")
                 end,
             ),
+            "PEtabSciML" => (;
+                env = joinpath(@__DIR__, "petabsciml"),
+                body = function ()
+                    return @safetestset "PEtab SciML networks" include("petabsciml/networks.jl")
+                end,
+            ),
             "Distributed" => (;
                 env = joinpath(@__DIR__, "distributed"),
                 body = function ()

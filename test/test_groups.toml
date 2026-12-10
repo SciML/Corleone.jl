@@ -40,3 +40,7 @@ os = ["ubuntu-latest"]
 [PEtabSuite]
 versions = ["1"]
 os = ["ubuntu-latest"]
+
+[PEtabSciML]
+versions = ["1"]
+os = ["ubuntu-latest"]

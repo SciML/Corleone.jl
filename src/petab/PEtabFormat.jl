@@ -22,6 +22,7 @@ using SciMLPublic: @public
 @public PEtabModelFile, PEtabProblem, read_observables, read_measurements, read_conditions, read_experiments
 @public read_parameters, read_mapping, read_problem, observation, parameter_priors, prior_density, distribution_prior
 @public measurement_experiments, import_model, load_model, assemble, model_identifier, model_names, petab_ode
+@public network_model, load_network, network_parameters, read_arrays
 
 const RESERVED = ("true", "false", "inf", "time", "nan")
 const NUMBER = r"^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?$"
@@ -520,5 +521,6 @@ end
 
 include("tables.jl")
 include("assemble.jl")
+include("sciml.jl")
 
 end

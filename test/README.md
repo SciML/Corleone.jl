@@ -46,3 +46,6 @@ mappings, experiment batches, and trajectory export including reset samples.
 PEtabSuite runs the SBML cases of the PEtab v2 test suite, pinned to one commit in
 `test/petabsuite/Artifacts.toml` and downloaded on first use. Cases that need
 unsupported features are marked broken with the reason.
+
+PEtabSciML runs the network import cases of the PEtab SciML test suite, pinned to
+one commit in `test/petabsciml/Artifacts.toml` and downloaded on first use.
