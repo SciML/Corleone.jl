@@ -112,11 +112,37 @@ measurements are in the
 Corleone hands the state and the derivative over at every control switch of a
 `DAEProblem`: the integrator's final derivative becomes the next segment's `du0`, so
 `initializealg = NoInit()` with lifted algebraic initial states needs no
-re-initialization per switch (see `examples/lotka_dae`).
+re-initialization per switch (see `examples/lotka_dae`). The integrator itself is
+restarted for the next segment instead of rebuilt, which removes about half of the
+primal solve time; a segment with other scalar types (for example AD duals after a
+`Float64` segment) gets a new integrator.
 
-Reverse mode treats that carried derivative as a startup guess without a gradient. For
+Reverse mode treats the carried derivative as a startup guess without a gradient. For
 a consistent index-1 DAE the solution depends on `(u0, p)` only, so the segment
 pullback differentiates with respect to `u0` and `p` through SciMLSensitivity's DAE
 adjoint, which also does not differentiate `du0`. Load SciMLSensitivity for Zygote.
-Reverse mode scales with the number of states and parameters per segment (the default
-sensitivity is forward-based for small segments), not with the number of segments.
+Each segment is differentiated separately, so the cost per gradient does not grow
+with the number of controls the way chunked forward mode does. On the Lotka fishing
+DAE with 120 controls and `DFBDF()` at `abstol = reltol = 1e-9`, one gradient takes
+about 60 ms with Zygote and about 145 ms with ForwardDiff. Through the optimization
+facade, use `AutoZygote()` with the default in-place constraints.
+
+### Optimizing with BDF solvers
+
+True `DAEProblem`s are solved by variable-step, variable-order BDF methods. When the
+adaptive step or order sequence changes between nearby parameter values, the computed
+objective jumps by about 20 times the solver tolerance (measured on the Lotka DAE:
+2e-8 at `1e-9`, 5e-10 at `1e-11`, flattening near 5e-11). The same problem in
+mass-matrix form with `Rodas5P` is about 1000 times smoother. The gradients are
+accurate (relative error about 2e-8 at `1e-9`), but an interior-point method asked
+for a stationarity residual of `1e-8` then stalls in the line search: Ipopt reported
+`Error in step computation` at solver tolerance `1e-9`, hit the iteration limit
+(1000) at `1e-10`, and was still stalled after more than 750 iterations at `1e-11` and
+`1e-12`. Tightening the Newton tolerance of the BDF solver does not change this.
+
+Match the optimizer tolerance to the noise instead. With `abstol = reltol = 1e-9`
+or `1e-10` and Ipopt `tol = 1e-6` (limited-memory Hessian), the 120-control fishing
+problem converges in about 130 iterations to the published optimum 1.34434, with
+`ReturnCode.Success`, for ForwardDiff and for Zygote. If you need tighter
+optimizer tolerances, use the mass-matrix form when your DAE has a constant mass
+matrix.

@@ -106,9 +106,28 @@ end
     # The derivative carried out of a segment is the endpoint derivative of the
     # solve (here ∂ₜu₁ = -p u₁, ∂ₜu₂ = p u₁), accurate to the solver tolerance.
     segment = remake(c.layer.problem; p = [2.0], tspan = (0.0, 0.5), u0 = [1.0, 0.0], du0 = [-2.0, 2.0])
-    sol, du = Corleone.solve_dae_segment(segment, DFBDF(), segment.u0, segment.du0, segment.p, segment.tspan, (;))
+    sol, integ = Corleone.solve_dae_segment(nothing, segment, DFBDF(), segment.u0, segment.du0, segment.p, segment.tspan, (;))
     @test sol.u[end] ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
-    @test du ≈ 2exp(-1) .* [-1.0, 1.0] rtol = 1.0e-7
+    @test integ.du ≈ 2exp(-1) .* [-1.0, 1.0] rtol = 1.0e-7
+    # Restarting that integrator for the next segment keeps the earlier solution intact
+    # and matches a fresh solve.
+    saved = copy(sol.u[end])
+    next, _ = Corleone.solve_dae_segment(integ, segment, DFBDF(), sol.u[end], integ.du, [1.0], (0.5, 1.0), (;))
+    @test sol.u[end] == saved
+    @test sol.t == [0.0, 0.5]
+    @test next.t == [0.5, 1.0]
+    @test next.u[end] ≈ [exp(-1.5), 1 - exp(-1.5)] rtol = 1.0e-7
+
+    # A segment whose scalar types differ from the integrator's (here AD duals after a
+    # Float64 segment) cannot reuse its typed caches and gets a new integrator.
+    fresh_integ = Ref{Any}(integ)
+    dsol = ForwardDiff.derivative(1.0) do rate
+        typed, fresh_integ[] = Corleone.solve_dae_segment(integ, segment, DFBDF(), [0.5, 0.5] .+ 0 * rate, integ.du, [rate], (0.5, 1.0), (;))
+        return typed.u[end][1]
+    end
+    @test fresh_integ[] !== integ
+    # u₁(1) = 0.5 exp(-rate / 2), so the derivative with respect to the rate is -0.25 exp(-1 / 2).
+    @test dsol ≈ -0.25 * exp(-0.5) rtol = 1.0e-6
 end
 
 @testset "DAE shooting forward-mode gradient" begin
