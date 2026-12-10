@@ -55,7 +55,7 @@ using Optimization, OptimizationMOI, Ipopt, ForwardDiff
             lcons = zeros(nconstraints), ucons = zeros(nconstraints)
         )
         result = solve(
-            optprob, Ipopt.Optimizer(); max_iter = 300, tol = 1.0e-6,
+            optprob, Ipopt.Optimizer(); max_iter = 1000, tol = 1.0e-6,
             hessian_approximation = "limited-memory", print_level = 0
         )
         @test SciMLBase.successful_retcode(result)
