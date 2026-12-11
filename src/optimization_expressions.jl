@@ -22,6 +22,8 @@ RuntimeGeneratedFunctions.init(@__MODULE__)
 # modified while Corleone is being precompiled. The parser supplies one generated
 # argument and a numerical expression body.
 function expression_globals(expr::Expr, argument, context)
+    # Keyword argument names, as in `f(x; log = true)`, are not globals.
+    expr.head === :kw && return Expr(:kw, first(expr.args), expression_globals(last(expr.args), argument, context))
     return Expr(expr.head, map(x -> expression_globals(x, argument, context), expr.args)...)
 end
 expression_globals(sym::Symbol, argument, context) = sym === argument ? sym : GlobalRef(context, sym)
@@ -158,6 +160,8 @@ function replace_expression_samples(expr::Expr, indices, times, input)
         i > 0 && times[i] == t || throw(ArgumentError("Expression time $t was not saved by the solver."))
         return expression_sample_lookup(input, indices[symbol], i)
     end
+    # Keyword argument names are not signal values either.
+    expr.head === :kw && return Expr(:kw, first(expr.args), replace_expression_samples(last(expr.args), indices, times, input))
     # Function names are not signal values. Preserve ordinary Julia calls, while
     # replacing their arguments; other expression heads retain their Julia meaning.
     args = expr.head === :call ?
@@ -241,6 +245,39 @@ function observe(expression::ObservationExpression, traj, k, evaluation)
     parameters = SymbolicIndexingInterface.parameter_values_at_time(traj, traj, t)
     return expression(traj.u[k], parameters, t, evaluation)
 end
+
+# A noise expression `ŷ -> d` reads the prediction as one more sample.
+struct DistributionExpression{F, D}
+    f::F
+    dependencies::D
+end
+
+(expression::DistributionExpression)(prediction, u, p, t, evaluation = ()) =
+    expression.f((; states = u, parameters = p, time = (t,), evaluation, prediction = (prediction,)))
+
+function sample_density(expression::DistributionExpression, prediction, traj, k, i, values)
+    t = traj.t[k]
+    parameters = SymbolicIndexingInterface.parameter_values_at_time(traj, traj, t)
+    return expression(prediction, traj.u[k], parameters, t, values)
+end
+
+# The prediction's own dependencies belong to the observation selector.
+function compile_distribution_expression(expression, sys, times, layer, eval_module, evaluator)
+    name, body = expression.args
+    indices = observation_symbol_indices(sys, layer)
+    haskey(indices, name) &&
+        throw(ArgumentError("The prediction name $name must differ from state, parameter, time, and observation parameter names."))
+    timepoints = Dict{Symbol, Vector{Real}}()
+    collect_expression_times!(timepoints, body, indices)
+    all(isempty, values(timepoints)) ||
+        throw(ArgumentError("Distribution expressions use current-time signal names; sampling times belong in the observation grid."))
+    dependencies = expression_dependencies(body, indices, times)
+    indices[name] = (:prediction, 1)
+    input = EXPRESSION_SAMPLES_ARGUMENT
+    body = Base.remove_linenums!(replace_expression_samples(body, indices, times, input))
+    return DistributionExpression(compile_evaluator(evaluator, Expr(:->, input, body), eval_module), dependencies)
+end
+@non_differentiable compile_distribution_expression(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
 function observation_symbol_indices(sys, layer)
     indices = signal_symbol_indices(sys)
@@ -362,7 +399,7 @@ expression, or `nothing` for an opaque callback. `kind` is `:states`, `:paramete
 `resolve` function of [`shooting_dependency_context`](@ref).
 """
 expression_signals(@nospecialize(f)) = nothing
-expression_signals(f::Union{ParsedTrajectoryExpression, ObservationExpression}) = f.dependencies
+expression_signals(f::Union{ParsedTrajectoryExpression, ObservationExpression, DistributionExpression}) = f.dependencies
 
 # Opaque callbacks may read any trajectory value. Parsed expressions expose the
 # signals they read; unknown vector output structure shares their union per row.

@@ -39,6 +39,8 @@ internal_bounds(::BoundedTransform, bounds) = bounds
 internal_bounds(t, bounds) = get_bounds(t)
 
 log_density(::Nothing, x) = zero(x)
+# Priors are univariate densities implementing DensityInterface.
+log_density(prior, x) = logdensityof(prior, x)
 
 # Constructor normalization keeps transforms as independent implementations of the
 # same protocol. Explicit transforms replace bound keywords; only the default

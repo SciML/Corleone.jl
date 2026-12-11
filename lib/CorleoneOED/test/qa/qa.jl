@@ -19,6 +19,7 @@ const CORLEONE_REEXPORTS = (
     :trajectoryplot, :trajectoryplot!, :log_prior,
     :experiments_from_dataframe, :trajectories_dataframe,
     :BoundedTransform, :Experiments, :append_experiment, :Observation, :Experiment, :experiment_state, :residual, :n_observations,
+    :CorleoneNormal, :CorleoneLaplace, :negative_log_likelihood,
     :StageLinkage, :StageTransition, :Stages, :get_number_of_linkage_constraints, :linkage_residual,
 )
 const SYMBOLICS_REEXPORTS = (

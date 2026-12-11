@@ -7,6 +7,7 @@ import LinearAlgebra
 using SparseArrays: SparseArrays, SparseMatrixCSC, sparse
 using Random: Random, MersenneTwister
 using ConcreteStructs: ConcreteStructs, @concrete
+using DensityInterface: DensityInterface, DensityKind, HasDensity, logdensityof
 
 using SciMLBase: SciMLBase, EnsembleDistributed, EnsembleSerial, EnsembleThreads,
     ODEProblem, remake, solve
@@ -93,10 +94,12 @@ export ShootingLayer
 
 include("utilities/parameter_collections.jl")
 
+include("utilities/noise.jl")
 include("utilities/experiments.jl")
 include("layers/experiment.jl")
 export Experiments, append_experiment
 export Observation, Experiment, experiment_state, residual, n_observations
+export CorleoneNormal, CorleoneLaplace, negative_log_likelihood
 
 export get_bounds, get_lower_bound, get_upper_bound, get_integrality, get_number_of_shooting_constraints
 export shooting_constraints, shooting_constraints!, add_parameter_segments!, adapt_timegrid!
@@ -114,6 +117,7 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 @public evaluation_parameters, compose_evaluation, compile_observation_expression, experiment_components, experiment_trajectories
 @public optimization_dependency_rows, dependency_column_ids, shooting_dependency_context
 @public trajectory_constraint_dependencies, expression_signals, dependency_pattern
+@public least_squares_noise
 
 include("deprecation/controls.jl")
 include("deprecation/single_shooting.jl")

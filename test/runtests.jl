@@ -101,6 +101,9 @@ else
             @safetestset "Experiments" begin
                 include("core/experiments.jl")
             end
+            @safetestset "Noise models" begin
+                include("core/noise_models.jl")
+            end
             @safetestset "Trajectory" begin
                 include("core/trajectory.jl")
             end

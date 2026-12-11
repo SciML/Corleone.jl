@@ -64,6 +64,9 @@ function experiment_dependency_rows(model, packed_ids, st; observations = false,
         observations || continue
         for observation in model.objective.data[key].observations
             signals = observation_signals(observation.selector, shooting)
+            # A noise map adds its own reads to each likelihood term.
+            noise = noise_scale_map(observation.σ)
+            isnothing(noise) || (signals = vcat(collect(signals), collect(observation_signals(noise, shooting))))
             append!(residuals, (resolve(signals, index) for index in observation.indices))
         end
     end
@@ -101,7 +104,8 @@ end
 
 function experiment_objective_cliques(model, residuals, ids, st)
     reducer = model.objective.reducer
-    cliques = reducer === mean || reducer === sum ? residuals : [foldl(union!, residuals; init = BitSet())]
+    separable = reducer === mean || reducer === sum || reducer === negative_log_likelihood
+    cliques = separable ? residuals : [foldl(union!, residuals; init = BitSet())]
     # Annotation priors and their transforms act on individual coordinates.
     for (collection, values, inserted) in parameter_collections(model.layer, ids, st)
         isnothing(collection.prior) && continue

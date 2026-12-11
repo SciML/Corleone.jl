@@ -32,6 +32,74 @@ A measurement expression uses the state and parameter names at the sample time;
 observations = Experiment(:(p₁ * u₁ + t) => (times, values, 0.1))
 ```
 
+## [Noise models](@id inverse_noise_models)
+
+A plain `σ` is the standard deviation of additive normal noise. Other measurement
+errors are written as a noise map: a function of the prediction ``\hat y = h`` that
+returns the density of the measurement. Any density implementing
+[DensityInterface](https://github.com/JuliaMath/DensityInterface.jl) works;
+Corleone provides the normal and Laplace densities, and Distributions.jl supplies
+the rest:
+
+| Noise | Measurement model |
+| --- | --- |
+| `σ` | ``y \sim \mathcal{N}(\hat y, \sigma^2)`` |
+| `:(ŷ -> CorleoneNormal(ŷ, σ; log = true))` | ``\log y \sim \mathcal{N}(\log \hat y, \sigma^2)`` |
+| `:(ŷ -> CorleoneLaplace(ŷ, b))` | ``y \sim \mathrm{Laplace}(\hat y, b)`` |
+| `:(ŷ -> CorleoneLaplace(ŷ, b; log = true))` | ``\log y \sim \mathrm{Laplace}(\log \hat y, b)`` |
+| `(ŷ, u, p, t) -> d` | ``y \sim d``, any density |
+
+An expression `:(ŷ -> d)` names the prediction freely; its body reads states,
+parameters, time, and observation parameters like a measurement expression. This
+gives proportional error models and estimated noise scales. Declare the latter as
+observation parameters and fit the full negative log-likelihood:
+
+```julia
+noise = :(ŷ -> CorleoneNormal(ŷ, sd_abs + sd_rel * ŷ))
+observations = Experiment(:u₁ => (times, values, noise))
+model = CorleoneDynamicOptProblem(
+    shooting, observations;
+    reducer = negative_log_likelihood,
+    observation_parameters = (
+        sd_abs = Tunable(default = 0.1, lowerbound = 1.0e-6),
+        sd_rel = Tunable(default = 0.05, lowerbound = 0.0),
+    ),
+)
+```
+
+Expressions resolve constructors in `eval_module`. Corleone's densities resolve by
+default; pass the module that loaded Distributions.jl for its distributions:
+
+```julia
+using Distributions: Gamma
+observations = Experiment(:u₁ => (times, values, :(ŷ -> Gamma(shape, ŷ / shape))))
+model = CorleoneDynamicOptProblem(
+    shooting, observations;
+    reducer = negative_log_likelihood, eval_module = @__MODULE__,
+    observation_parameters = (shape = Tunable(default = 10.0, lowerbound = 0.1),),
+)
+```
+
+[`CorleoneNormal`](@ref) and [`CorleoneLaplace`](@ref) return a zero density
+outside their support, which the optimizer sees as an infinite objective. Other
+distributions may throw instead, so the map must be valid for every prediction
+the optimizer visits; here bounds that keep the prediction positive do that.
+
+Least squares is the maximum-likelihood fit only for normal noise with a fixed
+standard deviation. Noise maps therefore require `reducer = negative_log_likelihood`,
+and residual-based tools reject them. [`negative_log_likelihood`](@ref) also
+evaluates a single experiment against its trajectory, like [`residual`](@ref).
+
+Log-normal noise with a fixed standard deviation is the exception: its likelihood
+differs from normal noise on the log scale only by ``\sum \log y``, which does not
+depend on the parameters. Fit it as least squares on log-transformed measurements
+to keep `NonlinearLeastSquaresProblem`, [`ParameterEstimate`](@ref), and Beale
+regions available:
+
+```julia
+observations = Experiment(:(log(u₁)) => (times, log.(values), 0.1))
+```
+
 ## Estimated and fixed values
 
 Estimated values are declared with Corleone's annotations on the shooting layer:
@@ -41,7 +109,9 @@ is fixed, and tunable initial conditions are estimated as well.
 ### Transforms and priors
 
 Annotations accept an increasing scalar `transform` from [TransformVariables](https://www.tamaspapp.eu/TransformVariables.jl/stable/) and a
-univariate `prior` from [Distributions](https://juliastats.org/Distributions.jl/stable/). Both refer to natural values:
+univariate `prior` density, such as [`CorleoneNormal`](@ref) or a distribution from
+[Distributions](https://juliastats.org/Distributions.jl/stable/). Any density implementing
+[DensityInterface](https://github.com/JuliaMath/DensityInterface.jl) works. Both refer to natural values:
 
 ```julia
 Tunable(1; kind = Val(:parameter), default = 1.2, transform = asℝ₊, prior = LogNormal(0.0, 0.5))

@@ -1,3 +1,25 @@
+# Corleone 2.4 release
+
+CorleoneInverse 0.1.2 requires Corleone 2.4.
+
+## Corleone 2.4.0
+
+- Add noise models for observations: `CorleoneNormal` and `CorleoneLaplace`
+  densities, optionally on the log scale, and noise maps `(ŷ, u, p, t) -> density`
+  or `:(ŷ -> density)` returning any DensityInterface density, including
+  Distributions.jl distributions.
+- Add `negative_log_likelihood` for experiments, observations, and evaluation layers.
+- Priors accept any univariate DensityInterface density, including `CorleoneNormal`.
+  Distributions.jl priors require Distributions 0.25.30 or later.
+
+## CorleoneInverse 0.1.2
+
+- Add `reducer = negative_log_likelihood` to fit noise maps and estimated noise
+  parameters by maximum likelihood.
+- Least-squares problems, `ParameterEstimate`, and `beale_joint_confidence` reject
+  noise maps.
+- `CorleoneNormal` priors add residual rows in least-squares problems.
+
 # Corleone 2.2 release
 
 CorleoneOED 2.1.1 and CorleoneInverse 0.1.1 require Corleone 2.2.
