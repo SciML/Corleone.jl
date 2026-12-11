@@ -11,6 +11,13 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
 - Add `negative_log_likelihood` for experiments, observations, and evaluation layers.
 - Priors accept any univariate DensityInterface density, including `CorleoneNormal`.
   Distributions.jl priors require Distributions 0.25.30 or later.
+- Add a Tables extension: `experiments_from_table` imports PEtab 2-style
+  measurements from any Tables.jl table, such as a DataFrame or `CSV.File`, and
+  `trajectories_table` exports simulations as a column table.
+- Deprecate `experiments_from_dataframe`, `trajectories_dataframe`,
+  `Experiment(df)`, and `DataFrame(trajectory)`; they will be removed in
+  Corleone 3.0. Use `experiments_from_table` and
+  `DataFrame(trajectories_table(...))` instead.
 
 ## CorleoneInverse 0.1.2
 

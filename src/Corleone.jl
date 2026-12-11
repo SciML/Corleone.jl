@@ -49,10 +49,11 @@ function trajectoryplot! end
 export trajectoryplot, trajectoryplot!
 
 """
-    experiments_from_dataframe(df; observables = nothing, initial_states = nothing)
+    experiments_from_table(table; observables = nothing, initial_states = nothing)
 
-Import PEtab 2-style measurement rows into a named tuple of [`Experiment`](@ref)s,
-keyed by `experimentId` in first-appearance order. Requires DataFrames.
+Import PEtab 2-style measurement rows from any [Tables.jl](https://tables.juliadata.org/stable/)
+table into a named tuple of [`Experiment`](@ref)s, keyed by `experimentId` in
+first-appearance order. Requires Tables, which DataFrames and CSV load as well.
 Columns are `observableId`, `experimentId`, `time`, and `measurement`.
 `observables` maps IDs (string or symbol keys) to state selectors, callbacks, or
 expressions; by default IDs become state symbols. `initial_states` maps experiment
@@ -60,7 +61,33 @@ IDs to `u0` vectors. Repeated measurements are retained as independent residuals
 An optional `noiseParameters` column accepts positive numeric standard deviations
 or numeric strings; blank entries are unweighted. Full PEtab problem import,
 parameterized noise/observable overrides, preequilibration, and infinite times
-are unsupported and rejected.
+are unsupported and rejected. The input table is not modified.
+"""
+function experiments_from_table end
+
+"""
+    trajectories_table(trajectory; experiment_id = "experiment1", observables = nothing)
+    trajectories_table(trajectories; experiment_ids = nothing, observables = nothing)
+
+Export saved trajectories as a PEtab 2-style table with `observableId`,
+`experimentId`, `time`, and `simulation` columns, returned as a named tuple of
+column vectors. Requires Tables. The result is itself a Tables.jl table, so
+`DataFrame(result)` or `CSV.write(path, result)` consume it directly.
+`observables` maps output IDs to state symbols, indices, or scalar callable objects
+`(u, p, t) -> value`; the default exports every state. Collections may be vectors,
+tuples, or named tuples. Named tuple keys supply experiment IDs; otherwise IDs
+are `experiment1`, `experiment2`, … unless `experiment_ids` is supplied.
+Extra columns `sampleIndex` (one-based saved sample index) and `resetSide`
+(`"incoming"`, `"outgoing"`, or `"none"`) preserve both sides of resets.
+"""
+function trajectories_table end
+
+"""
+    experiments_from_dataframe(table; observables = nothing, initial_states = nothing)
+
+!!! warning "Deprecated"
+    Use [`experiments_from_table`](@ref), which accepts DataFrames and any other
+    Tables.jl table. `experiments_from_dataframe` will be removed in Corleone 3.0.
 """
 function experiments_from_dataframe end
 
@@ -68,20 +95,14 @@ function experiments_from_dataframe end
     trajectories_dataframe(trajectory; experiment_id = "experiment1", observables = nothing)
     trajectories_dataframe(trajectories; experiment_ids = nothing, observables = nothing)
 
-Export saved trajectories as a PEtab 2-style DataFrame with `observableId`,
-`experimentId`, `time`, and `simulation` columns. Requires DataFrames.
-`observables` maps output IDs to state symbols, indices, or scalar callable objects
-`(u, p, t) -> value`; the default exports every state. Collections may be vectors,
-tuples, or named tuples. Named tuple keys supply experiment IDs; otherwise IDs
-are `experiment1`, `experiment2`, … unless `experiment_ids` is supplied.
-Extra columns `sampleIndex` (one-based saved sample index) and `resetSide`
-(`"incoming"`, `"outgoing"`, or `"none"`) preserve both sides of resets.
-`DataFrame(trajectory; kwargs...)` is shorthand for the single-trajectory form;
-`DataFrame(trajectory_vector)` keeps the generic DataFrames table constructor.
+!!! warning "Deprecated"
+    Use `DataFrame(trajectories_table(trajectories; kwargs...))` with
+    [`trajectories_table`](@ref). `trajectories_dataframe`, `DataFrame(trajectory)`,
+    and `Experiment(df)` will be removed in Corleone 3.0.
 """
 function trajectories_dataframe end
 
-export experiments_from_dataframe, trajectories_dataframe
+export experiments_from_table, trajectories_table, experiments_from_dataframe, trajectories_dataframe
 
 # Extensions
 is_extension_loaded(::Val) = false
