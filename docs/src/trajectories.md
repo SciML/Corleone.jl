@@ -91,7 +91,7 @@ with respect to reset or switching times. See
 ## Tables and PEtab-style data
 
 Load [Tables](https://tables.juliadata.org/stable/) alongside `Corleone` to activate the
-optional extension; DataFrames and CSV load it as well. It reads measurements from
+optional extension; [DataFrames](https://dataframes.juliadata.org/stable/) and [CSV](https://csv.juliadata.org/stable/) load it as well. It reads measurements from
 any Tables.jl table, such as a DataFrame, a `CSV.File`, or a named tuple of
 vectors, and returns simulations as a named tuple of column vectors. It uses
 [PEtab 2](https://petab.readthedocs.io/en/latest/v2/documentation_data_format.html)
