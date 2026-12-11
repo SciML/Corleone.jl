@@ -1,8 +1,8 @@
 module CorleonePEtabFilesExtension
 
 using Corleone: PEtabFormat
-using Corleone.PEtabFormat: PEtabMath, PEtabModelFile, PEtabProblem, read_conditions, read_experiments, read_mapping,
-    read_measurements, read_observables, read_parameters
+using Corleone.PEtabFormat: PEtabMath, PEtabModelFile, PEtabNetworkModel, PEtabProblem, PEtabSciML, read_conditions,
+    read_experiments, read_hybridization, read_mapping, read_measurements, read_observables, read_parameters
 import CSV
 import Tables
 import YAML
@@ -46,15 +46,70 @@ function model_files(path, directory, models)
     )
 end
 
+# The PEtab SciML extension, under its specification's name or the test suite's.
+const SCIML_EXTENSIONS = ("petab_sciml", "sciml")
+
 function extensions(path, entries)
     entries isa AbstractDict || problem_error(path, "`extensions` must map extension names to settings.")
     for (name, settings) in entries
         settings isa AbstractDict && haskey(settings, "required") ||
             problem_error(path, "extension $name needs `version` and `required`.")
-        settings["required"] === true &&
+        settings["required"] === true && !(name in SCIML_EXTENSIONS) &&
             problem_error(path, "the problem requires the unsupported extension $name.")
     end
+    count(in(SCIML_EXTENSIONS), keys(entries)) <= 1 || problem_error(path, "the PEtab SciML extension is given twice.")
     return Dict{String, Any}(entries)
+end
+
+function sciml_networks(path, directory, entries)
+    entries isa AbstractDict && !isempty(entries) || problem_error(path, "`neural_networks` must map network IDs to settings.")
+    return Dict{Symbol, PEtabNetworkModel}(
+        map(collect(entries)) do (id, settings)
+            settings isa AbstractDict && haskey(settings, "location") && haskey(settings, "pre_initialization") ||
+                problem_error(path, "network $id needs `location` and `pre_initialization`.")
+            format = lowercase(string(get(settings, "format", "yaml")))
+            format == "yaml" || problem_error(path, "network $id has the unsupported format $format; Corleone reads YAML networks.")
+            pre_initialization = settings["pre_initialization"]
+            pre_initialization isa Bool || problem_error(path, "`pre_initialization` of network $id must be true or false.")
+            spec = YAML.load_file(local_file(path, directory, settings["location"]))
+            spec isa AbstractDict && string(get(spec, "nn_model_id", "")) == string(id) ||
+                problem_error(path, "the file of network $id must define a network with `nn_model_id: $id`.")
+            network = PEtabFormat.petab_id(id)
+            network => PEtabNetworkModel(network, Dict{String, Any}(spec), pre_initialization)
+        end
+    )
+end
+
+function sciml_extension(path, directory, settings; parser, time)
+    haskey(settings, "neural_networks") || problem_error(path, "the PEtab SciML extension needs `neural_networks`.")
+    networks = sciml_networks(path, directory, settings["neural_networks"])
+    files(key) = file_list(settings, key, path, directory)
+    hybridization = mapreduce(file -> read_hybridization(read_table(file); parser, time), vcat, files("hybridization_files"); init = Pair{Symbol, Any}[])
+    inputs = Dict{Symbol, Dict{String, Array{Float64}}}()
+    parameters = Dict{Symbol, Any}()
+    for file in files("array_files")
+        content = PEtabFormat.read_arrays(file)
+        for (id, datasets) in get(content.arrays, "inputs", Dict())
+            entries = get!(inputs, PEtabFormat.petab_id(id), Dict{String, Array{Float64}}())
+            for (name, values) in datasets
+                haskey(entries, name) && problem_error(path, "array input $id has the dataset $name twice.")
+                entries[name] = Float64.(values)
+            end
+        end
+        for (network, layers) in get(content.arrays, "parameters", Dict())
+            id = Symbol(network)
+            haskey(parameters, id) && problem_error(path, "the parameters of network $network are given twice.")
+            parameters[id] = (; arrays = layers, pytorch = content.pytorch_format)
+        end
+    end
+    return PEtabSciML(; networks, hybridization, inputs, parameters)
+end
+
+function sciml_problem(path, directory, entries; parser, time)
+    for name in SCIML_EXTENSIONS
+        haskey(entries, name) && return sciml_extension(path, directory, entries[name]; parser, time)
+    end
+    return nothing
 end
 
 function PEtabFormat.read_problem(path::AbstractString; parser = PEtabMath(), time::Symbol = :t)
@@ -80,6 +135,7 @@ function PEtabFormat.read_problem(path::AbstractString; parser = PEtabMath(), ti
         experiments = read_all(read_experiments, "experiment_files", PEtabFormat.PEtabExperiment[]),
         mapping = mapreduce(file -> read_mapping(read_table(file)), merge, files("mapping_files"); init = Dict{Symbol, String}()),
         extensions = haskey(config, "extensions") ? extensions(path, config["extensions"]) : Dict{String, Any}(),
+        sciml = sciml_problem(path, directory, get(config, "extensions", Dict()); parser, time),
     )
 end
 

@@ -268,7 +268,7 @@ function residual(
 end
 
 """
-    negative_log_likelihood(layer::EvaluationLayer, experiment::Experiment, trajectory, parameters; evaluation_state, eval_module, evaluator)
+$(SIGNATURES)
 
 Evaluate the negative log-likelihood of observations against saved samples. Noise
 scale expressions may read observation parameters. Values are supplied as for

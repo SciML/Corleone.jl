@@ -26,8 +26,8 @@ optional_id(x, table, column, row) = blank(x) ? nothing : id_cell(x, table, colu
 function number_cell(x, table, column, row; infinite = ())
     x isa Real && !(x isa Bool) && (isfinite(x) || x in infinite) && return Float64(x)
     value = text(x)
-    value == "inf" && Inf in infinite && return Inf
-    value == "-inf" && -Inf in infinite && return -Inf
+    lowercase(value) == "inf" && Inf in infinite && return Inf
+    lowercase(value) == "-inf" && -Inf in infinite && return -Inf
     occursin(NUMBER, value) && return parse(Float64, value)
     occursin(r"^[-+]", value) && occursin(NUMBER, value[2:end]) && return parse(Float64, value)
     return cell_error(table, column, row, "`$x` is not a number$(isempty(infinite) ? "" : " or $(join(map(i -> i > 0 ? "inf" : "-inf", infinite), " or "))").")
@@ -45,7 +45,7 @@ end
 ## Observables
 
 """
-    PEtabObservable
+$(TYPEDEF)
 
 One row of a PEtab observable table. `formula` and `noise` are parsed but not yet
 closed; [`observation`](@ref) replaces the placeholders of a measurement.
@@ -63,7 +63,7 @@ end
 formula_cell(parser, x, time) = x isa Real ? Float64(x) : parse_formula(parser, text(x); time)
 
 """
-    read_observables(columns; parser = PEtabMath(), time = :t) -> Vector{PEtabObservable}
+$(SIGNATURES)
 
 Read a PEtab observable table with columns `observableId`, `observableFormula`, and
 `noiseFormula`, and optionally `observableName`, `noiseDistribution`,
@@ -92,7 +92,7 @@ function read_observables(columns::NamedTuple; parser = PEtabMath(), time::Symbo
 end
 
 """
-    observation(observable, observable_parameters = (), noise_parameters = (); renames = Dict())
+$(SIGNATURES)
 
 The observation selector and noise of `observable` for one measurement, whose
 `observableParameters` and `noiseParameters` replace the placeholders. `renames`
@@ -114,7 +114,7 @@ end
 ## Measurements
 
 """
-    PEtabMeasurement
+$(TYPEDEF)
 
 One row of a PEtab measurement table. `experiment` and `model` are `nothing` when
 blank; `time` is `Inf` for steady-state measurements.
@@ -130,7 +130,7 @@ struct PEtabMeasurement
 end
 
 """
-    read_measurements(columns) -> Vector{PEtabMeasurement}
+$(SIGNATURES)
 
 Read a PEtab measurement table with columns `observableId`, `experimentId`, `time`,
 and `measurement`, and optionally `observableParameters`, `noiseParameters`, and
@@ -165,7 +165,7 @@ end
 ## Conditions and experiments
 
 """
-    PEtabCondition
+$(TYPEDEF)
 
 A PEtab condition: the parsed `targetValue` assigned to each `targetId`.
 """
@@ -175,7 +175,7 @@ struct PEtabCondition
 end
 
 """
-    read_conditions(columns; parser = PEtabMath(), time = :t) -> Vector{PEtabCondition}
+$(SIGNATURES)
 
 Read a PEtab condition table with columns `conditionId`, `targetId`, and
 `targetValue`. Rows with the same `conditionId` form one condition; each target
@@ -198,7 +198,7 @@ function read_conditions(columns::NamedTuple; parser = PEtabMath(), time::Symbol
 end
 
 """
-    PEtabPeriod
+$(TYPEDEF)
 
 A period of a PEtab experiment: from `time` on, `conditions` apply. A time of
 `-Inf` denotes pre-equilibration to a steady state.
@@ -209,7 +209,7 @@ struct PEtabPeriod
 end
 
 """
-    PEtabExperiment
+$(TYPEDEF)
 
 A PEtab experiment: its periods in ascending time.
 """
@@ -219,7 +219,7 @@ struct PEtabExperiment
 end
 
 """
-    read_experiments(columns) -> Vector{PEtabExperiment}
+$(SIGNATURES)
 
 Read a PEtab experiment table with columns `experimentId`, `time`, and
 `conditionId`. Rows with the same experiment and time form one period, whose
@@ -241,9 +241,10 @@ end
 ## Parameters and priors
 
 """
-    PEtabPrior(distribution, parameters)
+$(TYPEDEF)
 
-A PEtab prior: a `priorDistribution` name and its `priorParameters`.
+A PEtab prior: a `priorDistribution` name and its `priorParameters`, constructed
+as `PEtabPrior(distribution, parameters)`.
 """
 struct PEtabPrior
     distribution::String
@@ -259,10 +260,11 @@ const PRIOR_ARITY = Dict(
 )
 
 """
-    PEtabParameter
+$(TYPEDEF)
 
 One row of a PEtab parameter table. Unset bounds are infinite and an unset
-nominal value is `NaN`.
+nominal value is `NaN`. `array` marks the nominal value `array` of PEtab SciML,
+whose values come from array files; its `nominal` is `NaN`.
 """
 struct PEtabParameter
     id::Symbol
@@ -272,7 +274,10 @@ struct PEtabParameter
     nominal::Float64
     estimate::Bool
     prior::Union{Nothing, PEtabPrior}
+    array::Bool
 end
+PEtabParameter(id, name, lower, upper, nominal, estimate, prior) =
+    PEtabParameter(id, name, lower, upper, nominal, estimate, prior, false)
 
 function estimate_cell(x, table, row)
     x isa Bool && return x
@@ -282,7 +287,7 @@ function estimate_cell(x, table, row)
 end
 
 """
-    read_parameters(columns) -> Vector{PEtabParameter}
+$(SIGNATURES)
 
 Read a PEtab parameter table with columns `parameterId` and `estimate`, and
 optionally `parameterName`, `lowerBound`, `upperBound`, `nominalValue`,
@@ -301,12 +306,13 @@ function read_parameters(columns::NamedTuple)
         estimate = estimate_cell(estimates[row], table, row)
         bound(values, name, default) = blank(cell(values, row)) ? default : number_cell(cell(values, row), table, name, row; infinite = (-Inf, Inf))
         lower, upper = bound(lowers, :lowerBound, -Inf), bound(uppers, :upperBound, Inf)
-        nominal = bound(nominals, :nominalValue, NaN)
+        array = !blank(cell(nominals, row)) && text(cell(nominals, row)) == "array"
+        nominal = array ? NaN : bound(nominals, :nominalValue, NaN)
         if estimate
             !blank(cell(lowers, row)) && !blank(cell(uppers, row)) || cell_error(table, :lowerBound, row, "estimated parameters need lowerBound and upperBound.")
             lower <= upper || cell_error(table, :lowerBound, row, "lowerBound exceeds upperBound.")
         else
-            isnan(nominal) && cell_error(table, :nominalValue, row, "fixed parameters need a nominal value.")
+            isnan(nominal) && !array && cell_error(table, :nominalValue, row, "fixed parameters need a nominal value.")
         end
         prior = nothing
         if !blank(cell(priors, row))
@@ -318,14 +324,14 @@ function read_parameters(columns::NamedTuple)
             # Priors of fixed parameters are ignored.
             estimate && (prior = PEtabPrior(kind, values))
         end
-        PEtabParameter(id, text(cell(names, row)), lower, upper, nominal, estimate, prior)
+        PEtabParameter(id, text(cell(names, row)), lower, upper, nominal, estimate, prior, array)
     end
     unique_ids(map(p -> p.id, parameters), table, :parameterId)
     return parameters
 end
 
 """
-    parameter_priors(parameters) -> Dict{Symbol, Any}
+$(SIGNATURES)
 
 The prior density of every estimated parameter, following PEtab: without any
 prior the problem is maximum likelihood and the result is empty. Otherwise
@@ -350,7 +356,7 @@ function parameter_priors(parameters)
 end
 
 """
-    prior_density(prior::PEtabPrior)
+$(SIGNATURES)
 
 The density of a PEtab prior. `normal`, `laplace`, `log-normal`, and `log-laplace`
 become [`CorleoneNormal`](@ref) and [`CorleoneLaplace`](@ref); the log priors take
@@ -367,7 +373,7 @@ function prior_density(prior::PEtabPrior)
 end
 
 """
-    distribution_prior(::Val{name}, parameters...)
+$(SIGNATURES)
 
 The Distributions.jl density of the PEtab prior `name`; methods come with the
 Distributions extension.
@@ -379,7 +385,7 @@ end
 ## Mapping
 
 """
-    read_mapping(columns) -> Dict{Symbol, String}
+$(SIGNATURES)
 
 Read a PEtab mapping table with columns `petabEntityId` and `modelEntityId`.
 Rows with a blank `modelEntityId` only annotate and are skipped.
@@ -399,7 +405,7 @@ end
 ## Problems
 
 """
-    PEtabModelFile
+$(TYPEDEF)
 
 A model of a PEtab problem: its file `location`, resolved against the problem
 file, and its `language`, such as `sbml`.
@@ -410,10 +416,11 @@ struct PEtabModelFile
 end
 
 """
-    PEtabProblem
+$(TYPEDEF)
 
 The tables of a PEtab v2 problem, as read by [`read_problem`](@ref). Models are
-keyed by model ID.
+keyed by model ID. `sciml` holds the networks, hybridizations, and arrays of the
+PEtab SciML extension, or `nothing`.
 """
 Base.@kwdef struct PEtabProblem
     id::Union{Nothing, Symbol} = nothing
@@ -426,6 +433,7 @@ Base.@kwdef struct PEtabProblem
     experiments::Vector{PEtabExperiment} = PEtabExperiment[]
     mapping::Dict{Symbol, String} = Dict{Symbol, String}()
     extensions::Dict{String, Any} = Dict{String, Any}()
+    sciml::Union{Nothing, PEtabSciML} = nothing
 end
 
 """
@@ -481,7 +489,7 @@ const TABLE_READERS = (read_observables, read_measurements, read_conditions, rea
 ## Experiments
 
 """
-    measurement_experiments(measurements, observables; model = nothing, renames = Dict())
+$(SIGNATURES)
 
 Group PEtab measurements into a named tuple of Corleone [`Experiment`](@ref Corleone.Experiment)s keyed
 by experiment ID; measurements without an experiment use the key `:_`. Each

@@ -48,6 +48,13 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
   `load_network` build Lux layers from YAML networks, `network_parameters` loads
   PyTorch-format parameters, and `read_arrays` reads HDF5 array files. Imported
   networks reproduce 53 of the 54 network cases of the PEtab SciML test suite.
+- Assemble PEtab SciML problems with networks in the right-hand side, in observable
+  formulas, or setting parameters and initial values before simulation. Network
+  parameters are parameter blocks with per-network, per-layer, or per-array
+  estimation, bounds, and priors. All 39 hybrid problems of the PEtab SciML test
+  suite reproduce their log-likelihoods, log-posteriors, and gradients.
+- Add `Corleone.ParameterFunction`: callables in assignment formulas and observation
+  and noise expressions that read the parameter vector, such as neural networks.
 
 ## CorleoneInverse 0.1.2
 

@@ -50,6 +50,9 @@ else
             @safetestset "Parameter blocks" begin
                 include("core/parameter_blocks.jl")
             end
+            @safetestset "Parameter functions" begin
+                include("core/parameter_functions.jl")
+            end
             @safetestset "Symbolic bookkeeping" begin
                 include("core/symbolic_metadata.jl")
             end
@@ -168,7 +171,8 @@ else
             "PEtabSciML" => (;
                 env = joinpath(@__DIR__, "petabsciml"),
                 body = function ()
-                    return @safetestset "PEtab SciML networks" include("petabsciml/networks.jl")
+                    @safetestset "PEtab SciML networks" include("petabsciml/networks.jl")
+                    return @safetestset "PEtab SciML problems" include("petabsciml/problems.jl")
                 end,
             ),
             "Distributed" => (;

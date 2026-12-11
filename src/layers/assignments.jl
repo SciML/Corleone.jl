@@ -40,7 +40,7 @@ struct Assignments{B, P, C, S, E}
 end
 
 """
-    Assignments(problem, schedule; abstol = 1.0e-8, reltol = 1.0e-6)
+$(SIGNATURES)
 
 Compile `schedule`, a collection of `time => (target => formula, ...)` pairs, for
 `problem`. Targets are state or parameter symbols. A formula is a number, a symbol,
@@ -133,8 +133,10 @@ assignment_names(sys, x, time_symbols, states) = x
 function assignment_names(sys, expr::Expr, time_symbols, states)
     if expr.head === :call
         head = first(expr.args)
+        args = map(x -> assignment_names(sys, x, time_symbols, states), expr.args[2:end])
+        head isa ParameterFunction && return parameter_function_call(head, :p, args)
         head = head isa Symbol ? GlobalRef(@__MODULE__, head) : head
-        return Expr(:call, head, map(x -> assignment_names(sys, x, time_symbols, states), expr.args[2:end])...)
+        return Expr(:call, head, args...)
     end
     return Expr(expr.head, map(x -> assignment_names(sys, x, time_symbols, states), expr.args)...)
 end

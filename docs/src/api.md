@@ -16,6 +16,8 @@ Parameter
 Parameter(::Corleone.SciMLBase.AbstractSciMLProblem, ::Vararg{Any})
 Corleone.Assignments
 Corleone.Assignments(::Any, ::Any)
+Corleone.ParameterFunction
+Corleone.parameter_dependencies
 Tunable
 Constant
 ParameterBlock
@@ -193,13 +195,20 @@ Corleone.PEtabFormat.petab_ode
 
 Neural networks in the [PEtab SciML](https://petab-sciml.readthedocs.io/) YAML
 format become Lux layers with Lux and NNlib, and array files read with HDF5.
-Networks in hybrid problems are not supported yet.
+[`read_problem`](@ref Corleone.PEtabFormat.read_problem) reads the SciML extension of
+a problem, and [`assemble`](@ref Corleone.PEtabFormat.assemble) turns its networks into
+parameter blocks and network calls.
 
 ```@docs
 Corleone.PEtabFormat.network_model
 Corleone.PEtabFormat.load_network
 Corleone.PEtabFormat.network_parameters
 Corleone.PEtabFormat.read_arrays
+Corleone.PEtabFormat.PEtabSciML
+Corleone.PEtabFormat.PEtabNetworkModel
+Corleone.PEtabFormat.PEtabArrayValue
+Corleone.PEtabFormat.read_hybridization
+Corleone.PEtabFormat.NetworkCall
 ```
 
 ## Symbolic bookkeeping
