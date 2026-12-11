@@ -49,15 +49,18 @@ function trajectoryplot! end
 export trajectoryplot, trajectoryplot!
 
 """
-    experiments_from_table(table; observables = nothing, initial_states = nothing)
+    experiments_from_table(table; observables = nothing, initial_states = nothing, parser = PEtabFormat.PEtabMath(), time = :t)
 
 Import PEtab 2-style measurement rows from any [Tables.jl](https://tables.juliadata.org/stable/)
 table into a named tuple of [`Experiment`](@ref)s, keyed by `experimentId` in
 first-appearance order. Requires Tables, which DataFrames and CSV load as well.
 Columns are `observableId`, `experimentId`, `time`, and `measurement`.
-`observables` maps IDs (string or symbol keys) to state selectors, callbacks, or
-expressions; by default IDs become state symbols. `initial_states` maps experiment
-IDs to `u0` vectors. Repeated measurements are retained as independent residuals.
+`observables` maps IDs (string or symbol keys) to state selectors, callbacks,
+expressions, or formula text; by default IDs become state symbols. Formula text is
+read with `parser`, PEtab math by default (see [`PEtabFormat`](@ref Corleone.PEtabFormat)),
+where `time` names the independent variable. Parsed formulas may only use model
+names and allowed functions, so table text cannot run arbitrary code.
+`initial_states` maps experiment IDs to `u0` vectors. Repeated measurements are retained as independent residuals.
 An optional `noiseParameters` column accepts positive numeric standard deviations
 or numeric strings; blank entries are unweighted. Full PEtab problem import,
 parameterized noise/observable overrides, preequilibration, and infinite times
@@ -130,6 +133,8 @@ include("optimization_expressions.jl")
 export default_evaluator, compile_evaluator
 include("layers/evaluation.jl")
 export EvaluationLayer
+include("petab/PEtabFormat.jl")
+@public PEtabFormat
 include("dynprob.jl")
 export CorleoneDynamicOptProblem, optimization_objective, optimization_constraints, optimization_constraints!
 include("optimization_bridge.jl")
@@ -138,7 +143,7 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 @public evaluation_parameters, compose_evaluation, compile_observation_expression, experiment_components, experiment_trajectories
 @public optimization_dependency_rows, dependency_column_ids, shooting_dependency_context
 @public trajectory_constraint_dependencies, expression_signals, dependency_pattern
-@public least_squares_noise
+@public least_squares_noise, closed_formula
 
 include("deprecation/controls.jl")
 include("deprecation/single_shooting.jl")

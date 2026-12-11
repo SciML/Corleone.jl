@@ -18,6 +18,13 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
   `Experiment(df)`, and `DataFrame(trajectory)`; they will be removed in
   Corleone 3.0. Use `experiments_from_table` and
   `DataFrame(trajectories_table(...))` instead.
+- Add `Corleone.PEtabFormat`, which parses PEtab v2 identifiers, lists, and math
+  expressions, and turns observable and noise formulas into observation
+  expressions and noise maps. Formula parsers are `PEtabMath`, `JuliaMath` (an
+  allow-listed subset of Julia), or any callable.
+- `experiments_from_table` reads formula text in `observables` with a `parser`,
+  PEtab math by default. Parsed formulas, marked by `closed_formula`, may only use
+  model names and qualified functions, so table text cannot run arbitrary code.
 
 ## CorleoneInverse 0.1.2
 

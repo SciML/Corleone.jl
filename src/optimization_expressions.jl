@@ -152,7 +152,39 @@ function expression_sample_grid((lo, hi), grid, timepoints)
     return sort!(unique!(vcat(collect(T, grid), collect(T, extra))))
 end
 
+"""
+    closed_formula(x)
+
+Mark a formula parsed from text, such as a PEtab table cell. Every name in a
+closed formula must be a signal of the model: a state, parameter, observation
+parameter, or independent variable. Functions must be qualified, as in
+`GlobalRef(Base, :log)`. Compiling rejects any other name, so formulas read from
+files cannot reach globals of the evaluation module. At run time `closed_formula`
+is the identity.
+"""
+closed_formula(x) = x
+const CLOSED_FORMULA = GlobalRef(@__MODULE__, :closed_formula)
+
+function check_closed_formula(expr::Expr, input)
+    expr.head === :kw && return check_closed_formula(last(expr.args), input)
+    if expr.head === :call && first(expr.args) isa Symbol
+        throw(ArgumentError("Function `$(first(expr.args))` in a parsed formula is not qualified; formula parsers must emit qualified functions such as `GlobalRef(Base, :log)`."))
+    end
+    foreach(arg -> check_closed_formula(arg, input), expr.args)
+    return nothing
+end
+function check_closed_formula(sym::Symbol, input)
+    sym === input && return nothing
+    throw(ArgumentError("Unknown name `$sym` in a parsed formula; names must be states, parameters, observation parameters, or the independent variable."))
+end
+check_closed_formula(x, input) = nothing
+
 function replace_expression_samples(expr::Expr, indices, times, input)
+    if expr.head === :call && length(expr.args) == 2 && first(expr.args) == CLOSED_FORMULA
+        body = replace_expression_samples(last(expr.args), indices, times, input)
+        check_closed_formula(body, input)
+        return body
+    end
     if expr.head === :call && first(expr.args) isa Symbol && haskey(indices, first(expr.args))
         symbol = first(expr.args)
         t = convert(eltype(times), expression_time(expr.args[2]))

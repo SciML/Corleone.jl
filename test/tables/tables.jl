@@ -38,6 +38,27 @@ end
     @test_throws ArgumentError experiments_from_table((; time = [0.0]))
 end
 
+@testset "Formula text in observable mappings" begin
+    # PEtab math by default; `time` names the independent variable. Both formulas equal u₁.
+    for (observables, kwargs) in (
+            (Dict("x" => "1 + 2 * time"), (;)),
+            (Dict("x" => "1 + 2 * time"), (; time = :τ)),
+            (Dict("x" => "u₁ + 0 * t"), (; parser = Corleone.PEtabFormat.JuliaMath())),
+        )
+        data = experiments_from_table(columns; observables, kwargs...)
+        traj, _ = layer(data.a, ps, experiment_state(layer, data.a, st))
+        if haskey(kwargs, :time)
+            @test_throws ArgumentError residual(data.a, traj) # `τ` is no model name.
+        else
+            @test residual(data.a, traj) ≈ [1.0, 2.0]
+        end
+    end
+    @test_throws ArgumentError experiments_from_table(columns; observables = Dict("x" => "u₁"))
+    @test_throws ArgumentError experiments_from_table(
+        columns; observables = Dict("x" => "run(`ls`)"), parser = Corleone.PEtabFormat.JuliaMath()
+    )
+end
+
 @testset "Export is a Tables.jl table" begin
     traj, _ = layer(nothing, ps, merge(st, (; saveat = [0.0, 0.5, 1.0, 2.0])))
     table = trajectories_table(traj; experiment_id = "a")

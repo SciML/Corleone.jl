@@ -104,6 +104,9 @@ else
             @safetestset "Noise models" begin
                 include("core/noise_models.jl")
             end
+            @safetestset "PEtab format" begin
+                include("core/petab_format.jl")
+            end
             @safetestset "Trajectory" begin
                 include("core/trajectory.jl")
             end
