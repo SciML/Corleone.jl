@@ -1,3 +1,18 @@
+# Split user bounds into one entry per constraint so that the sampling budgets can
+# be appended. Follows Corleone's conventions, including a bare or wrapped bound
+# for a single constraint.
+function user_bound_entries(bounds, n)
+    bounds isa Union{Real, Tuple, AbstractVector} || throw(ArgumentError("Constraint bounds must be real scalars or collections."))
+    if n == 1
+        bounds isa Real && return (bounds,)
+        length(bounds) == 1 && first(bounds) isa Union{Tuple, AbstractVector} && return (first(bounds),)
+        return (bounds,)
+    end
+    bounds isa Union{Tuple, AbstractVector} && length(bounds) == n ||
+        throw(DimensionMismatch("Supply one top-level lcons/ucons entry per constraint ($n entries)."))
+    return Tuple(bounds)
+end
+
 """
 $(SIGNATURES)
 
@@ -41,8 +56,8 @@ function Corleone.CorleoneDynamicOptProblem(
                 lcons, ucons = zeros(length(M)), collect(M)
             else
                 (isnothing(lcons) || isnothing(ucons)) && throw(ArgumentError("Supply bounds for the user constraints."))
-                lo = Corleone.constraint_bound_entries(lcons, n)
-                hi = Corleone.constraint_bound_entries(ucons, n)
+                lo = user_bound_entries(lcons, n)
+                hi = user_bound_entries(ucons, n)
                 lcons, ucons = (lo..., zeros(length(M))), (hi..., collect(M))
             end
             constraints = (constraints..., trajectory -> sampling_sums(oed, trajectory))
@@ -87,7 +102,7 @@ function SciMLBase.OptimizationProblem(
     )
     model = CorleoneDynamicOptProblem(layer, criterion, constraints...; ps, st, rng, M, lcons, ucons)
     if integer_weights
-        mask = sampling_integrality!(Corleone.parameter_bound_tree(model.ps, false), layer)
+        mask = sampling_integrality!(get_integrality(nothing, model.ps), layer)
         packed, _ = pack(vectorize, mask)
         return SciMLBase.OptimizationProblem(model, AD; vectorize, int = Bool.(packed), kwargs...)
     end

@@ -380,12 +380,47 @@ end
 # Callback-based layers can specialize these hooks without duplicating optimizer
 # construction. Shooting-specific grid handling lives alongside ShootingLayer.
 optimization_grid(layer, st, timepoints) = nothing
+
+"""
+$(SIGNATURES)
+
+Return the discretization schedule of `layer` in state `st`, or `nothing` (the
+default) if it has none. [`CorleoneDynamicOptProblem`](@ref) stores a copy during
+preparation, and every later evaluation throws an `ArgumentError` unless the
+current schedule compares equal (`==`) to it. The call is not differentiated.
+
+Layers wrapping several shooting layers should specialize this to return all of
+their schedules.
+"""
 optimization_schedule(layer, st) = nothing
 optimization_state(layer, st, grid) = st
 optimization_prediction(layer, ps, st, grid) = first(layer(nothing, ps, st))
 optimization_times(trajectory) = current_time(trajectory)
 optimization_times(trajectories::Union{Tuple, NamedTuple}) = map(optimization_times, trajectories)
+
+"""
+$(SIGNATURES)
+
+Return the matching residuals of `layer` as a vector. `trajectory` is the output
+of the layer's forward evaluation. [`CorleoneDynamicOptProblem`](@ref) appends
+these equality constraints, with zero bounds, after the user constraints. The
+default is `shooting_constraints(trajectory)`.
+
+A layer specializing this must also specialize [`optimization_matching!`](@ref
+Corleone.optimization_matching!) and make
+`get_number_of_shooting_constraints(layer, ps, st)` return the residual length.
+The output must support the AD backend used for the optimization.
+"""
 optimization_matching(layer, trajectory) = shooting_constraints(trajectory)
+
+"""
+$(SIGNATURES)
+
+Write the residuals of [`optimization_matching`](@ref
+Corleone.optimization_matching), in the same order, into `res`. `res` is the
+trailing part of the constraint buffer, with one entry per residual. The default is
+`shooting_constraints!(res, trajectory)`.
+"""
 optimization_matching!(res, layer, trajectory) = shooting_constraints!(res, trajectory)
 
 # The optional state argument supports objectives such as information criteria
