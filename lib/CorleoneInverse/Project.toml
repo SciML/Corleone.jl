@@ -1,7 +1,7 @@
 name = "CorleoneInverse"
 uuid = "f6133253-78ce-497c-b6b6-fe2141d0b67d"
 authors = ["Carl Julius Martensen", "Christoph Plate"]
-version = "0.1.1"
+version = "0.1.2"
 
 [deps]
 ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
@@ -39,7 +39,7 @@ Corleone = {path = "../.."}
 ADTypes = "1"
 ComponentArrays = "0.15"
 ConcreteStructs = "0.2.3"
-Corleone = "2.2"
+Corleone = "2.4"
 # Earlier Enzyme extensions reference the removed has_easy_rule API.
 DiffEqBase = "7.21.6"
 DifferentiationInterface = "0.7"
