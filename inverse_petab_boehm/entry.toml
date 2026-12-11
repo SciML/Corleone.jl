@@ -1,0 +1,11 @@
+built = "2026-12-11T09:44:11.861"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "d0d6acb04ba02acd7a0eba8e55762a37d840e37bd7a0231a468c8eca262c62b9"
+source_key = "34a25a5a24349fa6619546acab733d9fc08647036ba41ea6b4afdaeadd88e0b2"
+version = 1
+
+[files]
+"inverse_petab_boehm-figure-1.png" = "98475cc5d090e2abe222a18bab6d40f81a0d7d318e3670e324b5ddcc0d5a6682"
+"inverse_petab_boehm.jl" = "80fa2160be6f81c8e64c12a227cf1778d3c98a091a35bfd8fe08d4ede5992de3"
+"inverse_petab_boehm.md" = "6b5c6e0409c2746971f245c895667f4daf7fcbd9c0f83ecdb5944104935edaf1"

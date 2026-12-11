@@ -1,0 +1,12 @@
+built = "2026-12-11T09:43:13.028"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "40c25778cfad4be987ac6e86a301e79103b2e1dcee2542fe2f7e0e7f02f12a68"
+source_key = "0fb7cc39724bbe311b1838350fca51b495b2026baab023f715a721fab517f35f"
+version = 1
+
+[files]
+"inverse_lotka_plain-figure-1.png" = "46995633a31990566855cc2a3f04f1ae36ed6475c310e7ebf72cbc8ce46b9b55"
+"inverse_lotka_plain-figure-2.png" = "fde2defd8b3912f665c4d493fcc850ff92d09584dc5ac439eda1e305deac6fa5"
+"inverse_lotka_plain.jl" = "bfe02540f80adf5a50cb02b8276d12168e4fcec9400937f356f87cf59672b044"
+"inverse_lotka_plain.md" = "6ed869eb536217e7c0cb5f5a7041e05a4aa278f2b6bb914ed5d2ba143fc96abb"

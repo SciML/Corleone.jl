@@ -1,0 +1,11 @@
+built = "2026-12-11T09:33:23.499"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "c1635357df83a36b3fcc80c8d80fdd1d6749d6655e0530f754cfc904179c90c0"
+source_key = "5c2e43506e87e36af03b95192ab5d29bdfaa8afa635c73a5ca6421d1d996ccef"
+version = 1
+
+[files]
+"lotka_volterra_universal_differential_equation-figure-1.png" = "bac9fc9d0218a1537ee3645e2e90e9173da6de45656e0f117db387eb14c1a257"
+"lotka_volterra_universal_differential_equation.jl" = "a78934e15b6897f014af5720fbfe4b85e1da1c2c124a707f121ccd3cacd2d19a"
+"lotka_volterra_universal_differential_equation.md" = "8704b3635da54ffcbab4027ad83f66a813a053294b595d782227952cc453738f"

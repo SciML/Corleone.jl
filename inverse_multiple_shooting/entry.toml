@@ -1,0 +1,11 @@
+built = "2026-12-11T09:48:27.883"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "e98c794b3acf898bdc7024df8cdbf2e8b98fb58914f1fed27ffef3cb848d17bd"
+source_key = "e80c5bd43eb66953eebb7b7c9da78168134fa29faa65f43fe1dfb7e356d58e65"
+version = 1
+
+[files]
+"inverse_multiple_shooting-figure-1.png" = "a693f27f61b51e08e0fb15e0b281399de9f8199f456e5d712bdc457c0f2b3014"
+"inverse_multiple_shooting.jl" = "c7b3dd9e4f876fa105c43a6664959de8cd499fe011ba1e0814349375057ad57f"
+"inverse_multiple_shooting.md" = "18a7c0c9b5492df0286f2897c388a850cd54051b1348635733ee5db751bf3c89"

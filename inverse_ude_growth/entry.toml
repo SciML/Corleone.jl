@@ -1,0 +1,11 @@
+built = "2026-12-11T09:51:17.596"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "f76554b0a370378ecad94f79f40c7226ae10f464be8bb2daf6a406326c221a71"
+source_key = "9054ef5a7ad2f1406944e00b1fcddc0af04bbbd954f2d72174788152865f588d"
+version = 1
+
+[files]
+"inverse_ude_growth-figure-1.png" = "8e602889cc62e2241a1f84ec832d6ba0f8d41dc5c2be42653ae57198441b0dd3"
+"inverse_ude_growth.jl" = "0dbaf166f8e717be5acd7e14ee62bcd428bc5db373db951b38b0cfa926f9911f"
+"inverse_ude_growth.md" = "25d93ebb08d5481d70757753b3bb421cafcaa1c64ed4c79de79a823445a37a67"

@@ -1,0 +1,14 @@
+built = "2026-12-11T09:30:44.251"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "41b7a67f02793178a8a82ac707876664f35abb1cbe7f89dda288f7175a2e6a30"
+source_key = "7d0f0c3e9186815313d6fbe0afd6d1582676dd71d0ef897f5bdd2a6e1059ef81"
+version = 1
+
+[files]
+"the_lotka_volterra_fishing_problem-figure-1.png" = "261958abae0aba1bbebd26bc52fc0bb20f59ca9b67dfc00c8ae84e63085cd7fa"
+"the_lotka_volterra_fishing_problem-figure-2.png" = "32ee272174d61066b2ea2ec6f080c51956cd3241733567c07f16b46973b1c02e"
+"the_lotka_volterra_fishing_problem-figure-3.png" = "9e23e1958eaded732f0649dbff018fb4e7338f511a7c1db01fe0d85091da636d"
+"the_lotka_volterra_fishing_problem-figure-4.png" = "2f2099f81a53e500c94bc1814bee326d15321cbc46789be7958e8bde5472302b"
+"the_lotka_volterra_fishing_problem.jl" = "8b1b05d83c6a2ffc5a74b5431978fd418bff9d16f373c163bb7ee629f00470fa"
+"the_lotka_volterra_fishing_problem.md" = "081f2b62c9471872cc68d642df68006dabc09320951334445fbd53a772ac59c9"

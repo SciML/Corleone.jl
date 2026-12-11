@@ -1,0 +1,11 @@
+built = "2026-12-11T09:35:59.178"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "2321b2e8481b9aa7b887eafe165ccd9e8201a13e20b22b2133d566b6715f16d4"
+source_key = "5cff156694d019def987da0cc30ad649a05b844c3fd7817aa0978f6a51443768"
+version = 1
+
+[files]
+"minimal_time_lotka_volterra-figure-1.png" = "9698b470297e58bb4f3cd937f4d5238ec8bc40033b25a846b795f92a44b92809"
+"minimal_time_lotka_volterra.jl" = "ee6fe4da977788614bac76a37b17bd44453af7dc45c6963513adcb7ca358b6e1"
+"minimal_time_lotka_volterra.md" = "ecafdc94825033b1c9958b8943273c70259dfe08118e9c823839858d8e679ccb"

@@ -1,0 +1,11 @@
+built = "2026-12-11T09:47:11.622"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "82d54a70d968d05a61508fbe2a41a8813aafe79464d08404e9b363c49f5cf95f"
+source_key = "170de685e01f6bced06413c0f0893d42d2c698cd474f04280d921495fcdc076a"
+version = 1
+
+[files]
+"inverse_lotka_oed_control-figure-1.png" = "e4e809f2062ebd51243443e647c9a0d2efc06fd746b0dcc276deb1dc6e3bd593"
+"inverse_lotka_oed_control.jl" = "ce2bde7d5701c1d8499909fc62664a13cb86991b99d976dfa1ece6b3464b470b"
+"inverse_lotka_oed_control.md" = "e5c87bcf2619e4a85563367003b0e75231e1163c6787add7b1ebd4a0ad1db821"

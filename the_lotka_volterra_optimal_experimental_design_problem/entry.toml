@@ -1,0 +1,12 @@
+built = "2026-12-11T09:53:48.398"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "738c4795c076d74356e41450c730e34afbb93dbdaf15d17ff2e95c10e7ea8a83"
+source_key = "15dd42f685dc4b9118b04af5025b927db1709a3f6ced2caf198bd4cb4a2a6650"
+version = 1
+
+[files]
+"the_lotka_volterra_optimal_experimental_design_problem-figure-1.png" = "b5f10a8f37cf5522f4b5fa78457bf297116384390dbeb224af9960c7165e6e2e"
+"the_lotka_volterra_optimal_experimental_design_problem-figure-2.png" = "1cdea9679f2258b596a89c085cf3fcd7702d3068c891e5b9aa2b83d370a1eafb"
+"the_lotka_volterra_optimal_experimental_design_problem.jl" = "371019dd9184d89eb36015f219396c87625bc9ca8f86cd2ab2d75dcc9a8a5c76"
+"the_lotka_volterra_optimal_experimental_design_problem.md" = "72e418ef367b77a61751b6f1d0c95a88a334ab0902d6f6e5e0e226f62b453623"

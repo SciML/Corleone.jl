@@ -1,0 +1,11 @@
+built = "2026-12-11T09:38:48.142"
+commit = "6dd5fb20888c1f148444a7537a16f37b9a91cca5"
+julia = "1.13.5"
+key = "758e648ef061f3099a0b0870ea64c799ad63ff143925b4095873cbed648cd882"
+source_key = "9285bd51e99ba277fecd6de76ee3130d64685d6f8f36e04b5af0d3e21167df0f"
+version = 1
+
+[files]
+"lotka_volterra_fishing_dae-figure-1.png" = "a61a9cd39ca47178a7620cb14b535f75a28b49c36a580e673e36a98e5523455a"
+"lotka_volterra_fishing_dae.jl" = "69f9a8c2d9bbbb69d2d6f68814bf307adb8d5a53f72a40cb52e03050cd5c74ae"
+"lotka_volterra_fishing_dae.md" = "4038217d3db061ccba80e9177741bd9cfc71765fc5ad554a143e514cbbdf56d3"
