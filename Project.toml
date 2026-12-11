@@ -38,6 +38,9 @@ ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
+Lux = "b2108857-7c20-44ae-9111-449ecde12c47"
+NNlib = "872c559c-99b0-510c-b3b7-b6c96a88d5cd"
+HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
 
 [extensions]
 CorleoneDataFramesExtension = ["DataFrames", "Tables"]
@@ -52,6 +55,9 @@ CorleoneMakieExtension = "Makie"
 CorleoneModelingToolkitExtension = "ModelingToolkit"
 CorleoneDistributionsExtension = "Distributions"
 CorleoneTransformVariablesExtension = "TransformVariables"
+CorleoneLuxExtension = ["Lux", "NNlib"]
+CorleoneLuxYAMLExtension = ["Lux", "NNlib", "YAML"]
+CorleoneHDF5Extension = "HDF5"
 
 [compat]
 DataFrames = "1"
@@ -62,6 +68,9 @@ SBMLImporter = "4"
 Catalyst = "16, 17"
 Distributions = "0.25.30"
 TransformVariables = "0.8"
+Lux = "1.30"
+NNlib = "0.9.30"
+HDF5 = "0.17"
 OptimizationBase = "5.5.3"
 SparseArrays = "1"
 DifferentiationInterface = "0.7"

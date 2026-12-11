@@ -4,13 +4,14 @@ using Test
 
 # Load the numerical extensions so ExplicitImports checks their methods too.
 # Plotting and ModelingToolkit have separate test environments.
-using ComponentArrays, CSV, DataFrames, Distributions, TransformVariables, YAML, Zygote
+using ComponentArrays, CSV, DataFrames, Distributions, HDF5, Lux, NNlib, TransformVariables, YAML, Zygote
 
 @testset "Extensions loaded" begin
     for ext in (
             :CorleoneComponentArraysExtension, :CorleoneDataFramesExtension, :CorleoneDistributionsExtension,
             :CorleoneTablesExtension, :CorleonePEtabFilesExtension,
-            :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension,
+            :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension, :CorleoneLuxExtension,
+            :CorleoneLuxYAMLExtension, :CorleoneHDF5Extension,
         )
         @test Base.get_extension(Corleone, ext) !== nothing
     end
@@ -47,6 +48,8 @@ run_qa(
                 :Experimental, :register_error_hint,
                 # CSV's and YAML's documented readers are not declared public.
                 :File, :load_file,
+                # HDF5's documented group and dataset types are not declared public.
+                :Group, :Dataset,
                 # Zygote's documented mutation buffer is not declared public.
                 :Buffer,
                 # Corleone's own internals. The extensions exist to add methods to

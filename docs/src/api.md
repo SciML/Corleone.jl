@@ -188,6 +188,19 @@ Corleone.PEtabFormat.model_names
 Corleone.PEtabFormat.petab_ode
 ```
 
+#### PEtab SciML networks
+
+Neural networks in the [PEtab SciML](https://petab-sciml.readthedocs.io/) YAML
+format become Lux layers with Lux and NNlib, and array files read with HDF5.
+Networks in hybrid problems are not supported yet.
+
+```@docs
+Corleone.PEtabFormat.network_model
+Corleone.PEtabFormat.load_network
+Corleone.PEtabFormat.network_parameters
+Corleone.PEtabFormat.read_arrays
+```
+
 ## Symbolic bookkeeping
 
 ```@docs

@@ -41,6 +41,10 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
 - PEtab problems support parametric conditions, SBML initial assignments,
   pre-equilibration, and SBML events triggered by time, and reproduce the
   log-likelihoods of 31 of the 34 SBML cases of the PEtab v2 test suite.
+- Add PEtab SciML network import in `Corleone.PEtabFormat`: `network_model` and
+  `load_network` build Lux layers from YAML networks, `network_parameters` loads
+  PyTorch-format parameters, and `read_arrays` reads HDF5 array files. Imported
+  networks reproduce 53 of the 54 network cases of the PEtab SciML test suite.
 
 ## CorleoneInverse 0.1.2
 
