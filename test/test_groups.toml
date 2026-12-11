@@ -36,3 +36,7 @@ os = ["ubuntu-latest"]
 [PEtab]
 versions = ["lts", "1"]
 os = ["ubuntu-latest"]
+
+[PEtabSuite]
+versions = ["1"]
+os = ["ubuntu-latest"]

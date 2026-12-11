@@ -159,7 +159,8 @@ No shooting layer or solver is stored. The problem supplies defaults and indexin
 shared definitions and metadata keywords follow `ShootingLayer` without its solver.
 The second form inherits an existing layer's definitions during construction only.
 
-Each named entry accepts `annotations`, `observations`, and `u0`. Each control
+Each named entry accepts `annotations`, `observations`, `u0`, and `assignments`, a
+schedule of state and parameter formulas as described by [`Assignments`](@ref). Each control
 requires a local `Tunable` or `Constant` annotation. A bare control annotation uses
 the union of observation times in the batch, with one initial value at the start
 of the problem. Use `annotation => timegrid` to supply an explicit schedule or
@@ -181,8 +182,8 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
     specs = map(experiments) do spec
         spec isa Experiment && (spec = (; observations = spec))
         spec isa NamedTuple || throw(ArgumentError("Experiment entries must be NamedTuples or observation Experiments."))
-        all(key -> key in (:annotations, :observations, :u0), keys(spec)) ||
-            throw(ArgumentError("Experiment entries accept annotations, observations, and u0 only."))
+        all(key -> key in (:annotations, :observations, :u0, :assignments), keys(spec)) ||
+            throw(ArgumentError("Experiment entries accept annotations, observations, u0, and assignments only."))
         data = get(spec, :observations, nothing)
         data = data isa Experiment || isnothing(data) ? data : Experiment(data...)
         u0 = get(spec, :u0, isnothing(data) ? nothing : data.u0)
@@ -192,7 +193,9 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
             data = Experiment(data.observations, u0, data.t)
             experiment_sample_times(shooting.problem, data)
         end
-        return (; data, u0, annotations = get(spec, :annotations, ()))
+        schedule = get(spec, :assignments, nothing)
+        assignments = isnothing(schedule) ? nothing : Assignments(shooting.problem, schedule; sys = shooting.sys)
+        return (; data, u0, annotations = get(spec, :annotations, ()), assignments)
     end
     global_variables = experiment_entries(shooting.initialcondition, shooting.sys, true)
     parameters = experiment_entries(shooting.parameter, shooting.sys, false)
@@ -233,7 +236,7 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
             shooting.parameter, local_entries.parameters, PiecewiseConstant;
             separate = ()
         )
-        return (; layer = ExperimentLayer(initialcondition, parameter, spec.data), spec.u0)
+        return (; layer = ExperimentLayer(initialcondition, parameter, spec.data), spec.u0, spec.assignments)
     end
     # Explicit transforms can replace model bounds even on shared quantities.
     shared_bounds = Dict{Any, Any}(default_bounds(shooting.sys))
@@ -253,6 +256,7 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
             initialcondition, parameter, problem, sys = ControlSymbolCache(shooting.sys; bounds),
             initial_permutation = collection_permutation(initialcondition.indices),
             parameter_permutation = collection_permutation(parameter.indices),
+            local_entry.assignments,
         )
     end
     source = (; shooting.problem, shooting.initialcondition, shooting.parameter, shooting.sys)
@@ -389,7 +393,7 @@ end
 # processing, setup, problem remake, or numerical buffer allocation happens here.
 experiment_shooting(shooting::ShootingLayer, config) = ShootingLayer(
     shooting.name, config.problem, shooting.alg,
-    shooting.ensemblealg, config.initialcondition, config.parameter, config.sys
+    shooting.ensemblealg, config.initialcondition, config.parameter, config.sys, config.assignments
 )
 function LuxCore.initialstates(rng::Random.AbstractRNG, layer::Experiments)
     shared = LuxCore.initialstates(rng, layer.shared)
@@ -399,7 +403,7 @@ function LuxCore.initialstates(rng::Random.AbstractRNG, layer::Experiments)
         map(names) do name
             config = layer.configurations[name]
             state = merge_experiment_st(config, shared, experiments[name], fill(false, sum(length, config.initialcondition.indices; init = 0)))
-            times = shooting_timestops(config.initialcondition, config.parameter, config.problem, state, eltype(config.problem.tspan))
+            times = shooting_timestops(config.initialcondition, config.parameter, config.problem, state, eltype(config.problem.tspan), config.assignments)
             (; active = state.initialcondition.active, timestops = times)
         end
     )

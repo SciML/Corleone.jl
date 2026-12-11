@@ -438,22 +438,35 @@ are rejected.
 function read_problem end
 
 """
+    import_model(problem::PEtabProblem; model = nothing, tspan = (0.0, 1.0))
+    import_model(file::PEtabModelFile; tspan = (0.0, 1.0))
+
+Import a PEtab model. Returns a named tuple with `problem`, an `ODEProblem` whose
+symbols carry the model's identifiers, and `initial_values`, a dictionary from
+state and parameter identifiers to the formulas of their initial values, such as
+SBML initial assignments. Constant initial values are omitted. SBML models
+require SBMLImporter and ModelingToolkit. With several models, select one with
+`model`.
+"""
+function import_model end
+import_model(problem::PEtabProblem; model = nothing, kwargs...) = import_model(model_file(problem, model); kwargs...)
+
+"""
     load_model(problem::PEtabProblem; model = nothing, tspan = (0.0, 1.0))
     load_model(file::PEtabModelFile; tspan = (0.0, 1.0))
 
-Load a PEtab model as an `ODEProblem` whose symbols carry the model's
-identifiers. SBML models require SBMLImporter and ModelingToolkit. With several
-models, select one with `model`.
+The `ODEProblem` of [`import_model`](@ref).
 """
-function load_model end
-function load_model(problem::PEtabProblem; model = nothing, kwargs...)
+load_model(model; kwargs...) = import_model(model; kwargs...).problem
+
+function model_file(problem::PEtabProblem, model)
     isempty(problem.models) && throw(ArgumentError("The PEtab problem has no model."))
     if isnothing(model)
         length(problem.models) == 1 || throw(ArgumentError("The PEtab problem has models $(join(keys(problem.models), ", ")); select one with `model`."))
-        return load_model(only(values(problem.models)); kwargs...)
+        return only(values(problem.models))
     end
     haskey(problem.models, model) || throw(ArgumentError("The PEtab problem has no model $model."))
-    return load_model(problem.models[model]; kwargs...)
+    return problem.models[model]
 end
 
 const TABLE_READERS = (read_observables, read_measurements, read_conditions, read_experiments, read_parameters, read_mapping)
@@ -509,7 +522,7 @@ function __init__()
     Base.Experimental.register_error_hint(MethodError) do io, exception, argtypes, kwargs
         if exception.f === read_problem
             print(io, "\nReading PEtab problem files requires CSV and YAML; load them with `using CSV, YAML`.")
-        elseif exception.f === load_model
+        elseif exception.f === import_model
             print(io, "\nLoading SBML models requires SBMLImporter and ModelingToolkit; load them with `using SBMLImporter, ModelingToolkit`.")
         elseif exception.f in TABLE_READERS
             print(io, "\nPEtab readers take a named tuple of columns; load Tables, or a package that loads it such as DataFrames or CSV, for other tables.")

@@ -39,14 +39,19 @@ $(FIELDS)
     parameter
     "The ControlSymbolCache shared with trajectories for symbolic bookkeeping."
     sys
+    "State and parameter [`Assignments`](@ref) applied at segment starts, or `nothing`."
+    assignments
 end
 
 # Resolve symbolic metadata once, outside the forward/AD path. Keep the existing
-# positional constructor for callers that replace the problem or sublayers.
+# positional constructors for callers that replace the problem or sublayers.
 ShootingLayer(name, problem, alg, ensemblealg, initialcondition, parameter) =
     ShootingLayer(name, problem, alg, ensemblealg, initialcondition, parameter, ControlSymbolCache(problem))
+ShootingLayer(name, problem, alg, ensemblealg, initialcondition, parameter, sys) =
+    ShootingLayer(name, problem, alg, ensemblealg, initialcondition, parameter, sys, nothing)
 
 SymbolicIndexingInterface.symbolic_container(layer::ShootingLayer) = layer.sys
+layer_assignments(layer::ShootingLayer) = layer.assignments
 
 # Retain effective annotation bounds, which would otherwise be discarded after
 # constructing the numerical sublayers. Explicit annotations override defaults.
@@ -106,7 +111,8 @@ Lux state.
 `controls` and `quadratures` select parameter and state subsets by symbol or original
 index. `bounds` maps symbols to bound pairs used as annotation defaults. Omitted
 metadata inherits from the problem cache; explicit annotation bounds take precedence.
-Metadata does not alter numerical state or parameter layouts.
+Metadata does not alter numerical state or parameter layouts. `assignments` is a
+schedule of state and parameter formulas, as described by [`Assignments`](@ref).
 """
 function ShootingLayer(
         problem::SciMLBase.AbstractSciMLProblem,
@@ -118,6 +124,7 @@ function ShootingLayer(
         controls = nothing,
         quadratures = nothing,
         bounds = nothing,
+        assignments = nothing,
     )
     # ReverseDiff treats bottom-typed empty arrays as tracked broadcast inputs.
     definitions = isempty(definitions) ? Any[] : collect(definitions)
@@ -129,7 +136,8 @@ function ShootingLayer(
     sys = shooting_metadata(problem, definitions, ic_defs; controls, quadratures, bounds)
     ics = InitialConditions(problem, definitions[ic_defs]...; sys)
     params = Parameter(problem, definitions[p_defs]...; fixed = fixed_parameters, sys)
-    return ShootingLayer(name, problem, alg, ensemblealg, ics, params, sys)
+    assignments = isnothing(assignments) ? nothing : Assignments(problem, assignments; sys)
+    return ShootingLayer(name, problem, alg, ensemblealg, ics, params, sys, assignments)
 end
 
 """
@@ -144,13 +152,14 @@ cached grid after changing schedules, use
 uses `st.timestops` directly rather than invoking this function.
 """
 get_timestops(layer::ShootingLayer, ps, st, T = eltype(layer.problem.tspan)) =
-    shooting_timestops(layer.initialcondition, layer.parameter, layer.problem, st, T)
+    shooting_timestops(layer.initialcondition, layer.parameter, layer.problem, st, T, layer.assignments)
 
-function shooting_timestops(initialcondition, parameter, problem, st, T)
+function shooting_timestops(initialcondition, parameter, problem, st, T, assignments = nothing)
     tstops = vcat(
         collect(T, problem.tspan),
         get_timestops(initialcondition, nothing, st.initialcondition, T),
-        get_timestops(parameter, nothing, st.parameter, T)
+        get_timestops(parameter, nothing, st.parameter, T),
+        collect(T, assignment_times(assignments))
     )
     filter!(t -> first(problem.tspan) <= t <= last(problem.tspan), tstops)
     sort!(tstops)
@@ -204,6 +213,7 @@ solve_problems(alg, ::ShootingLayer, prob, ps, st, tstops) = throw(ArgumentError
         matching = t0 != first(prob.tspan)
     )
     p, st_p = x.parameter(t0, ps.parameter, st.parameter)
+    u0, p = apply_assignments(x.assignments, u0, p, t0)
     # Put the effective inputs in the problem before solve dispatch so scalar-type
     # changes (e.g. Float64 to Dual) retain an inferable solution type.
     tspan = sampling_tspan((t0, tinf), saveat)
@@ -373,6 +383,7 @@ terminal_state(sol::AbstractArray) = sol[:, end]
     @inbounds for i in Base.OneTo(length(tstops) - 1)
         (u0, res[i + 1]), st_ic = x.initialcondition((terminal_state(sols[i]), tstops[i]), ps.initialcondition, st.initialcondition)
         p, st_p = x.parameter(tstops[i], ps.parameter, st.parameter)
+        u0, p = apply_assignments(x.assignments, u0, p, tstops[i])
         tspan = (tstops[i], tstops[i + 1])
         solution = internal_solve(prob, x.alg, sols[i], u0, p, tspan, save_options)
         sols[i + 1] = pad_failed_segment!(solution, tspan..., get(save_options, :saveat, ()))
@@ -683,7 +694,8 @@ function shooting_constraint_dependencies(layer::ShootingLayer, ids, st; sample_
     has_callbacks = callback isa SciMLBase.CallbackSet ?
         !isempty(callback.continuous_callbacks) || !isempty(callback.discrete_callbacks) : !isnothing(callback)
     f = layer.problem.f
-    initializes_state = has_callbacks || !hasproperty(f, :initialization_data) ||
+    # Assignments can set states from parameters at any segment start.
+    initializes_state = has_callbacks || !isnothing(layer.assignments) || !hasproperty(f, :initialization_data) ||
         !isnothing(f.initialization_data) || !hasproperty(f, :mass_matrix) || f.mass_matrix != LinearAlgebra.I
     for (segment, t) in enumerate(st.timestops[1:(end - 1)])
         incoming = isnothing(state_samples) ? dependencies : copy(dependencies)

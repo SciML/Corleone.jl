@@ -1,4 +1,4 @@
-using Test, Corleone, LuxCore, OrdinaryDiffEqTsit5, StableRNGs
+using Test, Corleone, LuxCore, OrdinaryDiffEqTsit5, StableRNGs, ComponentArrays
 using SymbolicIndexingInterface: SymbolCache
 using Distributions: Normal, logpdf
 using Corleone.PEtabFormat: PEtabProblem, assemble, measurement_experiments, read_conditions, read_experiments,
@@ -53,16 +53,39 @@ tables(;
     @test !Corleone.is_tunable(assembled.observation_parameters.sd)
     shooting = ShootingLayer(assembled.problem, Tsit5())
     ps, st = LuxCore.setup(StableRNG(1), assembled.experiments)
-    # Only k is estimated in the model; feed is an experiment control.
-    @test keys(ps.shared.parameter.parameters) == (:k,)
+    # Only k is estimated in the model; conditions assign A and feed.
+    @test only(ComponentArray(ps)) == 0.5
     trajectories, _ = shooting(assembled.experiments, ps, st)
     layer = EvaluationLayer(shooting, :(0.0); assembled.observation_parameters...)
     evaluation_ps, evaluation_st = LuxCore.setup(StableRNG(1), layer)
-    data = measurement_experiments(problem)
+    data = assembled.measurements
+    @test keys(data) == keys(states)
     for (id, trajectory) in zip(keys(states), trajectories)
         expected = -sum(logpdf(Normal(2states[id](t), 0.1), y) for (t, y) in zip(times, measured[id]))
         nll = negative_log_likelihood(layer, data[id], trajectory, evaluation_ps.evaluation; evaluation_state = evaluation_st.evaluation)
         @test nll ≈ expected rtol = 1.0e-5
+    end
+end
+
+@testset "Parametric conditions and initial values" begin
+    # The same experiments, with the feed and the initial state computed from
+    # estimated parameters, one of which is not a model parameter.
+    parameters = (
+        parameterId = ["k", "scale", "sd", "a0"], lowerBound = ["0.01", "0.1", "", "1"], upperBound = ["10", "10", "", "20"],
+        nominalValue = ["0.5", "2", "0.1", "10"], estimate = ["true", "true", "false", "true"],
+        priorDistribution = ["normal", "", "", "normal"], priorParameters = ["0.5;0.2", "", "", "10;1"],
+    )
+    conditions = (conditionId = ["low_start", "fed"], targetId = ["A", "feed"], targetValue = ["a0 / 2", "2 * k"])
+    problem = tables(; parameters, conditions)
+    assembled = assemble(problem, ode; initial_values = Dict(:A => :a0))
+    @test :a0 in Corleone.PEtabFormat.model_names(assembled.problem).parameters
+    @test keys(assembled.observation_parameters) == (:scale, :sd)
+    shooting = ShootingLayer(assembled.problem, Tsit5())
+    ps, st = LuxCore.setup(StableRNG(1), assembled.experiments)
+    @test sort(collect(ComponentArray(ps))) == [0.5, 10.0]
+    trajectories, _ = shooting(assembled.experiments, ps, st)
+    for (id, trajectory) in zip(keys(states), trajectories)
+        @test [only(trajectory.u[findlast(==(t), trajectory.t)]) for t in times] ≈ states[id].(times) rtol = 1.0e-5
     end
 end
 
@@ -72,8 +95,8 @@ end
     for problem in (
             tables(; experiments = preequilibration),
             tables(; experiments = late),
-            # Condition values must be constants.
-            tables(; conditions = (conditionId = ["low_start", "fed"], targetId = ["A", "feed"], targetValue = ["5", "k"])),
+            # Parameter changes hold over a period and cannot read states.
+            tables(; conditions = (conditionId = ["low_start", "fed"], targetId = ["A", "feed"], targetValue = ["5", "A"])),
             # Targets must be model states or parameters.
             tables(; conditions = (conditionId = ["low_start", "fed"], targetId = ["A", "unknown"], targetValue = ["5", "1"])),
             # Condition targets must not be in the parameter table.

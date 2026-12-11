@@ -101,6 +101,9 @@ else
             @safetestset "Experiments" begin
                 include("core/experiments.jl")
             end
+            @safetestset "Assignments" begin
+                include("core/assignments.jl")
+            end
             @safetestset "Noise models" begin
                 include("core/noise_models.jl")
             end
@@ -153,6 +156,12 @@ else
                     return @safetestset "PEtab SBML models" include("petab/sbml.jl")
                 end,
             ),
+            "PEtabSuite" => (;
+                env = joinpath(@__DIR__, "petabsuite"),
+                body = function ()
+                    return @safetestset "PEtab test suite" include("petabsuite/suite.jl")
+                end,
+            ),
             "Distributed" => (;
                 env = joinpath(@__DIR__, "distributed"),
                 body = function ()
@@ -163,6 +172,7 @@ else
                 env = joinpath(@__DIR__, "differentiation"),
                 body = function ()
                     @safetestset "Full-solver AD backends" include("differentiation/backends.jl")
+                    @safetestset "Assignment differentiation" include("differentiation/assignments.jl")
                     return @safetestset "Failed-segment pad differentiation" include("differentiation/pad.jl")
                 end,
             ),

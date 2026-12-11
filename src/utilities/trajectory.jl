@@ -74,7 +74,12 @@ end
 # The layout is discrete metadata for a fixed time grid. State values never
 # participate in deciding which samples survive a continuous handoff.
 function trajectory_layout(layer, ps, st, solutions)
-    reset_times = get_timestops(layer.initialcondition, ps.initialcondition, st.initialcondition, eltype(first(solutions).t))
+    # State assignments are resets too; both sides of them are kept. A single
+    # assignment keeps the captured variable unboxed.
+    reset_times = with_state_assignment_times(
+        get_timestops(layer.initialcondition, ps.initialcondition, st.initialcondition, eltype(first(solutions).t)),
+        layer_assignments(layer)
+    )
     keep_start = [i == 1 || first(sol.t) in reset_times for (i, sol) in enumerate(solutions)]
     n = sum(length(sol.t) - !keep_start[i] for (i, sol) in enumerate(solutions))
     segments = Vector{Int}(undef, n)
@@ -149,18 +154,25 @@ end
 
 function SymbolicIndexingInterface.parameter_values_at_time(::Trajectory, traj::Trajectory, t)
     first(traj.t) <= t <= last(traj.t) || throw(DomainError(t, "Time is outside the trajectory"))
-    return first(traj.layer.parameter(t, traj.ps.parameter, traj.st.parameter))
+    return trajectory_parameters(traj, t)
+end
+
+# Parameter values in effect at `t`, including parameter assignments.
+function trajectory_parameters(traj, t)
+    p = first(traj.layer.parameter(t, traj.ps.parameter, traj.st.parameter))
+    return assign_parameters(layer_assignments(traj.layer), p, t)
 end
 
 function trajectory_parameter_times(traj)
     times = get_timestops(traj.layer.parameter, traj.ps.parameter, traj.st.parameter, eltype(traj.t))
+    times = vcat(times, collect(eltype(traj.t), assignment_times(layer_assignments(traj.layer))))
     return sort!(unique!(vcat([first(traj.t)], filter(t -> first(traj.t) <= t <= last(traj.t), times))))
 end
 @non_differentiable trajectory_parameter_times(::Any)
 
 function SymbolicIndexingInterface.get_parameter_timeseries_collection(traj::Trajectory)
     times = trajectory_parameter_times(traj)
-    values = [first(traj.layer.parameter(t, traj.ps.parameter, traj.st.parameter)) for t in times]
+    values = [trajectory_parameters(traj, t) for t in times]
     history = RecursiveArrayTools.DiffEqArray(values, times)
     return ParameterTimeseriesCollection((history,), parameter_values(traj))
 end

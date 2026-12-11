@@ -14,6 +14,8 @@ InitialConditions
 InitialConditions(::Corleone.SciMLBase.AbstractSciMLProblem, ::Vararg{Any})
 Parameter
 Parameter(::Corleone.SciMLBase.AbstractSciMLProblem, ::Vararg{Any})
+Corleone.Assignments
+Corleone.Assignments(::Any, ::Any)
 Tunable
 Constant
 Annotations
@@ -168,19 +170,21 @@ Corleone.PEtabFormat.read_mapping
 
 #### PEtab models
 
-`load_model` imports SBML models with SBMLImporter and ModelingToolkit, and
-`assemble` turns a problem and its model into [`Experiments`](@ref) and the
-annotations of the observation parameters. Initial states keep the values the
-model computes from its own parameter values, so SBML initial assignments do not
-follow the parameter table yet. Pre-equilibration, SBML events, condition values
-that depend on other parameters, and observables of assignment-rule variables
-are not supported yet.
+`import_model` imports SBML models with SBMLImporter and ModelingToolkit, with
+their initial assignments as formulas, and `assemble` turns a problem and its
+model into [`Experiments`](@ref) with [`Corleone.Assignments`](@ref) for
+conditions and initial values, and the annotations of the observation
+parameters. Pre-equilibration, SBML events, parameter changes that read states,
+priors truncated to the parameter bounds, and observables of assignment-rule
+variables are not supported yet.
 
 ```@docs
+Corleone.PEtabFormat.import_model
 Corleone.PEtabFormat.load_model
 Corleone.PEtabFormat.assemble
 Corleone.PEtabFormat.model_identifier
 Corleone.PEtabFormat.model_names
+Corleone.PEtabFormat.petab_ode
 ```
 
 ## Symbolic bookkeeping
