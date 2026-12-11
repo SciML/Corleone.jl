@@ -38,9 +38,9 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
   `ShootingLayer` or to an experiment. Observations at a state assignment read the
   assigned state. Assignments at time `-Inf` pre-equilibrate: the layer integrates
   to steady state under them before its start.
-- PEtab problems support parametric conditions, SBML initial assignments, and
-  pre-equilibration, and reproduce the log-likelihoods of 30 of the 34 SBML cases
-  of the PEtab v2 test suite.
+- PEtab problems support parametric conditions, SBML initial assignments,
+  pre-equilibration, and SBML events triggered by time, and reproduce the
+  log-likelihoods of 31 of the 34 SBML cases of the PEtab v2 test suite.
 
 ## CorleoneInverse 0.1.2
 

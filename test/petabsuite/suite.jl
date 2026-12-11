@@ -10,10 +10,9 @@ const CASES = joinpath(SUITE, only(readdir(SUITE)), "petabtests", "cases", "v2.0
 
 # Cases that need features Corleone does not support yet.
 const UNSUPPORTED = Dict(
-    "0016" => "SBML events",
-    "0023" => "SBML events",
+    "0016" => "state-triggered SBML events",
+    "0023" => "state-triggered SBML events",
     "0026" => "an estimated parameter with its nominal value outside its bounds",
-    "0030" => "SBML events",
 )
 # Priors truncated to the parameter bounds.
 const TRUNCATED_PRIORS = ("0024",)
@@ -22,7 +21,7 @@ function log_likelihood(problem)
     imported = import_model(problem)
     # The suite's tolerances are absolute, and some likelihoods are large.
     ode = remake(imported.problem; reltol = 1.0e-10, abstol = 1.0e-10)
-    assembled = assemble(problem, ode; imported.initial_values)
+    assembled = assemble(problem, ode; imported.initial_values, imported.events)
     shooting = ShootingLayer(assembled.problem, Tsit5())
     ps, st = LuxCore.setup(StableRNG(1), assembled.experiments)
     trajectories, _ = shooting(assembled.experiments, ps, st)
