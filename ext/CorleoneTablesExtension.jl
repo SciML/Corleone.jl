@@ -1,7 +1,7 @@
 module CorleoneTablesExtension
 
 import Corleone
-using Corleone: Experiment, Trajectory, Observation, PEtabFormat
+using Corleone: Experiment, Trajectory, Observation, PEtabFormat, grouped_rows, replicate_lanes
 import Tables
 import SymbolicIndexingInterface: variable_symbols, symbolic_container, variable_index
 
@@ -29,17 +29,6 @@ function noise_scale(x)
     return value
 end
 
-# Row indices grouped by key, with groups and rows in first-appearance order.
-function grouped(keys, rows = eachindex(keys))
-    order = eltype(keys)[]
-    groups = Dict{eltype(keys), Vector{Int}}()
-    for row in rows
-        key = keys[row]
-        haskey(groups, key) || (push!(order, key); groups[key] = Int[])
-        push!(groups[key], row)
-    end
-    return [key => groups[key] for key in order]
-end
 
 function measurement_columns(table)
     Tables.istable(table) || throw(ArgumentError("Expected a Tables.jl table, got $(typeof(table))."))
@@ -78,22 +67,12 @@ function Corleone.experiments_from_table(
     scales = :noiseParameters in propertynames(columns) ? noise_scale.(columns.noiseParameters) : nothing
     names = Symbol[]
     experiments = Experiment[]
-    for (id, rows) in grouped(ids)
+    for (id, rows) in grouped_rows(ids)
         observations = Observation[]
-        for (observable_id, observable_rows) in grouped(observable_ids, rows)
+        for (observable_id, observable_rows) in grouped_rows(observable_ids, rows)
             selector = isnothing(observables) ? Symbol(observable_id) :
                 selector_formula(lookup(observables, observable_id), parser, time)
-            # Put the nth measurement at each time into lane n. Each lane has
-            # unique sorted times while all replicates remain in the objective.
-            counts = Dict{eltype(times), Int}()
-            lanes = Vector{Int}[]
-            for row in observable_rows[sortperm(times[observable_rows])]
-                lane = get(counts, times[row], 0) + 1
-                counts[times[row]] = lane
-                lane > length(lanes) && push!(lanes, Int[])
-                push!(lanes[lane], row)
-            end
-            for lane in lanes
+            for lane in replicate_lanes(times, observable_rows)
                 data = (times[lane], measured[lane])
                 isnothing(scales) || (data = (data..., scales[lane]))
                 push!(observations, Observation(selector => data))
@@ -195,6 +174,15 @@ function Corleone.trajectories_table(
     # Concatenate column by column; vcat promotes the simulation types.
     names = keys(first(tables))
     return NamedTuple{names}(map(name -> reduce(vcat, map(table -> getproperty(table, name), tables)), names))
+end
+
+
+# The PEtab readers take named tuples of columns; read any other table as one.
+for reader in (:read_observables, :read_measurements, :read_conditions, :read_experiments, :read_parameters, :read_mapping)
+    @eval function PEtabFormat.$reader(table; kwargs...)
+        Tables.istable(table) || throw(ArgumentError("Expected a Tables.jl table, got $(typeof(table))."))
+        return PEtabFormat.$reader(Tables.columntable(table); kwargs...)
+    end
 end
 
 end

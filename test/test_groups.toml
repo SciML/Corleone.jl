@@ -32,3 +32,7 @@ os = ["ubuntu-latest"]
 [Tables]
 versions = ["lts", "1"]
 os = ["ubuntu-latest"]
+
+[PEtab]
+versions = ["lts", "1"]
+os = ["ubuntu-latest"]

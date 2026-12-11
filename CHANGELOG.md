@@ -25,6 +25,11 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
 - `experiments_from_table` reads formula text in `observables` with a `parser`,
   PEtab math by default. Parsed formulas, marked by `closed_formula`, may only use
   model names and qualified functions, so table text cannot run arbitrary code.
+- Add PEtab v2 table readers in `Corleone.PEtabFormat` for observables,
+  measurements, conditions, experiments, parameters with priors, and mappings,
+  and `measurement_experiments` to group measurements into `Experiment`s. With CSV
+  and YAML loaded, `read_problem` reads a problem file and its tables. Model
+  import and conditions follow separately.
 
 ## CorleoneInverse 0.1.2
 
