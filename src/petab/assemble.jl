@@ -12,7 +12,7 @@ model_identifier(sym::Symbol) = sym
 model_identifier(sym) = throw(ArgumentError("PEtab cannot name model symbols of type $(typeof(sym)); load the package that defines them."))
 
 """
-    model_names(problem) -> NamedTuple
+$(SIGNATURES)
 
 The states and parameters of `problem` as vectors of PEtab identifiers in index
 order. Generated parameters PEtab cannot name keep the names Corleone's
@@ -34,7 +34,7 @@ function model_names(problem)
 end
 
 """
-    petab_ode(ode, extra_parameters = (), extra_values = (); model_parameters = Dict())
+$(SIGNATURES)
 
 `ode` with states and parameters named by their PEtab identifiers, and with the
 parameters `extra_parameters` appended. The right-hand side ignores the appended

@@ -12,6 +12,7 @@ The module is not exported; use qualified names such as
 module PEtabFormat
 
 import ..Corleone
+using DocStringExtensions: SIGNATURES, TYPEDEF
 import LuxCore
 import Random
 import SciMLBase
@@ -47,7 +48,7 @@ const FUNCTIONS = union(keys(UNARY_FUNCTIONS), keys(BINARY_FUNCTIONS), ("log", "
 reserved(name) = lowercase(name) in RESERVED || lowercase(name) in FUNCTIONS
 
 """
-    is_petab_id(x) -> Bool
+$(SIGNATURES)
 
 Whether `x` is a valid PEtab identifier: ASCII letters, digits, and underscores,
 not starting with a digit, and not a reserved keyword such as `time` or a PEtab
@@ -60,7 +61,7 @@ function is_petab_id(x)
 end
 
 """
-    petab_id(x) -> Symbol
+$(SIGNATURES)
 
 Return the PEtab identifier `x` as a `Symbol`, or throw an `ArgumentError` when it
 is not valid; see [`is_petab_id`](@ref).
@@ -73,7 +74,7 @@ end
 blank(x) = ismissing(x) || isnothing(x) || (x isa AbstractString && isempty(strip(x)))
 
 """
-    parse_list(cell) -> Vector{String}
+$(SIGNATURES)
 
 Split a PEtab list cell at semicolons. Blank cells (`missing`, `nothing`, or empty
 strings) are empty lists; empty items are rejected. A number is a one-item list.
@@ -87,7 +88,7 @@ function parse_list(cell)
 end
 
 """
-    parse_parameter_value(x) -> Union{Float64, Symbol}
+$(SIGNATURES)
 
 Parse one value of a measurement's `observableParameters` or `noiseParameters`: a
 number, `inf`, `-inf`, or a parameter ID.
@@ -349,7 +350,7 @@ substitute(x, replacements) = x
 ## Formula parsers
 
 """
-    FormulaParser
+$(TYPEDEF)
 
 Supertype of the parsers that turn formula text, such as table cells, into Julia
 expressions; see [`parse_formula`](@ref). [`PEtabMath`](@ref) reads PEtab math and
@@ -359,7 +360,7 @@ accepted wherever a parser is, too.
 abstract type FormulaParser end
 
 """
-    PEtabMath()
+$(TYPEDEF)
 
 Parse PEtab v2 math expressions with [`parse_expression`](@ref). The grammar admits
 only numbers, names, PEtab operators, and PEtab functions.
@@ -376,14 +377,15 @@ const JULIA_CONSTANTS = Dict(:Inf => Inf, :NaN => NaN, :pi => Float64(pi), :π =
 const COMPARISONS = (:<, :<=, :>, :>=, :(==), :!=, :≤, :≥, :≠)
 
 """
-    JuliaMath(; functions = PEtabFormat.JULIA_FUNCTIONS)
+$(TYPEDEF)
 
 Parse Julia syntax, restricted to an allow-list: numbers, booleans, names,
 `Inf`, `NaN`, `pi`, `ℯ`, `&&`, `||`, chained comparisons, `c ? a : b`, and calls to
 the `Base` functions named in `functions` (arithmetic, comparisons, and
 elementary functions by default). Everything else is rejected, including field
 access, macros, interpolation, assignments, strings, keyword arguments, and calls
-to other functions, so formula text cannot run arbitrary code.
+to other functions, so formula text cannot run arbitrary code. Construct it as
+`JuliaMath(; functions = PEtabFormat.JULIA_FUNCTIONS)`.
 """
 struct JuliaMath <: FormulaParser
     functions::Set{Symbol}
@@ -469,7 +471,7 @@ function placeholder_values(placeholders, values, what)
 end
 
 """
-    observable_formula(formula, placeholders = (), values = (); parser = PEtabMath(), time = :t)
+$(SIGNATURES)
 
 Parse an `observableFormula` with `parser` and replace its `observablePlaceholders`
 by the `observableParameters` of a measurement, given as PEtab list cells or
@@ -488,7 +490,7 @@ const DISTRIBUTIONS = Dict(
 )
 
 """
-    noise_model(formula, distribution, observable_id, placeholders = (), values = (); parser = PEtabMath(), time = :t)
+$(SIGNATURES)
 
 Translate a `noiseFormula` and `noiseDistribution` into a Corleone observation noise.
 `distribution` is `normal` (the default for blank cells), `log-normal`, `laplace`,

@@ -50,7 +50,7 @@ function read_arrays end
 ## Problems with networks
 
 """
-    PEtabNetworkModel
+$(TYPEDEF)
 
 A network of a PEtab SciML problem: `spec`, its parsed YAML file, and
 `pre_initialization`, whether it is evaluated once before simulation rather than
@@ -63,14 +63,14 @@ struct PEtabNetworkModel
 end
 
 """
-    PEtabArrayValue()
+$(TYPEDEF)
 
 The value `array` of PEtab SciML hybridization tables: the values come from array files.
 """
 struct PEtabArrayValue end
 
 """
-    PEtabSciML
+$(TYPEDEF)
 
 The PEtab SciML extension of a problem: `networks` by ID, `hybridization`, pairs of
 targets and formulas or [`PEtabArrayValue`](@ref)s, `inputs`, array inputs by input
@@ -86,7 +86,7 @@ Base.@kwdef struct PEtabSciML
 end
 
 """
-    read_hybridization(columns; parser = PEtabMath(), time = :t) -> Vector{Pair{Symbol, Any}}
+$(SIGNATURES)
 
 Read a PEtab SciML hybridization table with columns `targetId` and `targetValue`.
 The value `array` becomes [`PEtabArrayValue`](@ref); other values are formulas.
@@ -158,10 +158,12 @@ function network_arrays(layout)
 end
 
 """
-    NetworkCall(network, state, layout, inputs, outputs)
+$(TYPEDEF)
 
-A [`Corleone.ParameterFunction`](@ref) evaluating a network whose parameters are a
-range of the parameter vector, as described by `layout` from `parameter_layout`.
+A [`Corleone.ParameterFunction`](@ref), constructed as
+`NetworkCall(network, state, layout, inputs, outputs)`, evaluating a network whose
+parameters are a range of the parameter vector, as described by `layout` from
+`parameter_layout`.
 Called as `f(p, x...)`, it builds each input argument from `inputs`: `(:scalars, n)`
 takes the next `n` scalars of `x` as a vector, `(:argument, size)` takes the next
 element of `x`, an array, and `(:parameters, range, size)` reads an array from `p`.

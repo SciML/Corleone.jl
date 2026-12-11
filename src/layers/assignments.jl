@@ -40,7 +40,7 @@ struct Assignments{B, P, C, S, E}
 end
 
 """
-    Assignments(problem, schedule; abstol = 1.0e-8, reltol = 1.0e-6)
+$(SIGNATURES)
 
 Compile `schedule`, a collection of `time => (target => formula, ...)` pairs, for
 `problem`. Targets are state or parameter symbols. A formula is a number, a symbol,

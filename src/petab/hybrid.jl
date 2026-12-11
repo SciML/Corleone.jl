@@ -55,7 +55,7 @@ function scalar_input(id, hybridization, rename)
 end
 
 """
-    sciml_assembly(problem, names, n; rename = identity, rng = Random.default_rng())
+$(SIGNATURES)
 
 Prepare the networks of a PEtab SciML problem for [`assemble`](@ref), for a model
 with parameter names `names` and `n` parameters. Returns the parameters to append
