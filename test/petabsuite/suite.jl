@@ -10,15 +10,10 @@ const CASES = joinpath(SUITE, only(readdir(SUITE)), "petabtests", "cases", "v2.0
 
 # Cases that need features Corleone does not support yet.
 const UNSUPPORTED = Dict(
-    "0009" => "pre-equilibration",
-    "0010" => "pre-equilibration",
     "0016" => "SBML events",
-    "0017" => "pre-equilibration",
-    "0018" => "pre-equilibration",
     "0023" => "SBML events",
     "0026" => "an estimated parameter with its nominal value outside its bounds",
     "0030" => "SBML events",
-    "0045" => "pre-equilibration",
 )
 # Priors truncated to the parameter bounds.
 const TRUNCATED_PRIORS = ("0024",)

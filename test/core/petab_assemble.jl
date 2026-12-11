@@ -89,11 +89,30 @@ end
     end
 end
 
+@testset "Pre-equilibration" begin
+    # The control experiment equilibrates fed and starts at the steady state A = 2,
+    # where the persisting feed keeps it. The steady-state check needs tight
+    # solver tolerances.
+    experiments = (
+        experimentId = ["control", "control", "low", "switch", "switch", "reset", "reset"],
+        time = ["-inf", "0", "0", "0", "1", "0", "1.5"],
+        conditionId = ["fed", "", "low_start", "", "fed", "", "low_start"],
+    )
+    tight = remake(ode; kwargs = (; abstol = 1.0e-10, reltol = 1.0e-10))
+    assembled = assemble(tables(; experiments), tight)
+    @test assembled.problem.tspan == (0.0, 2.0)
+    shooting = ShootingLayer(assembled.problem, Tsit5())
+    ps, st = LuxCore.setup(StableRNG(1), assembled.experiments)
+    trajectories, _ = shooting(assembled.experiments, ps, st)
+    expected = merge(states, (; control = t -> 2.0))
+    for (id, trajectory) in zip(keys(states), trajectories)
+        @test [only(trajectory.u[findlast(==(t), trajectory.t)]) for t in times] ≈ expected[id].(times) rtol = 1.0e-5
+    end
+end
+
 @testset "Unsupported PEtab problems" begin
-    preequilibration = (experimentId = ["control", "low", "switch", "reset"], time = ["-inf", "0", "0", "0"], conditionId = ["", "", "", ""])
     late = (experimentId = ["control", "low", "switch", "reset"], time = ["1", "0", "0", "0"], conditionId = ["", "", "", ""])
     for problem in (
-            tables(; experiments = preequilibration),
             tables(; experiments = late),
             # Parameter changes hold over a period and cannot read states.
             tables(; conditions = (conditionId = ["low_start", "fed"], targetId = ["A", "feed"], targetValue = ["5", "A"])),

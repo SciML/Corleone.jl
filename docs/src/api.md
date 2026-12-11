@@ -173,10 +173,10 @@ Corleone.PEtabFormat.read_mapping
 `import_model` imports SBML models with SBMLImporter and ModelingToolkit, with
 their initial assignments as formulas, and `assemble` turns a problem and its
 model into [`Experiments`](@ref) with [`Corleone.Assignments`](@ref) for
-conditions and initial values, and the annotations of the observation
-parameters. Pre-equilibration, SBML events, parameter changes that read states,
-priors truncated to the parameter bounds, and observables of assignment-rule
-variables are not supported yet.
+conditions, initial values, and pre-equilibration to steady state, and the
+annotations of the observation parameters. SBML events, parameter changes that
+read states, priors truncated to the parameter bounds, and observables of
+assignment-rule variables are not supported yet.
 
 ```@docs
 Corleone.PEtabFormat.import_model

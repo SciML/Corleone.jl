@@ -9,6 +9,7 @@ schedules = (
     both = (0.0 => (:A => :a0,), 1.0 => (:feed => :(a0 / 2),), 1.5 => (:A => :(A + a0),)),
     parameters = (1.0 => (:feed => :(a0 / 2),),),
     states = (0.0 => (:A => :a0,), 1.5 => (:A => :(A + a0),)),
+    equilibrated = (-Inf => (:feed => :(a0 / 2),), 1.5 => (:A => :(A + a0),)),
 )
 function assignment_loss(pass_through, schedule)
     cache = ControlSymbolCache(SymbolCache([:A], [:k, :feed, :a0], :t))
@@ -29,9 +30,12 @@ function assignment_loss(pass_through, schedule)
 end
 
 @testset "Gradients through $name assignments" for (name, schedule) in pairs(schedules)
+    # ForwardDiff's error control includes the partials, so its pre-equilibration
+    # stops at a slightly different time; results agree to the steady-state tolerance.
+    rtol = name === :equilibrated ? 1.0e-5 : 1.0e-6
     q, loss = assignment_loss(false, schedule)
     expected = ForwardDiff.gradient(loss, q)
-    @test only(Zygote.gradient(loss, q)) ≈ expected rtol = 1.0e-6
+    @test only(Zygote.gradient(loss, q)) ≈ expected rtol = rtol
     q, loss = assignment_loss(true, schedule)
-    @test ReverseDiff.gradient(loss, q) ≈ expected rtol = 1.0e-6
+    @test ReverseDiff.gradient(loss, q) ≈ expected rtol = rtol
 end
