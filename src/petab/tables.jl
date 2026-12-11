@@ -92,21 +92,22 @@ function read_observables(columns::NamedTuple; parser = PEtabMath(), time::Symbo
 end
 
 """
-    observation(observable, observable_parameters = (), noise_parameters = ())
+    observation(observable, observable_parameters = (), noise_parameters = (); renames = Dict())
 
 The observation selector and noise of `observable` for one measurement, whose
-`observableParameters` and `noiseParameters` replace the placeholders. The
-selector is a closed formula; the noise is a standard deviation or a noise map
-in which the observable ID is the prediction.
+`observableParameters` and `noiseParameters` replace the placeholders. `renames`
+then maps PEtab IDs to the names of the model's symbols. The selector is a
+closed formula; the noise is a standard deviation or a noise map in which the
+observable ID is the prediction.
 """
-function observation(observable::PEtabObservable, observable_parameters = (), noise_parameters = ())
+function observation(observable::PEtabObservable, observable_parameters = (), noise_parameters = (); renames = Dict{Symbol, Any}())
     function replacements(names, values, what)
         length(names) == length(values) ||
             throw(ArgumentError("Observable $(observable.id) has $(length(names)) $what placeholders, but the measurement gives $(length(values)) values."))
         return Dict{Symbol, Any}(zip(names, values))
     end
-    selector = closed(substitute(observable.formula, replacements(observable.observable_placeholders, observable_parameters, "observable")))
-    σ = substitute(observable.noise, replacements(observable.noise_placeholders, noise_parameters, "noise"))
+    selector = closed(substitute(substitute(observable.formula, replacements(observable.observable_placeholders, observable_parameters, "observable")), renames))
+    σ = substitute(substitute(observable.noise, replacements(observable.noise_placeholders, noise_parameters, "noise")), renames)
     return selector, noise_expression(σ, observable.distribution, observable.id)
 end
 
@@ -436,22 +437,42 @@ are rejected.
 """
 function read_problem end
 
+"""
+    load_model(problem::PEtabProblem; model = nothing, tspan = (0.0, 1.0))
+    load_model(file::PEtabModelFile; tspan = (0.0, 1.0))
+
+Load a PEtab model as an `ODEProblem` whose symbols carry the model's
+identifiers. SBML models require SBMLImporter and ModelingToolkit. With several
+models, select one with `model`.
+"""
+function load_model end
+function load_model(problem::PEtabProblem; model = nothing, kwargs...)
+    isempty(problem.models) && throw(ArgumentError("The PEtab problem has no model."))
+    if isnothing(model)
+        length(problem.models) == 1 || throw(ArgumentError("The PEtab problem has models $(join(keys(problem.models), ", ")); select one with `model`."))
+        return load_model(only(values(problem.models)); kwargs...)
+    end
+    haskey(problem.models, model) || throw(ArgumentError("The PEtab problem has no model $model."))
+    return load_model(problem.models[model]; kwargs...)
+end
+
 const TABLE_READERS = (read_observables, read_measurements, read_conditions, read_experiments, read_parameters, read_mapping)
 
 ## Experiments
 
 """
-    measurement_experiments(measurements, observables; model = nothing)
+    measurement_experiments(measurements, observables; model = nothing, renames = Dict())
 
 Group PEtab measurements into a named tuple of Corleone [`Experiment`](@ref Corleone.Experiment)s keyed
 by experiment ID; measurements without an experiment use the key `:_`. Each
 observable and set of placeholder values becomes an observation, with replicates
-in separate observations. With several models, select one with `model`.
+in separate observations. With several models, select one with `model`. `renames`
+maps PEtab IDs in the formulas to the names of model symbols.
 
 Conditions and experiment periods are not applied; steady-state measurements are
 rejected.
 """
-function measurement_experiments(measurements, observables; model = nothing)
+function measurement_experiments(measurements, observables; model = nothing, renames = Dict{Symbol, Any}())
     catalogue = Dict(o.id => o for o in observables)
     models = unique(m.model for m in measurements)
     if isnothing(model)
@@ -472,7 +493,7 @@ function measurement_experiments(measurements, observables; model = nothing)
         observations = Corleone.Observation[]
         for ((observable_id, observable_parameters, noise_parameters), group) in Corleone.grouped_rows(keys, rows)
             haskey(catalogue, observable_id) || throw(ArgumentError("Measurements use the unknown observable $observable_id."))
-            selector, σ = observation(catalogue[observable_id], observable_parameters, noise_parameters)
+            selector, σ = observation(catalogue[observable_id], observable_parameters, noise_parameters; renames)
             for lane in Corleone.replicate_lanes(times, group)
                 push!(observations, Corleone.Observation(selector => (times[lane], values[lane], σ)))
             end
@@ -482,12 +503,14 @@ function measurement_experiments(measurements, observables; model = nothing)
     end
     return NamedTuple{Tuple(names)}(Tuple(experiments))
 end
-measurement_experiments(problem::PEtabProblem; model = nothing) = measurement_experiments(problem.measurements, problem.observables; model)
+measurement_experiments(problem::PEtabProblem; kwargs...) = measurement_experiments(problem.measurements, problem.observables; kwargs...)
 
 function __init__()
     Base.Experimental.register_error_hint(MethodError) do io, exception, argtypes, kwargs
         if exception.f === read_problem
             print(io, "\nReading PEtab problem files requires CSV and YAML; load them with `using CSV, YAML`.")
+        elseif exception.f === load_model
+            print(io, "\nLoading SBML models requires SBMLImporter and ModelingToolkit; load them with `using SBMLImporter, ModelingToolkit`.")
         elseif exception.f in TABLE_READERS
             print(io, "\nPEtab readers take a named tuple of columns; load Tables, or a package that loads it such as DataFrames or CSV, for other tables.")
         end

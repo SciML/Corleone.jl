@@ -1,0 +1,16 @@
+format_version: 2.0.0
+id: decay
+parameter_files:
+  - tables/parameters.tsv
+model_files:
+  decay_model:
+    location: model.xml
+    language: sbml
+observable_files:
+  - tables/observables.tsv
+measurement_files:
+  - tables/measurements.tsv
+condition_files:
+  - tables/conditions.tsv
+experiment_files:
+  - tables/experiments.tsv

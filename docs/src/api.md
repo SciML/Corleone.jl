@@ -140,8 +140,7 @@ Corleone.PEtabFormat.substitute
 
 The readers take a named tuple of columns, or any Tables.jl table once Tables is
 loaded. `read_problem` reads a problem file and its tables, and requires CSV and
-YAML. Models are located but not imported, and conditions and experiment periods
-are not applied yet.
+YAML.
 
 ```@docs
 Corleone.PEtabFormat.read_problem
@@ -165,6 +164,23 @@ Corleone.PEtabFormat.parameter_priors
 Corleone.PEtabFormat.prior_density
 Corleone.PEtabFormat.distribution_prior
 Corleone.PEtabFormat.read_mapping
+```
+
+#### PEtab models
+
+`load_model` imports SBML models with SBMLImporter and ModelingToolkit, and
+`assemble` turns a problem and its model into [`Experiments`](@ref) and the
+annotations of the observation parameters. Initial states keep the values the
+model computes from its own parameter values, so SBML initial assignments do not
+follow the parameter table yet. Pre-equilibration, SBML events, condition values
+that depend on other parameters, and observables of assignment-rule variables
+are not supported yet.
+
+```@docs
+Corleone.PEtabFormat.load_model
+Corleone.PEtabFormat.assemble
+Corleone.PEtabFormat.model_identifier
+Corleone.PEtabFormat.model_names
 ```
 
 ## Symbolic bookkeeping
