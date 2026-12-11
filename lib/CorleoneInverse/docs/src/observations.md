@@ -38,7 +38,7 @@ A plain `σ` is the standard deviation of additive normal noise. Other measureme
 errors are written as a noise map: a function of the prediction ``\hat y = h`` that
 returns the density of the measurement. Any density implementing
 [DensityInterface](https://github.com/JuliaMath/DensityInterface.jl) works;
-Corleone provides the normal and Laplace densities, and Distributions.jl supplies
+Corleone provides the normal and Laplace densities, and [Distributions.jl](https://juliastats.org/Distributions.jl/stable/) supplies
 the rest:
 
 | Noise | Measurement model |

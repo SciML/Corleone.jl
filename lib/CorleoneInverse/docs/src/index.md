@@ -54,7 +54,7 @@ residuals; priors and constraints are added separately.
 Pass `reducer = negative_log_likelihood` to minimize the full negative
 log-likelihood of the noise models instead. It includes the normalization terms,
 such as ``\log \sigma`` for normal noise, so it can estimate noise scales and fit
-noise maps such as `:(ŷ -> CorleoneLaplace(ŷ, b))` or any Distributions.jl density. Residual reducers, `NonlinearLeastSquaresProblem`,
+noise maps such as `:(ŷ -> CorleoneLaplace(ŷ, b))` or any [Distributions.jl](https://juliastats.org/Distributions.jl/stable/) density. Residual reducers, `NonlinearLeastSquaresProblem`,
 `ParameterEstimate`, and `beale_joint_confidence` reject noise that has no residual
 form; [`profile_likelihood`](@ref) works with either objective. See
 [noise models](@ref inverse_noise_models).

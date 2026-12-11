@@ -118,7 +118,7 @@ Corleone.least_squares_noise
 
 ### PEtab format
 
-`Corleone.PEtabFormat` parses PEtab v2 identifiers, lists, and math expressions
+`Corleone.PEtabFormat` parses [PEtab](https://petab.readthedocs.io/en/latest/) v2 identifiers, lists, and math expressions
 without additional dependencies. Observable and noise formulas become observation
 expressions and noise maps. Formula text goes through a parser: PEtab math, a safe
 subset of Julia, or any callable. Parsed formulas are closed: they may only read
@@ -144,7 +144,7 @@ Corleone.PEtabFormat.substitute
 #### PEtab tables and problems
 
 The readers take a named tuple of columns, or any Tables.jl table once Tables is
-loaded. `read_problem` reads a problem file and its tables, and requires CSV and
+loaded. `read_problem` reads a problem file and its tables, and requires [CSV](https://csv.juliadata.org/stable/) and
 YAML.
 
 ```@docs
