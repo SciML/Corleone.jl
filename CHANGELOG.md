@@ -9,6 +9,9 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
   or `:(ŷ -> density)` returning any DensityInterface density, including
   Distributions.jl distributions.
 - Add `negative_log_likelihood` for experiments, observations, and evaluation layers.
+- Add `ParameterBlock`, which stores a block of parameters, such as the weights
+  of a neural network, as one vector of Lux parameters with a shared transform,
+  bounds, and prior. Blocks are constant in time and shared by all experiments.
 - Priors accept any univariate DensityInterface density, including `CorleoneNormal`.
   Distributions.jl priors require Distributions 0.25.30 or later.
 - Add a Tables extension: `experiments_from_table` imports PEtab 2-style

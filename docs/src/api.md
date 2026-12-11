@@ -18,6 +18,7 @@ Corleone.Assignments
 Corleone.Assignments(::Any, ::Any)
 Tunable
 Constant
+ParameterBlock
 Annotations
 ```
 
@@ -224,6 +225,7 @@ Corleone.InitialCondition(::AbstractVector{<:Real}, ::Any)
 Corleone.PiecewiseConstant
 Corleone.PiecewiseConstant(::AbstractVector{<:Number}, ::Any)
 Corleone.ParameterCollection
+Corleone.VectorParameter
 Corleone.FixedLayer
 Corleone.LookUp
 Corleone.lookup!

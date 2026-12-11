@@ -1,5 +1,5 @@
 collection_transform(x::ParameterCollection) = x.transform
-collection_transform(x::Union{InitialCondition, PiecewiseConstant}) = collection_transform(x.parameter)
+collection_transform(x::Union{InitialCondition, PiecewiseConstant, VectorParameter}) = collection_transform(x.parameter)
 collection_transform(::Any) = BoundedTransform()
 
 """
