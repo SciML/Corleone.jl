@@ -1,19 +1,30 @@
 """
 $(TYPEDEF)
 
-A single-variable layer that returns the incoming value and Lux state unchanged.
-It has no trainable values or scheduled reset times.
+A layer that returns the incoming value(s) and Lux state unchanged. It has no
+trainable values or scheduled reset times. `PassThrough(name)` covers one variable;
+`PassThrough(name, n)` covers a block of `n` variables, so collections with many
+undefined variables (e.g. sensitivity states) need one layer instead of one per variable.
 
 # Fields
 $(FIELDS)
 """
 @concrete terse struct PassThrough <: LuxCore.AbstractLuxLayer
-    "The optional name of the state variable."
+    "The optional name of the (first) state variable."
     name
+    "`nothing` for one variable, otherwise the number of variables in the block."
+    length
 end
+PassThrough(name) = PassThrough(name, nothing)
 
 (layer::PassThrough)((incoming, t)::Tuple, ps, st) = incoming, st
 get_timestops(::PassThrough, ps, st, ::Type{T}) where {T} = T[]
+
+# Block pass-throughs are recognized from the type so generated code can treat
+# them as one vector piece instead of one scalar per variable.
+is_passthrough_block(::Type) = false
+is_passthrough_block(::Type{<:PassThrough{<:Any, <:Integer}}) = true
+is_passthrough_block(x) = is_passthrough_block(typeof(x))
 
 """
 $(TYPEDEF)
@@ -180,10 +191,10 @@ function InitialConditions(
             fixed = !is_tunable(annotation),
         )
     end
-    groups = group_scalar_collections(entries)
+    groups = group_scalar_collections(entries; merge_passthrough = true)
     conditions = map(groups) do group
         entry = first(group)
-        isnothing(entry.parameter) && return entry.name => PassThrough(entry.name)
+        isnothing(entry.parameter) && return entry.name => passthrough_layer(group)
         lookup = LookUp(Dict(t => i for (i, t) in enumerate(entry.grid)), nothing)
         return shared_grid_layer(InitialCondition, group, lookup)
     end |> NamedTuple
@@ -214,6 +225,8 @@ This scheduling update is non-differentiable; an all-`PassThrough` tuple clears
 the mask without checking individual layers.
 """
 function update_active_ics!(active, initial_conditions::Tuple, new_st::Tuple, permutation = Base.OneTo(length(active)))
+    any(is_passthrough_block, initial_conditions) &&
+        return update_active_ics_blocks!(active, initial_conditions, new_st, permutation)
     parts = map(initial_condition_activity, initial_conditions, new_st)
     flags = concatenate_tuples(parts...)
     foreach(eachindex(active)) do i
@@ -222,6 +235,27 @@ function update_active_ics!(active, initial_conditions::Tuple, new_st::Tuple, pe
     return active
 end
 update_active_ics!(active, ::Tuple{Vararg{PassThrough}}, ::Tuple, permutation = nothing) = active .= false
+# With a pass-through block the flag count is only known at run time, so the flags
+# are collected in a loop rather than as one concatenated tuple.
+function update_active_ics_blocks!(active, initial_conditions, new_st, permutation)
+    flags = Vector{Bool}(undef, length(active))
+    position = 0
+    for (ic, state) in zip(initial_conditions, new_st)
+        if is_passthrough_block(ic)
+            flags[(position + 1):(position + ic.length)] .= false
+            position += ic.length
+        else
+            for flag in initial_condition_activity(ic, state)
+                position += 1
+                flags[position] = flag
+            end
+        end
+    end
+    foreach(eachindex(active)) do i
+        active[i] = flags[permutation[i]]
+    end
+    return active
+end
 ChainRulesCore.@non_differentiable update_active_ics!(active, initial_conditions, new_st, permutation)
 
 function (layer::InitialConditions)((incoming, t)::Tuple, ps, st; matching::Bool = true)
@@ -239,7 +273,7 @@ end
         push!(outs, gensym(:out))
         push!(sts, gensym(:st))
         type = fieldtype(ics, i)
-        grouped = length(child_scalar_expressions(type, :out)) > 1
+        grouped = is_passthrough_block(type) || length(child_scalar_expressions(type, :out)) > 1
         incoming = grouped ? :(view(vals, indices[$i])) : :(vals[only(indices[$i])])
         push!(exprs, :(($(last(outs)), $(last(sts))) = ics.$n(($incoming, t), ps.$n, st.$n)))
     end

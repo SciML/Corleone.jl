@@ -48,6 +48,18 @@ function legacy_lift_states(layer, times, ensemblealg)
         isempty(points) && return ic
         ic isa FixedLayer && throw(ArgumentError("A fixed reset schedule cannot be combined with tunable shooting resets for the same variable. Construct the desired native annotations explicitly."))
         selected = layer.initialcondition.indices[index]
+        if is_passthrough_block(ic)
+            # Lift every variable of the block on the shared shooting grid.
+            parameter = map(selected) do i
+                sym = only(filter(sym -> variable_index(layer.sys, sym) == i, variable_symbols(layer.sys)))
+                bounds = get_bounds(layer.sys, sym)
+                fallback = clamp(values[i], bounds...)
+                transform = annotation_transform(nothing, bounds...)
+                initialize = (rng, n) -> initialize_annotation_values(fallback, rng, n, points, transform)
+                Symbol(sym) => ParameterCollection(initialize, length(points), transform, nothing)
+            end |> NamedTuple
+            return InitialCondition(points, parameter; name = ic.name)
+        end
         if ic isa InitialCondition && ic.parameter isa NamedTuple
             any(child -> child isa FixedLayer, Base.values(ic.parameter)) &&
                 throw(ArgumentError("Fixed reset schedules cannot be combined with tunable shooting resets; use native annotations."))

@@ -77,16 +77,27 @@ apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCo
 end
 
 # Construction metadata. Every numerical leaf still owns a scalar-valued vector.
-function group_scalar_collections(entries; separate = ())
+function group_scalar_collections(entries; separate = (), merge_passthrough = false)
     groups = Vector{eltype(entries)}[]
     for entry in entries
-        position = entry.index in separate || isnothing(entry.parameter) ? nothing : findfirst(groups) do group
+        position = if entry.index in separate
+            nothing
+        elseif isnothing(entry.parameter)
+            # Undefined variables share one pass-through block when requested.
+            merge_passthrough ? findfirst(group -> isnothing(first(group).parameter) && first(group).index ∉ separate, groups) : nothing
+        else
+            findfirst(groups) do group
                 first(group).index ∉ separate && !isnothing(first(group).parameter) && isequal(first(group).grid, entry.grid)
+            end
         end
         isnothing(position) ? push!(groups, [entry]) : push!(groups[position], entry)
     end
     return groups
 end
+
+# A single undefined variable keeps its scalar pass-through; several form one block.
+passthrough_layer(group) = length(group) == 1 ? PassThrough(first(group).name) :
+    PassThrough(first(group).name, length(group))
 
 # Singleton groups keep their existing parameter layout. Larger groups wrap
 # fixed scalar buffers individually so tunable and fixed values share a lookup.
@@ -98,6 +109,31 @@ function shared_grid_layer(constructor, group, lookup)
     end
     parameters = NamedTuple(Tuple(item.name => (item.fixed ? FixedLayer(item.parameter) : item.parameter) for item in group))
     return entry.name => constructor(entry.name, lookup, parameters)
+end
+
+# Output assembly with one pass-through block among scalar children. The block's
+# length is a run-time quantity, so the output is built by a comprehension over the
+# permutation (in `assemble_block_output`, as generated bodies may not hold
+# closures) instead of an unrolled vector literal. Every entry is still a scalar,
+# as in the literal, so scalar tracking of ReverseDiff is unchanged.
+function block_output_expression(types, outs, block)
+    before = reduce(vcat, map(child_scalar_expressions, types[1:(block - 1)], outs[1:(block - 1)]); init = Any[])
+    after = reduce(vcat, map(child_scalar_expressions, types[(block + 1):end], outs[(block + 1):end]); init = Any[])
+    return :(assemble_block_output(($(before...), $(after...)), $(outs[block]), permutation, $(length(before))))
+end
+
+# `scalars` are the scalar children's outputs in group order without the block,
+# `before` of them precede it; `permutation` maps state order to group order.
+function assemble_block_output(scalars::Tuple, block, permutation, before)
+    T = promote_type(map(typeof, scalars)..., eltype(block))
+    converted = map(x -> convert(T, x), scalars)
+    return [pick_block_output(T, converted, block, permutation[i], before) for i in eachindex(permutation)]
+end
+
+function pick_block_output(::Type{T}, scalars, block, position, before) where {T}
+    position <= before && return scalars[position]
+    position <= before + length(block) && return convert(T, block[position - before])
+    return scalars[position - length(block)]
 end
 
 collection_permutation(indices) = sortperm(reduce(vcat, indices; init = Int[]))
@@ -127,6 +163,8 @@ function child_scalar_expressions(type, out)
 end
 
 function canonical_output_expression(types, outs)
+    blocks = findall(is_passthrough_block, collect(types))
+    isempty(blocks) || return block_output_expression(types, outs, only(blocks))
     scalars = reduce(vcat, map(child_scalar_expressions, types, outs); init = Any[])
     isempty(scalars) && return :(Any[])
     flat = gensym(:flat)
