@@ -83,7 +83,8 @@ end
 (x::VectorParameter)(t, ps, st::NamedTuple) = natural_values(x.parameter.transform, ps.ps), st
 
 is_block_layer(x) = x isa VectorParameter || (x isa FixedLayer && x.layer isa VectorParameter)
-is_block_type(type) = type <: VectorParameter || (type <: FixedLayer && fieldtype(type, :layer) <: VectorParameter)
+is_block_type(type) =
+    type <: VectorParameter || (type <: FixedLayer && fieldtype(type, :layer) <: VectorParameter) || is_passthrough_block(type)
 
 # Resolve the lookup once, then sample scalar buffers using the same index.
 apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCore.apply(layer, index, ps, st)
@@ -99,17 +100,28 @@ apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCo
 end
 
 # Construction metadata. Every numerical leaf still owns a scalar-valued vector.
-function group_scalar_collections(entries; separate = ())
+function group_scalar_collections(entries; separate = (), merge_passthrough = false)
     groups = Vector{eltype(entries)}[]
     for entry in entries
-        position = entry.index in separate || isnothing(entry.parameter) || is_block_entry(entry) ? nothing : findfirst(groups) do group
+        position = if entry.index in separate || is_block_entry(entry)
+            nothing
+        elseif isnothing(entry.parameter)
+            # Undefined variables share one pass-through block when requested.
+            merge_passthrough ? findfirst(group -> isnothing(first(group).parameter) && first(group).index ∉ separate, groups) : nothing
+        else
+            findfirst(groups) do group
                 first(group).index ∉ separate && !isnothing(first(group).parameter) && !is_block_entry(first(group)) &&
-                isequal(first(group).grid, entry.grid)
+                    isequal(first(group).grid, entry.grid)
+            end
         end
         isnothing(position) ? push!(groups, [entry]) : push!(groups[position], entry)
     end
     return groups
 end
+
+# A single undefined variable keeps its scalar pass-through; several form one block.
+passthrough_layer(group) = length(group) == 1 ? PassThrough(first(group).name) :
+    PassThrough(first(group).name, length(group))
 
 # Singleton groups keep their existing parameter layout. Larger groups wrap
 # fixed scalar buffers individually so tunable and fixed values share a lookup.
