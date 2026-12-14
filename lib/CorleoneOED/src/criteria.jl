@@ -65,7 +65,7 @@ positive determinant. This is the logarithmic D-optimality form; it is a strictl
 monotone transformation of [`DCriterion`](@ref) with the same minimizers and
 more favorable numerical scaling in higher dimensions. Unlike
 [`FisherDCriterion`](@ref), it is scale-equivariant under parameter
-reparametrization only up to additive constants.
+reparameterization only up to additive constants.
 """
 struct LogDetCriterion <: AbstractCriterion end
 
