@@ -9,12 +9,82 @@ end
 # Column-major upper-triangle index pairs of an n x n matrix.
 _triu_pairs(n) = [(i, j) for j in 1:n for i in 1:j]
 
-# Directional Jacobian J = dh/dx * G + dh/dp * B for one measurement map h(x, p, t),
-# returned as (n_rows x ns), one dual sweep per direction column.
-function _numeric_directional_jacobian(h, x, pp, G, Bfull, nx, t)
-    reduce(hcat, (_directional_derivative(
-        a -> h(x .+ a .* view(G, :, s), pp .+ a .* view(Bfull, :, s), t),
-        zero(eltype(x))) for s in axes(G, 2)))
+# Jacobian of the physical right-hand side `f(x, p, t)` w.r.t. the selected
+# parameters `p[params]`, in chunks of `C` hand-seeded partials. One rhs call per
+# chunk replaces one call per direction, and the dual buffers are shared by all
+# chunks, so a call allocates O(n_p) instead of O(n_p * n_s) (large for learned terms
+# with many weights). Works for nested duals (design gradients).
+function _parameter_jacobian(f, x, pp, params, t, ::Val{C}) where {C}
+    T = promote_type(eltype(x), eltype(pp))
+    D = ForwardDiff.Dual{typeof(ForwardDiff.Tag(f, T)), T, C}
+    pd = Vector{D}(undef, length(pp))
+    for i in eachindex(pp)
+        pd[i] = D(convert(T, pp[i]))
+    end
+    xd = Vector{D}(undef, length(x))
+    for i in eachindex(x)
+        xd[i] = D(convert(T, x[i]))
+    end
+    nq = length(params)
+    J = Matrix{T}(undef, 0, nq)
+    for start in 1:C:nq
+        stop = min(start + C - 1, nq)
+        for j in start:stop
+            k = j - start + 1
+            pd[params[j]] = D(convert(T, pp[params[j]]), ForwardDiff.Partials{C, T}(ntuple(i -> T(i == k), Val(C))))
+        end
+        y = f(xd, pd, t)
+        start == 1 && (J = zeros(T, length(y), nq))
+        for j in start:stop, i in eachindex(y)
+            J[i, j] = ForwardDiff.partials(y[i], j - start + 1)
+        end
+        for j in start:stop
+            pd[params[j]] = D(convert(T, pp[params[j]]))
+        end
+    end
+    return J
+end
+
+# Forward sensitivity right-hand side dG = f_x G + f_p B for the ODE branch.
+function _sensitivity_rate(foo, x, pp, G, basis, params, t, chunk)
+    Jx = ForwardDiff.jacobian(xx -> foo(xx, pp, t), x)
+    Jq = _parameter_jacobian(foo, x, pp, params, t, chunk)
+    return Jx, Jq * basis
+end
+
+# Observation sensitivity J = dh/dx * G + dh/dp[:, params] * basis of one measurement
+# map h(x, p, t), from two Jacobians (state, chunked parameters).
+_as_rows(y::Number) = [y]
+_as_rows(y) = vec(y)
+
+function _observation_jacobian(h, x, pp, G, basis, params, t, chunk)
+    hv = (xx, q, tt) -> _as_rows(h(xx, q, tt))   # scalar measurements -> one row
+    Jx = ForwardDiff.jacobian(xx -> hv(xx, pp, t), x)
+    Jq = _parameter_jacobian(hv, x, pp, params, t, chunk)
+    return Jx * G + Jq * basis
+end
+
+# Reverse rule: the pullback of ΔJ is the gradient of <ΔJ, J(x, p, G)> w.r.t. (x, p, G),
+# taken by forward mode over the (forward-mode) observation Jacobian, so reverse-mode
+# backends never trace ForwardDiff internals.
+function ChainRulesCore.rrule(::typeof(_observation_jacobian), h, x, pp, G, basis, params, t, chunk)
+    J = _observation_jacobian(h, x, pp, G, basis, params, t, chunk)
+    nx, np_ = length(x), length(pp)
+    function observation_jacobian_pullback(ΔJ)
+        Δ = ChainRulesCore.unthunk(ΔJ)
+        Δ isa AbstractZero && return ntuple(_ -> NoTangent(), 9)
+        v0 = vcat(vec(x), vec(pp), vec(G))
+        scalar(v) = dot(Δ, _observation_jacobian(
+            h, view(v, 1:nx), view(v, (nx + 1):(nx + np_)),
+            reshape(view(v, (nx + np_ + 1):length(v)), size(G)), basis, params, t, chunk
+        ))
+        g = ForwardDiff.gradient(scalar, v0)
+        return (
+            NoTangent(), NoTangent(), g[1:nx], g[(nx + 1):(nx + np_)],
+            reshape(g[(nx + np_ + 1):end], size(G)), NoTangent(), NoTangent(), NoTangent(), NoTangent(),
+        )
+    end
+    return J, observation_jacobian_pullback
 end
 
 # Nominal FIM for the SVD basis, replicating `compute_initial_F` with numeric
@@ -43,8 +113,10 @@ function numeric_initial_F(prob::SciMLBase.AbstractDEProblem, alg, measurements,
     )
 end
 
-function numeric_svd_basis(prob, alg, measurements, params; ns = nothing,
-        threshold_singular_values = 0.95, threshold_singular_vectors = 0.1)
+function numeric_svd_basis(
+        prob, alg, measurements, params; ns = nothing,
+        threshold_singular_values = 0.95, threshold_singular_vectors = 0.1
+    )
     F = numeric_initial_F(prob, alg, measurements, params)
     svdF = svd(F)
     0 <= threshold_singular_values < 1 || throw(ArgumentError("The singular-value threshold must be in [0, 1)."))
@@ -60,11 +132,11 @@ function numeric_svd_basis(prob, alg, measurements, params; ns = nothing,
     return basis, ns
 end
 
-# Out-of-place wrapper for an in-place physical RHS. `signature` selects the
-# argument order: `:ode` for f(du, u, p, t) / f(u, p, t) and `:dae` for
-# f(du, u, p, t) / f(du, u, p, t) with residual semantics (both take du first).
+# Out-of-place wrapper for an in-place physical RHS. The `Val` selects the
+# argument order: `:ode` wraps f!(du, u, p, t) into f(u, p, t); `:dae` wraps the
+# residual f!(res, du, u, p, t) into f(du, u, p, t) (residual semantics, du first).
 function _numeric_oop_rhs(f, nx, iip, ::Val{:ode})
-    iip && return (x, p, t) -> (buf = zeros(eltype(x), nx); f(buf, x, p, t); buf)
+    iip && return (x, p, t) -> (buf = zeros(promote_type(eltype(x), eltype(p)), nx); f(buf, x, p, t); buf)
     return f
 end
 function _numeric_oop_rhs(f, nx, iip, ::Val{:dae})
@@ -74,24 +146,24 @@ end
 
 # Shared observation getters for the numeric path.
 #   * `hx_G_discrete` / `local_information_gain`: J = dh/dx * G + dh/dp * B per
-#     saved state; `local_information_gain` stacks continuous rows first, then
+#     saved state (`has_f`/`has_disc` flag nonempty continuous/discrete measurement
+#     sets); `local_information_gain` stacks continuous rows first, then
 #     discrete rows (matching `measurement_expressions`).
 #   * `fisher`: full symmetric information matrix reconstructed from the F block
 #     (zeros when no continuous measurements are present).
 #   * `sensitivities`: the n_x x ns G blocks.
-function _numeric_observed_getters(disc_all, cont_all, disc_ranges, cont_ranges,
-        nx, ns, Bfull, n_phys, has_f)
+function _numeric_observed_getters(
+        disc_all, cont_all, nx, ns, basis, params, chunk, n_phys, has_f, has_disc
+    )
     fisher_of_u = if has_f
         pairs = _triu_pairs(ns)
         nf = length(pairs)
+        # index of the stored upper-triangle entry for every (i, j); no mutation, so
+        # reverse-mode backends can differentiate the assembly
+        slot = [findfirst(==((min(i, j), max(i, j))), pairs) for i in 1:ns, j in 1:ns]
         function (u, p, t)
-            Fu = view(u, (nx + nx * ns + 1):(nx + nx * ns + nf))
-            F = zeros(eltype(u), ns, ns)
-            for (k, (i, j)) in enumerate(pairs)
-                F[i, j] = Fu[k]
-                F[j, i] = Fu[k]
-            end
-            return F
+            Fu = u[(nx + nx * ns + 1):(nx + nx * ns + nf)]
+            return Fu[slot]
         end
     else
         (u, p, t) -> zeros(eltype(u), ns, ns)
@@ -100,16 +172,16 @@ function _numeric_observed_getters(disc_all, cont_all, disc_ranges, cont_ranges,
         x = view(u, 1:nx)
         pp = view(p, 1:n_phys)
         G = reshape(view(u, (nx + 1):(nx + nx * ns)), nx, ns)
-        _numeric_directional_jacobian(disc_all, x, pp, G, Bfull, nx, t)
+        _observation_jacobian(disc_all, x, pp, G, basis, params, t, chunk)
     end
     all_columns(u, p, t) = begin
         x = view(u, 1:nx)
         pp = view(p, 1:n_phys)
         G = reshape(view(u, (nx + 1):(nx + nx * ns)), nx, ns)
-        conts = isempty(cont_all) ? Matrix{eltype(u)}(undef, 0, ns) :
-            _numeric_directional_jacobian(cont_all, x, pp, G, Bfull, nx, t)
-        discs = isempty(disc_all) ? Matrix{eltype(u)}(undef, 0, ns) :
-            _numeric_directional_jacobian(disc_all, x, pp, G, Bfull, nx, t)
+        conts = !has_f ? Matrix{eltype(u)}(undef, 0, ns) :
+            _observation_jacobian(cont_all, x, pp, G, basis, params, t, chunk)
+        discs = !has_disc ? Matrix{eltype(u)}(undef, 0, ns) :
+            _observation_jacobian(disc_all, x, pp, G, basis, params, t, chunk)
         return vcat(conts, discs)
     end
     observed = (
@@ -117,10 +189,14 @@ function _numeric_observed_getters(disc_all, cont_all, disc_ranges, cont_ranges,
         sensitivities = ObservationGetter((u, p, t) -> reshape(u[(nx + 1):(nx + nx * ns)], nx, ns)),
         hx_G_discrete = ObservationGetter(disc_columns),
         local_information_gain = ObservationGetter(all_columns),
-        observed_continuous = ObservationGetter((u, p, t) ->
-            isempty(cont_all) ? Float64[] : cont_all(view(u, 1:nx), view(p, 1:n_phys), t)),
-        observed_discrete = ObservationGetter((u, p, t) ->
-            isempty(disc_all) ? Float64[] : disc_all(view(u, 1:nx), view(p, 1:n_phys), t)),
+        observed_continuous = ObservationGetter(
+            (u, p, t) ->
+            !has_f ? Float64[] : cont_all(view(u, 1:nx), view(p, 1:n_phys), t)
+        ),
+        observed_discrete = ObservationGetter(
+            (u, p, t) ->
+            !has_disc ? Float64[] : disc_all(view(u, 1:nx), view(p, 1:n_phys), t)
+        ),
     )
     return observed
 end
@@ -142,8 +218,11 @@ function numeric_augment_system(
     )
     isempty(discrete_measurements) && isempty(continuous_measurements) &&
         throw(ArgumentError("The numeric augmentation requires at least one measurement."))
-    prob isa Union{SciMLBase.ODEProblem, SciMLBase.DAEProblem} || throw(ArgumentError(
-        "The numeric augmentation currently supports ODE and DAE problems only."))
+    prob isa Union{SciMLBase.ODEProblem, SciMLBase.DAEProblem} || throw(
+        ArgumentError(
+            "The numeric augmentation currently supports ODE and DAE problems only."
+        )
+    )
 
     nx = length(prob.u0)
     iip = SciMLBase.isinplace(prob)
@@ -179,11 +258,15 @@ function numeric_augment_system(
     has_f = !isempty(continuous_measurements)
     pairs = _triu_pairs(ns)
     nf = has_f ? length(pairs) : 0
-    new_state_syms = vcat(state_syms,
+    new_state_syms = vcat(
+        state_syms,
         [Symbol(:dG, i, s) for s in 1:ns for i in 1:nx],
-        [Symbol(:F, k) for k in 1:nf])
-    w_syms = vcat([Symbol(m.id) for m in discrete_measurements],
-        [Symbol(m.id) for m in continuous_measurements])
+        [Symbol(:F, k) for k in 1:nf]
+    )
+    w_syms = vcat(
+        [Symbol(m.id) for m in discrete_measurements],
+        [Symbol(m.id) for m in continuous_measurements]
+    )
     new_param_syms = vcat(param_syms, w_syms)
 
     n_phys = length(prob.p)
@@ -202,8 +285,10 @@ function numeric_augment_system(
     disc_stops = cumsum(disc_lengths)   # ranges are relative to discrete-only rows
     cont_ranges = Tuple((stop - len + 1):stop for (len, stop) in zip(cont_lengths, cont_stops))
     disc_ranges = Tuple((stop - len + 1):stop for (len, stop) in zip(disc_lengths, disc_stops))
-    observed = _numeric_observed_getters(disc_all, cont_all, disc_ranges, cont_ranges,
-        nx, ns, Bfull, n_phys, has_f)
+    chunk = Val(min(8, length(params)))
+    observed = _numeric_observed_getters(
+        disc_all, cont_all, nx, ns, basis, params, chunk, n_phys, has_f, !isempty(discrete_measurements)
+    )
 
     # Continuous-measurement information rate: sum_i w_i * J_i' * J_i with
     # J_i = dh_i/dx * G + dh_i/dp * B (one directional sweep per column).
@@ -214,7 +299,7 @@ function numeric_augment_system(
         rate = zeros(eltype(u), nf)
         for (i, m) in enumerate(continuous_measurements)
             w = p[n_phys + n_disc + i]
-            J = _numeric_directional_jacobian(m.observed, x, pp, G, Bfull, nx, t)
+            J = _observation_jacobian(m.observed, x, pp, G, basis, params, t, chunk)
             contrib = w .* (J' * J)
             for (k, (a, b)) in enumerate(pairs)
                 rate[k] += contrib[a, b]
@@ -238,7 +323,8 @@ function numeric_augment_system(
             rs = map(1:ns) do s
                 d = _directional_derivative(
                     a -> foo(dyv, y .+ a .* view(G, :, s), pp .+ a .* view(Bfull, :, s), t),
-                    zero(eltype(y)))
+                    zero(eltype(y))
+                )
                 A * view(dG, :, s) .+ d
             end
             rf = has_f ? view(dy, (nx * ns + nx + 1):(nx * ns + nx + nf)) .- fisher_rate(u, p, t) :
@@ -251,13 +337,17 @@ function numeric_augment_system(
         J = ForwardDiff.jacobian(R, du0_aug)
         du0_aug -= pinv(J) * R(du0_aug)
         f_aug = DAEFunction(residual; sys)
-        problem = remake(prob; f = f_aug, u0, p = p_aug, du0 = du0_aug,
-            differential_vars = vcat(Vector{Bool}(prob.differential_vars),
-                trues(nx * ns), trues(nf)))
-        return problem, merge(observed, (; discrete_ranges = disc_ranges)), basis
+        problem = remake(
+            prob; f = f_aug, u0, p = p_aug, du0 = du0_aug,
+            differential_vars = vcat(
+                Vector{Bool}(prob.differential_vars),
+                trues(nx * ns), trues(nf)
+            )
+        )
+        return problem, merge(observed, (; discrete_ranges = disc_ranges, continuous_ranges = cont_ranges)), basis
     end
 
-    # ODE branch. du = [f(x, p, t); dG; rate] with dG_s = dfdx * G_s + dfdp * B_s.
+    # ODE branch. du = [f(x, p, t); dG; rate] with dG = dfdx * G + dfdp[:, params] * basis.
     # The augmented rhs matches the original problem's in-place convention.
     if iip
         rhs! = function (du, u, p, t)
@@ -265,13 +355,11 @@ function numeric_augment_system(
             G = reshape(view(u, (nx + 1):(nx + nx * ns)), nx, ns)
             pp = view(p, 1:n_phys)
             prob.f.f(view(du, 1:nx), x, pp, t)
-            for s in 1:ns
-                d = _directional_derivative(
-                    a -> foo(x .+ a .* view(G, :, s), pp .+ a .* view(Bfull, :, s), t),
-                    zero(eltype(x)))
-                view(du, (nx + (s - 1) * nx + 1):(nx + s * nx)) .= d
-            end
-            has_f && view(du, (nx * ns + nx + 1):(nx * ns + nx + nf)) .= fisher_rate(u, p, t)
+            Jx, JB = _sensitivity_rate(foo, x, pp, G, basis, params, t, chunk)
+            dG = reshape(view(du, (nx + 1):(nx + nx * ns)), nx, ns)
+            mul!(dG, Jx, G)
+            dG .+= JB
+            has_f && (view(du, (nx * ns + nx + 1):(nx * ns + nx + nf)) .= fisher_rate(u, p, t))
             return nothing
         end
     else
@@ -279,14 +367,12 @@ function numeric_augment_system(
             x = view(u, 1:nx)
             G = reshape(view(u, (nx + 1):(nx + nx * ns)), nx, ns)
             pp = view(p, 1:n_phys)
+            Jx, JB = _sensitivity_rate(foo, x, pp, G, basis, params, t, chunk)
             return vcat(
                 foo(x, pp, t),
-                map(1:ns) do s
-                    _directional_derivative(
-                        a -> foo(x .+ a .* view(G, :, s), pp .+ a .* view(Bfull, :, s), t),
-                        zero(eltype(x)))
-                end...,
-                has_f ? fisher_rate(u, p, t) : Float64[])
+                vec(Jx * G + JB),
+                has_f ? fisher_rate(u, p, t) : Float64[]
+            )
         end
     end
     M = prob.f.mass_matrix
@@ -298,5 +384,5 @@ function numeric_augment_system(
     end
     f_aug = ODEFunction(rhs!; sys, mass_matrix = mass_aug)
     problem = remake(prob; f = f_aug, u0, p = p_aug)
-    return problem, merge(observed, (; discrete_ranges = disc_ranges)), basis
+    return problem, merge(observed, (; discrete_ranges = disc_ranges, continuous_ranges = cont_ranges)), basis
 end

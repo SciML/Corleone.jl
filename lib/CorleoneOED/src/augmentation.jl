@@ -33,7 +33,7 @@ function augment_system(
         config = derive_sensitivity_equations(prob, config; kwargs...)
     end
     problem, observed = finalize_config(prob, config; kwargs...)
-    return problem, merge(observed, (; discrete_ranges = Tuple(config.discrete_ranges))), config.basis
+    return problem, merge(observed, (; discrete_ranges = Tuple(config.discrete_ranges), continuous_ranges = Tuple(config.continuous_ranges))), config.basis
 end
 
 function symbolify_equations(prob::SciMLBase.AbstractDEProblem, config; kwargs...)
