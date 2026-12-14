@@ -59,7 +59,7 @@ end
     @test st.parameter.parameters.p₂.lookup.collection == [0.5, 1.5, 2.0]
     @test st.parameter.parameters.p₂.lookup.inserted == [4]
     @test st.parameter.parameters.p₂.parameter.p₅.parameters.ps == [0.5, 0.6, 0.7, 0.7]
-    @test st.parameter.parameters.p₁.lookup.collection === nothing
+    @test layer.parameter.parameters.p₁ isa Corleone.FixedBlock # fixed, ungridded parameters
     @test get_number_of_shooting_constraints(layer, ps, st) == 6
     @test first(layer.parameter(2.5, ps.parameter, st.parameter))[[2, 5, 11]] == [0.2, 0.7, 1.1]
     lower, upper = get_bounds(layer, ps, st)

@@ -114,6 +114,7 @@ Corleone.PiecewiseConstant
 Corleone.PiecewiseConstant(::AbstractVector{<:Number}, ::Any)
 Corleone.ParameterCollection
 Corleone.FixedLayer
+Corleone.FixedBlock
 Corleone.LookUp
 Corleone.lookup!
 Corleone.get_timestops

@@ -55,6 +55,7 @@ end
 
 get_timestops(pc::PiecewiseConstant, ps, st, ::Type{T}) where {T} = get_timestops(pc.lookup, nothing, st.lookup, T)
 get_timestops(pc::FixedLayer, ps, st, ::Type{T}) where {T} = get_timestops(pc.layer, st.parameters, st.states, T)
+get_timestops(::FixedBlock, ps, st, ::Type{T}) where {T} = T[]
 
 """
 $(TYPEDEF)
@@ -91,7 +92,8 @@ $(SIGNATURES)
 
 Construct parameter layers from `annotation => timegrid` definitions. Unspecified
 parameters receive one tunable value initialized from the problem. `Constant`
-annotations and entries selected by `fixed` store values in Lux state. `sys`
+annotations and entries selected by `fixed` store values in Lux state; several fixed
+parameters without a time grid share one [`FixedBlock`](@ref). `sys`
 supplies symbols, defaults, and annotation bounds.
 """
 function Parameter(
@@ -128,11 +130,8 @@ function Parameter(
         fixed_value = !tunable || i in fixed_indices
         return (; index = i, name = Symbol(sym), grid, parameter, fixed = fixed_value)
     end
-    groups = group_scalar_collections(entries)
-    parameters = map(groups) do group
-        entry = first(group)
-        return shared_grid_layer(PiecewiseConstant, group, LookUp(entry.grid, nothing))
-    end |> NamedTuple
+    groups = group_scalar_collections(entries; merge_fixed = true)
+    parameters = map(group -> parameter_group_layer(group, LookUp(first(group).grid, nothing)), groups) |> NamedTuple
     return Parameter(name, repack, parameters, Tuple([entry.index for entry in group] for group in groups))
 end
 
@@ -215,7 +214,7 @@ function add_parameter_segments!(layer::PiecewiseConstant, ps, st, times)
     return next_ps, merge(st, (; lookup, parameter = parameter_state))
 end
 
-add_parameter_segments!(::FixedLayer, ps, st, times) = (ps, st)
+add_parameter_segments!(::Union{FixedLayer, FixedBlock}, ps, st, times) = (ps, st)
 
 function add_parameter_segments!(layer::Parameter, ps, st, times)
     names = keys(layer.parameters)
@@ -266,6 +265,7 @@ end
 
 grid_lookup_state(::PiecewiseConstant, st) = st.lookup
 grid_lookup_state(layer::FixedLayer, st) = grid_lookup_state(layer.layer, st.states)
+grid_lookup_state(::FixedBlock, st) = (; collection = nothing, inserted = Int[])
 
 # Replace one shared-grid group's lookup and resample all of its members.
 # `f(values, plan, collection, member)` returns the member's new values.
@@ -281,6 +281,9 @@ function adapt_parameter_grid(pc::PiecewiseConstant, ps, st, grid, plan_for, f, 
     )
     return replace_parameter_fields(ps, (; parameter = parameters)), merge(st, (; lookup, parameter = parameter_state))
 end
+adapt_parameter_grid(::FixedBlock, ps, st, args...) = throw(
+    ArgumentError("Fixed time-constant parameters have no time grid to adapt; declare them with a `Constant` annotation and a grid.")
+)
 function adapt_parameter_grid(layer::FixedLayer, ps, st, args...)
     parameters, state = adapt_parameter_grid(layer.layer, st.parameters, st.states, args...)
     return ps, merge(st, (; parameters, states = state))
@@ -288,7 +291,7 @@ end
 
 number_of_parameter_constraints(layer::PiecewiseConstant, st) =
     number_of_tunable_collections(layer.parameter) * length(st.lookup.inserted)
-number_of_parameter_constraints(::FixedLayer, st) = 0
+number_of_parameter_constraints(::Union{FixedLayer, FixedBlock}, st) = 0
 function number_of_parameter_constraints(layer::Parameter, st)
     return sum(keys(layer.parameters); init = 0) do name
         number_of_parameter_constraints(layer.parameters[name], st.parameters[name])
@@ -307,7 +310,22 @@ function parameter_constraint_entries(layer::PiecewiseConstant, ps, st)
     end
     return (parameter_constraint_entry(layers, ps.parameter, st.lookup.inserted),)
 end
-parameter_constraint_entries(::FixedLayer, ps, st) = ((; fixed = true, values = nothing, inserted = Int[]),)
+parameter_constraint_entries(::Union{FixedLayer, FixedBlock}, ps, st) = ((; fixed = true, values = nothing, inserted = Int[]),)
+# A fixed block contributes one shared entry for all its members; map declared scalar
+# positions to entry positions. Members of a fixed block have no constraints.
+function constraint_entry_positions(layer::Parameter)
+    positions = Int[]
+    entry = 0
+    for (child, indices) in zip(values(layer.parameters), layer.indices)
+        child isa FixedBlock && (entry += 1)
+        for _ in indices
+            child isa FixedBlock || (entry += 1)
+            push!(positions, entry)
+        end
+    end
+    return positions
+end
+ChainRulesCore.@non_differentiable constraint_entry_positions(layer)
 # Entries in declaration order. Fixed and tunable entries have different types,
 # so the tuple is heterogeneous; `st.permutation` maps canonical to declaration order.
 function declared_parameter_constraint_entries(layer::Parameter, ps, st)
@@ -327,7 +345,8 @@ concatenate_tuples() = ()
 concatenate_tuples(a::Tuple, rest::Tuple...) = (a..., concatenate_tuples(rest...)...)
 function parameter_constraint_entries(layer::Parameter, ps, st)
     flat = declared_parameter_constraint_entries(layer, ps, st)
-    return map(i -> flat[i], st.permutation)
+    positions = constraint_entry_positions(layer)
+    return map(i -> flat[positions[i]], st.permutation)
 end
 
 parameter_constraint_values(::Nothing, inserted, residuals) = similar(residuals, 0)
@@ -340,7 +359,8 @@ function append_parameter_constraints(layer::Parameter, ps, st, residuals)
     parts = map(declared_parameter_constraint_entries(layer, ps, st)) do entry
         parameter_constraint_values(entry.values, entry.inserted, residuals)
     end
-    return vcat(residuals, reduce(vcat, [parts[i] for i in st.permutation]))
+    positions = constraint_entry_positions(layer)
+    return vcat(residuals, reduce(vcat, [parts[positions[i]] for i in st.permutation]))
 end
 
 write_parameter_entry!(res, index, ::Nothing, inserted) = index
@@ -348,14 +368,15 @@ write_parameter_entry!(res, index, values, inserted) =
     write_values!(res, index, (values[i] - values[i - 1] for i in inserted))
 function write_parameter_constraints!(res, index, layer::Parameter, ps, st)
     flat = declared_parameter_constraint_entries(layer, ps, st)
+    positions = constraint_entry_positions(layer)
     for i in st.permutation
-        entry = flat[i]
+        entry = flat[positions[i]]
         index = write_parameter_entry!(res, index, entry.values, entry.inserted)
     end
     return index
 end
 
-active_parameter_columns(::FixedLayer, ids, st, t) = BitSet()
+active_parameter_columns(::Union{FixedLayer, FixedBlock}, ids, st, t) = BitSet()
 function active_parameter_columns(layer::PiecewiseConstant, ids, st, t)
     position = isnothing(st.lookup.collection) ? 1 : searchsortedlast(st.lookup.collection, t) + 1
     if layer.parameter isa NamedTuple
@@ -383,7 +404,7 @@ function parameter_signal_locations(layer::Parameter, st)
     sizehint!(locations, sum(length, layer.indices; init = 0))
     for (group, name) in enumerate(keys(layer.parameters))
         child = layer.parameters[name]
-        grouped = !(child isa FixedLayer) && child.parameter isa NamedTuple
+        grouped = child isa PiecewiseConstant && child.parameter isa NamedTuple
         for position in eachindex(layer.indices[group])
             member = grouped ? keys(child.parameter)[position] : nothing
             push!(locations, (name, member))
@@ -394,7 +415,7 @@ end
 function parameter_signal_dependency(layer::Parameter, ids, st, location, t)
     name, member = location
     child = layer.parameters[name]
-    child isa FixedLayer && return BitSet()
+    child isa Union{FixedLayer, FixedBlock} && return BitSet()
     parameters = getproperty(ids.parameters, name).parameter
     if !isnothing(member)
         child.parameter[member] isa FixedLayer && return BitSet()

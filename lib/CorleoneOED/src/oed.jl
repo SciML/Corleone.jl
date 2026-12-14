@@ -152,11 +152,12 @@ function shooting_definitions(layer::ShootingLayer)
             fixed = entry isa Corleone.FixedLayer
             child = fixed ? entry.layer : entry
             child isa Corleone.PassThrough && continue
-            grid = child.lookup.collection
+            block = child isa Corleone.FixedBlock
+            grid = block ? nothing : child.lookup.collection
             grid = grid isa AbstractDict ? sort!(collect(keys(grid)); by = time -> grid[time]) : grid
-            members = child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)
+            members = block ? child.collections : child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)
             for (index, member) in zip(indices[group], members)
-                held = fixed || member isa Corleone.FixedLayer
+                held = fixed || block || member isa Corleone.FixedLayer
                 parameter = member isa Corleone.FixedLayer ? member.layer : member
                 symbols = kind === Val(:variable) ? variable_symbols(layer.sys) : parameter_symbols(layer.sys)
                 indexof = kind === Val(:variable) ? variable_index : parameter_index
@@ -433,7 +434,7 @@ end
 function sampling_integrality!(mask, layer::OEDLayer)
     ids = (map(m -> m.id, layer.measurements.discrete)..., map(m -> m.id, layer.measurements.continuous)...)
     for (name, pc) in pairs(layer.shooting.parameter.parameters)
-        pc isa Corleone.FixedLayer && continue
+        pc isa Union{Corleone.FixedLayer, Corleone.FixedBlock} && continue
         child = getproperty(mask.parameter.parameters, name).parameter
         if pc.parameter isa NamedTuple
             for id in keys(pc.parameter)

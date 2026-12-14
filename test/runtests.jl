@@ -59,6 +59,9 @@ else
             @safetestset "Pass-through blocks" begin
                 include("core/passthrough_blocks.jl")
             end
+            @safetestset "Fixed blocks" begin
+                include("core/fixed_blocks.jl")
+            end
             @safetestset "Optimization contracts" begin
                 include("core/optimization_contracts.jl")
             end

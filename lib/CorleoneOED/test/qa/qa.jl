@@ -61,7 +61,7 @@ run_qa(
         all_qualified_accesses_are_public = (;
             ignore = (
                 :AbstractDEAlgorithm, :AbstractDEProblem, :AbstractAnnotation,
-                :FixedLayer, :PassThrough, :Tunable, :canonicalize,
+                :FixedLayer, :FixedBlock, :PassThrough, :Tunable, :canonicalize,
                 :getdefaultval, :setdefaultval, :variables, :jacobian,
                 :get_timestops, :is_tunable, :parameter_values_at_time,
                 :optimization_schedule, :optimization_matching, :optimization_matching!,

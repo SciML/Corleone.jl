@@ -24,27 +24,32 @@ function experiment_entries(layer, sys, variable)
             end
             continue
         end
-        collections = child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)
+        block = child isa FixedBlock
+        collections = block ? child.collections : child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)
+        grid = block ? nothing : child.lookup.collection
         for (index, collection) in zip(indices, collections)
-            leaf_fixed = fixed || collection isa FixedLayer
+            leaf_fixed = fixed || block || collection isa FixedLayer
             collection = collection isa FixedLayer ? collection.layer : collection
             sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
             transform = collection.transform isa BoundedTransform ? BoundedTransform(get_bounds(sys, sym)...) : collection.transform
             collection = ParameterCollection(collection.init_parameters, collection.out_dims, transform, collection.prior)
-            push!(entries, (; index, sym, name = Symbol(sym), grid = child.lookup.collection, parameter = collection, fixed = leaf_fixed))
+            push!(entries, (; index, sym, name = Symbol(sym), grid, parameter = collection, fixed = leaf_fixed))
         end
     end
     return sort!(entries; by = entry -> entry.index)
 end
 
 function experiment_collection(template, entries, constructor; separate)
-    groups = group_scalar_collections(entries; separate, merge_passthrough = constructor === InitialCondition)
+    groups = group_scalar_collections(
+        entries; separate, merge_passthrough = constructor === InitialCondition, merge_fixed = constructor === PiecewiseConstant
+    )
     children = NamedTuple(
         Tuple(
             map(groups) do group
                 entry = first(group)
                 isnothing(entry.parameter) && return entry.name => passthrough_layer(group)
-                shared_grid_layer(constructor, group, LookUp(deepcopy(entry.grid), nothing))
+                lookup = LookUp(deepcopy(entry.grid), nothing)
+                constructor === PiecewiseConstant ? parameter_group_layer(group, lookup) : shared_grid_layer(constructor, group, lookup)
             end
         )
     )
@@ -279,6 +284,12 @@ function experiment_warm_values(layer, ps, st)
     for (name, indices) in zip(keys(children), layer.indices)
         child = children[name]
         child isa PassThrough && continue
+        if child isa FixedBlock
+            for (index, value) in zip(indices, states[name].values)
+                result[index] = (; grid = nothing, values = [value])
+            end
+            continue
+        end
         child, child_ps, child_st = warm_branch(child, getproperty(parameters, name), states[name])
         collections = child.parameter
         if collections isa NamedTuple
@@ -563,7 +574,7 @@ end
 # containers, scalar annotations supply the bounds, with no parallel metadata tree.
 experiment_bounds(layer, ps, select) = unbounded_parameter_bounds(ps, select((-Inf, Inf)))
 experiment_bounds(layer::ParameterCollection, ps, select) = parameter_bound_tree(ps, select(get_bounds(layer.transform)))
-experiment_bounds(::FixedLayer, ps, select) = (;)
+experiment_bounds(::Union{FixedLayer, FixedBlock}, ps, select) = (;)
 function experiment_bounds(layer::LuxCore.AbstractLuxContainerLayer{fields}, ps, select) where {fields}
     operation = (child, values, state) -> experiment_bounds(child, values, select)
     return container_parameter_bounds(operation, layer, ps, nothing, fields)

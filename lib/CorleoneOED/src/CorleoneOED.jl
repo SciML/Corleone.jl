@@ -1,6 +1,7 @@
 module CorleoneOED
 
 using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, @non_differentiable
+using PrecompileTools: @compile_workload, @setup_workload
 using Reexport: Reexport, @reexport
 @reexport using Corleone
 @reexport using Symbolics
@@ -45,5 +46,6 @@ include("criteria.jl")
 include("optimization.jl")
 export AbstractCriterion, ACriterion, DCriterion, ECriterion
 export FisherACriterion, FisherECriterion, FisherDCriterion, LogDetCriterion
+include("precompile.jl")
 
 end

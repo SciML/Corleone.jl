@@ -273,7 +273,7 @@ end
         push!(outs, gensym(:out))
         push!(sts, gensym(:st))
         type = fieldtype(ics, i)
-        grouped = is_passthrough_block(type) || length(child_scalar_expressions(type, :out)) > 1
+        grouped = is_vector_block(type) || length(child_scalar_expressions(type, :out)) > 1
         incoming = grouped ? :(view(vals, indices[$i])) : :(vals[only(indices[$i])])
         push!(exprs, :(($(last(outs)), $(last(sts))) = ics.$n(($incoming, t), ps.$n, st.$n)))
     end

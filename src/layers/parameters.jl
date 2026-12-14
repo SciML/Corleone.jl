@@ -63,6 +63,44 @@ function (x::FixedLayer)(val, ps, st::NamedTuple)
     return out, (; states = new_st, parameters = st.parameters)
 end
 
+"""
+$(TYPEDEF)
+
+Several fixed, time-constant parameters held as one vector in Lux state. It has no
+trainable values and no time grid; calling it with `(t, ps, st)` returns
+`st.values` in group order. Used instead of one [`FixedLayer`](@ref) per parameter,
+so models with many fixed parameters (e.g. network weights) need one layer.
+
+# Fields
+$(FIELDS)
+"""
+@concrete terse struct FixedBlock <: LuxCore.AbstractLuxLayer
+    "The name of the first parameter of the block."
+    name
+    "One single-value collection per member in group order; read at setup only."
+    collections
+end
+Base.length(block::FixedBlock) = length(block.collections)
+
+LuxCore.initialparameters(::Random.AbstractRNG, ::FixedBlock) = (;)
+LuxCore.parameterlength(::FixedBlock) = 0
+LuxCore.statelength(block::FixedBlock) = length(block)
+# Natural values are computed as a FixedLayer call would: stored internal value, then
+# `natural_values`, so the held values agree bitwise with the per-parameter layout.
+function LuxCore.initialstates(rng::Random.AbstractRNG, block::FixedBlock)
+    values = map(block.collections) do collection
+        internal = LuxCore.initialparameters(rng, collection).ps
+        natural_values(collection.transform, internal[1])
+    end
+    T = mapreduce(typeof, promote_type, values)
+    return (; values = convert(Vector{T}, values))
+end
+(block::FixedBlock)(t, ps, st) = st.values, st
+
+# Vector-valued children of a collection (one pass-through block or one fixed block)
+# are assembled as one piece instead of one scalar expression per member.
+is_vector_block(type::Type) = is_passthrough_block(type) || type <: FixedBlock
+
 # Resolve the lookup once, then sample scalar buffers using the same index.
 apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCore.apply(layer, index, ps, st)
 
@@ -77,17 +115,26 @@ apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCo
 end
 
 # Construction metadata. Every numerical leaf still owns a scalar-valued vector.
-function group_scalar_collections(entries; separate = (), merge_passthrough = false)
+# With `merge_fixed`, two or more fixed time-constant entries form their own group (a
+# fixed block) rather than joining tunable entries on the same (absent) grid; a single
+# one keeps its place in that shared group.
+function group_scalar_collections(entries; separate = (), merge_passthrough = false, merge_fixed = false)
     groups = Vector{eltype(entries)}[]
+    candidate = entry -> entry.fixed && isnothing(entry.grid) && !isnothing(entry.parameter) && entry.index ∉ separate
+    merge_fixed = merge_fixed && count(candidate, entries) > 1
+    block = entry -> merge_fixed && candidate(entry)
     for entry in entries
         position = if entry.index in separate
             nothing
         elseif isnothing(entry.parameter)
             # Undefined variables share one pass-through block when requested.
             merge_passthrough ? findfirst(group -> isnothing(first(group).parameter) && first(group).index ∉ separate, groups) : nothing
+        elseif block(entry)
+            findfirst(group -> block(first(group)), groups)
         else
             findfirst(groups) do group
-                first(group).index ∉ separate && !isnothing(first(group).parameter) && isequal(first(group).grid, entry.grid)
+                first(group).index ∉ separate && !isnothing(first(group).parameter) && !block(first(group)) &&
+                    isequal(first(group).grid, entry.grid)
             end
         end
         isnothing(position) ? push!(groups, [entry]) : push!(groups[position], entry)
@@ -111,7 +158,17 @@ function shared_grid_layer(constructor, group, lookup)
     return entry.name => constructor(entry.name, lookup, parameters)
 end
 
-# Output assembly with one pass-through block among scalar children. The block's
+# Parameter groups: several fixed time-constant members form one block; any other
+# group keeps its shared-grid layout.
+function parameter_group_layer(group, lookup)
+    entry = first(group)
+    if length(group) > 1 && all(item -> item.fixed && isnothing(item.grid), group)
+        return entry.name => FixedBlock(entry.name, [item.parameter for item in group])
+    end
+    return shared_grid_layer(PiecewiseConstant, group, lookup)
+end
+
+# Output assembly with one vector block (pass-through or fixed) among scalar children. The block's
 # length is a run-time quantity, so the output is built by a comprehension over the
 # permutation (in `assemble_block_output`, as generated bodies may not hold
 # closures) instead of an unrolled vector literal. Every entry is still a scalar,
@@ -139,6 +196,7 @@ end
 collection_permutation(indices) = sortperm(reduce(vcat, indices; init = Int[]))
 number_of_tunable_collections(::ParameterCollection) = 1
 number_of_tunable_collections(::FixedLayer) = 0
+number_of_tunable_collections(::FixedBlock) = 0
 number_of_tunable_collections(layers::NamedTuple) = sum(number_of_tunable_collections, values(layers); init = 0)
 
 function collection_scalar_type(layer::ParameterCollection, ps, st)
@@ -163,7 +221,7 @@ function child_scalar_expressions(type, out)
 end
 
 function canonical_output_expression(types, outs)
-    blocks = findall(is_passthrough_block, collect(types))
+    blocks = findall(is_vector_block, collect(types))
     isempty(blocks) || return block_output_expression(types, outs, only(blocks))
     scalars = reduce(vcat, map(child_scalar_expressions, types, outs); init = Any[])
     isempty(scalars) && return :(Any[])
