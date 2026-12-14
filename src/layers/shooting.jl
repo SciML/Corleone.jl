@@ -218,7 +218,7 @@ solve_problems(alg, ::ShootingLayer, prob, ps, st, tstops) = throw(ArgumentError
     # changes (e.g. Float64 to Dual) retain an inferable solution type.
     tspan = sampling_tspan((t0, tinf), saveat)
     segment = remake(prob; u0 = u0, p = p, tspan)
-    sol = solve(segment, x.alg; save_everystep = false, dense = false, save_start = true, save_end = true, save_options...)
+    sol = solve(segment, x.alg; segment_save_options(prob, save_options, tspan)...)
     sol = pad_failed_segment!(sol, t0, tinf, get(save_options, :saveat, ()))
     next_st = merge(st, (; initialcondition = st_ic, parameter = st_p))
     # Parameters can first introduce AD scalars in the solve, after the initial
@@ -227,6 +227,27 @@ solve_problems(alg, ::ShootingLayer, prob, ps, st, tstops) = throw(ArgumentError
     residuals = residual_type === eltype(variable_residuals) ? variable_residuals : residual_type.(variable_residuals)
     return buffered_solve(x, prob, sol, residuals, ps, next_st, tstops[2:end], save_options)
 end
+
+# Solver options of one segment. Without a layer `saveat`, the problem's own `saveat`
+# keyword applies to every segment. Each segment saves both endpoints.
+#
+# Adjoint sensitivity methods (SciMLSensitivity) evaluate their forward solution at every
+# `saveat` point, also outside the segment and without `save_start`, and they interpolate
+# (or, for `QuadratureAdjoint`, integrate along) that forward solution. The saved points are
+# therefore restricted to the segment and include its endpoints, and `save_everystep` and
+# `dense` are left to the solver: with a nonempty `saveat`, plain solves default to
+# `save_everystep = false, dense = false`.
+function segment_save_options(prob, save_options, tspan)
+    saveat = get(save_options, :saveat, get(prob.kwargs, :saveat, ()))
+    return (; save_start = true, save_end = true, saveat = segment_saveat(saveat, tspan))
+end
+segment_saveat(saveat::Number, tspan) = saveat
+function segment_saveat(saveat, tspan)
+    t0, t1 = tspan
+    inner = [t for t in saveat if t0 < t < t1]
+    return vcat(t0, inner, t1)
+end
+ChainRulesCore.@non_differentiable segment_saveat(saveat, tspan)
 
 sampling_tspan(tspan, ::Nothing) = tspan
 function sampling_tspan(tspan, samples)
@@ -257,14 +278,15 @@ end
 function internal_solve(prob::SciMLBase.AbstractSciMLProblem, alg::SciMLBase.AbstractSciMLAlgorithm, sol::SciMLBase.AbstractSciMLSolution, u0, p, tspan, save_options)
     du0 = get_du0(prob, sol)
     span = sampling_tspan(tspan, get(save_options, :saveat, nothing))
-    return internal_solve_with_du0(prob, alg, u0, p, span, du0, save_options)
+    # Set the span in the problem: adjoint sensitivity methods ignore a `tspan` keyword.
+    return internal_solve_with_du0(remake(prob; tspan = span), alg, u0, p, span, du0, segment_save_options(prob, save_options, span))
 end
 
 # Keep both sides of segment boundaries; reduce continuous handoffs when assembling the trajectory.
 internal_solve_with_du0(prob, alg, u0, p, tspan, ::Nothing, save_options) =
-    solve(prob, alg; u0, p, tspan, save_everystep = false, dense = false, save_start = true, save_end = true, save_options...)
+    solve(prob, alg; u0, p, save_options...)
 internal_solve_with_du0(prob, alg, u0, p, tspan, du0, save_options) =
-    solve(prob, alg; u0, du0, p, tspan, save_everystep = false, dense = false, save_start = true, save_end = true, save_options...)
+    solve(prob, alg; u0, du0, p, save_options...)
 
 # A failed segment (e.g. DAE initialization failure) may save only its initial
 # point; an integrator that exhausted its iterations still saves its last computed
