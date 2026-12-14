@@ -70,7 +70,7 @@ run_qa(
                 # and differentiates inputs with `gradient`; neither is declared public.
                 :Chunk, :JacobianConfig, :gradient,
                 # The numeric augmentation tags its directional-derivative duals.
-                :Tag, :partials, :Partials,
+                :Dual, :Tag, :partials, :Partials,
                 # Optimization-bridge hook specialized for the static trajectory.
                 :optimization_times,
             ),

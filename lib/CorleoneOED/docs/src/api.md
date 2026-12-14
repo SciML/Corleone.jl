@@ -70,4 +70,5 @@ ECriterion
 FisherACriterion
 FisherDCriterion
 FisherECriterion
+LogDetCriterion
 ```

@@ -22,8 +22,8 @@ using ForwardDiff: ForwardDiff
 using SciMLBase: SciMLBase, DAEFunction, DAEProblem, EnsembleSerial, ODEFunction,
     ODEProblem, remake, solve
 using DocStringExtensions: DocStringExtensions, FIELDS, SIGNATURES, TYPEDEF
-using LinearAlgebra: LinearAlgebra, I, Symmetric, UniformScaling, det, eigvals, pinv, svd,
-    tr, triu
+using LinearAlgebra: LinearAlgebra, I, Symmetric, UniformScaling, det, dot, eigvals, mul!, pinv,
+    svd, tr, triu
 
 include("measurements.jl")
 export AbstractMeasurement, DiscreteMeasurement, ContinuousMeasurement
