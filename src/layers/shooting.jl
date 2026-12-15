@@ -217,7 +217,7 @@ solve_problems(alg, ::ShootingLayer, prob, ps, st, tstops) = throw(ArgumentError
     # Put the effective inputs in the problem before solve dispatch so scalar-type
     # changes (e.g. Float64 to Dual) retain an inferable solution type.
     tspan = sampling_tspan((t0, tinf), saveat)
-    segment = remake(prob; u0 = u0, p = p, tspan)
+    segment = segment_problem(prob; u0 = u0, p = p, tspan)
     sol = solve(segment, x.alg; segment_save_options(prob, save_options, tspan)...)
     sol = pad_failed_segment!(sol, t0, tinf, get(save_options, :saveat, ()))
     next_st = merge(st, (; initialcondition = st_ic, parameter = st_p))
@@ -237,6 +237,17 @@ end
 # therefore restricted to the segment and include its endpoints, and `save_everystep` and
 # `dense` are left to the solver: with a nonempty `saveat`, plain solves default to
 # `save_everystep = false, dense = false`.
+#
+# A problem-level `save_everystep` or `dense` would give every segment its own step grid and
+# so a trajectory whose indices depend on the parameters (and, under an adjoint, differ from
+# the plain solve, since the adjoint interpolates onto `saveat`). They are removed from the
+# segment problem rather than overridden with solve keywords: keywords would also reach the
+# adjoint's forward solve, which needs its default dense, every-step solution.
+function segment_problem(prob; kwargs...)
+    solver_kwargs = Base.structdiff(NamedTuple(prob.kwargs), NamedTuple{(:save_everystep, :dense)})
+    return remake(prob; kwargs..., kwargs = solver_kwargs)
+end
+
 function segment_save_options(prob, save_options, tspan)
     saveat = get(save_options, :saveat, get(prob.kwargs, :saveat, ()))
     return (; save_start = true, save_end = true, saveat = segment_saveat(saveat, tspan))
@@ -279,7 +290,7 @@ function internal_solve(prob::SciMLBase.AbstractSciMLProblem, alg::SciMLBase.Abs
     du0 = get_du0(prob, sol)
     span = sampling_tspan(tspan, get(save_options, :saveat, nothing))
     # Set the span in the problem: adjoint sensitivity methods ignore a `tspan` keyword.
-    return internal_solve_with_du0(remake(prob; tspan = span), alg, u0, p, span, du0, segment_save_options(prob, save_options, span))
+    return internal_solve_with_du0(segment_problem(prob; tspan = span), alg, u0, p, span, du0, segment_save_options(prob, save_options, span))
 end
 
 # Keep both sides of segment boundaries; reduce continuous handoffs when assembling the trajectory.
