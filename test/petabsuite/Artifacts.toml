@@ -1,0 +1,7 @@
+[petab_test_suite]
+git-tree-sha1 = "fef2da2c14ad7c2a45eb405f002918d019ae2199"
+lazy = true
+
+    [[petab_test_suite.download]]
+    sha256 = "a3c9dc67665dec8d8dfecf0d8fc4a3e61eec28f6c88171ab556e78fcaf110465"
+    url = "https://codeload.github.com/PEtab-dev/petab_test_suite/tar.gz/ea4203023e380dc0464e365977e76222bdf2f0ee"

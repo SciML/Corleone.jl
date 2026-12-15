@@ -1,6 +1,6 @@
 using Test, Corleone, LuxCore, OrdinaryDiffEqTsit5, StableRNGs, ComponentArrays
 using TransformVariables: asℝ₊, asℝ₋, as𝕀
-using Distributions: Normal, LogNormal, logpdf
+using Distributions: Normal, LogNormal, MvNormal, logpdf
 using SymbolicIndexingInterface: parameter_values
 using ForwardDiff: derivative, gradient
 using Zygote: Zygote
@@ -57,6 +57,22 @@ end
     @test only(Zygote.gradient(density, q)) ≈ gradient(density, q)
     @test length(Corleone.parameter_collections(layer, ps, st)) == 2
     @test_throws ArgumentError ShootingLayer(problem, Tsit5(), Tunable(1; kind = Val(:parameter), prior = :invalid) => nothing)
+end
+
+@testset "DensityInterface priors" begin
+    # Corleone's own densities are priors without loading Distributions.
+    layer = ShootingLayer(
+        problem, Tsit5(),
+        Tunable(1; kind = Val(:parameter), default = 2.0, transform = asℝ₊, prior = CorleoneNormal(1.0, 0.5; log = true)) => nothing,
+        Tunable(2; kind = Val(:parameter), default = 0.3, prior = CorleoneNormal(0.2, 0.1)) => nothing
+    )
+    ps, st = LuxCore.setup(StableRNG(1), layer)
+    expected = logpdf(LogNormal(0.0, 0.5), 2.0) + log(2.0) + logpdf(Normal(0.2, 0.1), 0.3)
+    @test log_prior(layer, ps, st) ≈ expected
+    # Each prior applies to one value.
+    @test_throws ArgumentError ShootingLayer(
+        problem, Tsit5(), Tunable(1; kind = Val(:parameter), prior = MvNormal([0.0, 0.0], [1.0 0.0; 0.0 1.0])) => nothing
+    )
 end
 
 @testset "Bounded identity implements the transform protocol" begin

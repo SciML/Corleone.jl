@@ -1,0 +1,3 @@
+observableId	observableName	observableFormula	noiseFormula	noiseDistribution	observablePlaceholders	noisePlaceholders
+obs_x	scaled x	scale * x	sd_abs + sd_rel * obs_x	normal		
+obs_log		x	sd	log-normal		sd

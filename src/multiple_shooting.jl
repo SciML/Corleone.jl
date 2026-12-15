@@ -92,6 +92,6 @@ function legacy_lift_states(layer, times, ensemblealg)
     )
     return ShootingLayer(
         layer.name, layer.problem, layer.alg, ensemblealg,
-        initialcondition, layer.parameter, layer.sys
+        initialcondition, layer.parameter, layer.sys, layer.assignments
     )
 end
