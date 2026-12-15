@@ -109,6 +109,14 @@ end
     sol, integ = Corleone.solve_dae_segment(nothing, segment, DFBDF(), segment.u0, segment.du0, segment.p, segment.tspan, (;))
     @test sol.u[end] ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
     @test integ.du ≈ 2exp(-1) .* [-1.0, 1.0] rtol = 1.0e-7
+    # The handed-off derivative is a snapshot: restarting the integrator must not change it
+    # (the reverse pass reads each segment's du0 after every segment has run).
+    handed = Corleone.handoff_du0(segment, sol, integ)
+    @test handed !== integ.du
+    handed_before = copy(handed)
+    Corleone.solve_dae_segment(integ, segment, DFBDF(), sol.u[end], handed, [1.0], (0.5, 1.0), (;))
+    @test handed == handed_before
+    @test integ.du != handed_before
     # Restarting that integrator for the next segment keeps the earlier solution intact
     # and matches a fresh solve.
     saved = copy(sol.u[end])

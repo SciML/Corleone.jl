@@ -101,3 +101,56 @@ end
     expected = ForwardDiff.gradient(final_algebraic, x)
     @test only(Zygote.gradient(final_algebraic, x)) ≈ expected rtol = 1.0e-6
 end
+
+# Each segment's pullback re-solves with the `du0` that segment started from, not with the
+# derivative a later segment left in the shared integrator. The recording hook below is a
+# test-only trait value; with `RECORD_PULLBACKS` off it reproduces the extension's choice.
+const RECORD_PULLBACKS = Ref(false)
+const RECORDED_FORWARD = Vector{Float64}[]
+const RECORDED_BACKWARD = Vector{Float64}[]
+Corleone.dense_segment_jacobian(u0::Vector{Float64}, p::Vector{Float64}) =
+    RECORD_PULLBACKS[] ? Val(:record) : Val(length(u0) + length(p) <= Corleone.DENSE_SEGMENT_JACOBIAN_MAX[])
+function Corleone.segment_pullback(::Val{:record}, config, result, prob, alg, u0, du0, p, tspan, so)
+    push!(RECORDED_FORWARD, copy(du0))
+    inner = Corleone.segment_pullback(Val(true), config, result, prob, alg, u0, du0, p, tspan, so)
+    return Δ -> (push!(RECORDED_BACKWARD, copy(du0)); inner(Δ))
+end
+
+@testset "DAE segment pullback keeps its own du0" begin
+    c = dae_case(DFBDF())
+    q = [0.5, 1.0, 1.5, 2.0]
+    RECORD_PULLBACKS[] = true
+    try
+        gradient = only(Zygote.gradient(c.objective, q))
+        @test gradient ≈ ForwardDiff.gradient(analytic_dae_objective, q) rtol = 1.0e-6
+    finally
+        RECORD_PULLBACKS[] = false
+    end
+    @test length(RECORDED_FORWARD) == 4
+    @test RECORDED_BACKWARD == reverse(RECORDED_FORWARD)
+end
+
+# The dense pullback must never turn a failed segment into a silent zero gradient, and must
+# accept cotangents that carry no state tangent.
+@testset "DAE dense pullback edge cases" begin
+    ext = Base.get_extension(Corleone, :CorleoneForwardDiffExtension)
+    @test ext.flat_state_cotangent((; u = Corleone.NoTangent()), 3, 2) == zeros(6)
+    @test ext.flat_state_cotangent((; u = nothing), 3, 2) == zeros(6)
+    @test ext.flat_state_cotangent((; u = [nothing, [1.0, 2.0], Corleone.ZeroTangent()]), 3, 2) == [0, 0, 1, 2, 0, 0]
+
+    c = dae_case(DFBDF())
+    prob = c.layer.problem
+    segment = remake(prob; p = [2.0], tspan = (0.0, 0.5))
+    result = Corleone.solve_dae_segment(nothing, segment, DFBDF(), segment.u0, segment.du0, segment.p, segment.tspan, (;))
+    pullback = Corleone.segment_pullback(
+        Val(true), nothing, result, segment, DFBDF(), segment.u0, segment.du0, segment.p, segment.tspan, (;)
+    )
+    # Two saved states, so a cotangent for three of them cannot belong to this segment.
+    wrong = (; u = [[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]])
+    grads = @test_logs (:warn, r"saved states") pullback((wrong,))
+    @test all(g -> g isa Corleone.NoTangent, grads)
+    # A matching cotangent gives the gradient of the terminal differential state.
+    right = (; u = [Corleone.NoTangent(), [1.0, 0.0]])
+    grads = pullback((right,))
+    @test grads[7][1] ≈ -0.5 * exp(-1) rtol = 1.0e-6   # d u₁(0.5) / dp = -0.5 exp(-0.5 p)
+end

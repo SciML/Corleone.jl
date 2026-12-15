@@ -28,7 +28,8 @@ function Corleone.segment_pullback(
         Δsol = Δ isa AbstractZero ? Δ : Δ[1]
         Δsol isa AbstractZero && return ntuple(_ -> NoTangent(), 9)
         nu = length(u0)
-        Δy = flat_state_cotangent(Δsol, length(first(result).u), nu)
+        nsaved = length(first(result).u)
+        Δy = flat_state_cotangent(Δsol, nsaved, nu)
         segment = remake(prob; du0, tspan)
         saved_states(x) = reduce(
             vcat,
@@ -38,8 +39,14 @@ function Corleone.segment_pullback(
             ).u
         )
         J = ForwardDiff.jacobian(saved_states, vcat(u0, p))
-        # A segment that stopped early saves fewer states: it has no usable sensitivity.
-        size(J, 1) == length(Δy) || return ntuple(_ -> NoTangent(), 9)
+        # A segment that stopped early saves fewer states than the forward pass expected: it
+        # has no usable sensitivity. Its gradient is zero, which an optimizer cannot tell from
+        # a stationary point, so say so.
+        if size(J, 1) != length(Δy)
+            @warn "DAE segment returned $(size(J, 1) ÷ max(nu, 1)) saved states where $nsaved were expected \
+                (solver failure or early stop?); its contribution to the gradient is set to zero." tspan maxlog = 5
+            return ntuple(_ -> NoTangent(), 9)
+        end
         g = J' * Δy
         return NoTangent(), NoTangent(), NoTangent(), NoTangent(), g[1:nu], NoTangent(), g[(nu + 1):end], NoTangent(), NoTangent()
     end
@@ -48,7 +55,11 @@ end
 
 # Cotangent of the saved states as one vector; entries without a tangent are zero.
 flat_state_cotangent(Δsol::AbstractThunk, n, nu) = flat_state_cotangent(unthunk(Δsol), n, nu)
-flat_state_cotangent(Δsol, n, nu) = reduce(vcat, state_cotangent.(Δsol.u, nu); init = zeros(0))
+flat_state_cotangent(Δsol, n, nu) = flat_state_cotangent(Δsol.u, n, nu, Val(:states))
+# Without any state tangent (`ZeroTangent`, `NoTangent` or `nothing`) all `n` saved states get zero.
+flat_state_cotangent(::Union{AbstractZero, Nothing}, n, nu, ::Val{:states}) = zeros(n * nu)
+flat_state_cotangent(Δu::AbstractThunk, n, nu, v::Val{:states}) = flat_state_cotangent(unthunk(Δu), n, nu, v)
+flat_state_cotangent(Δu, n, nu, ::Val{:states}) = reduce(vcat, state_cotangent.(Δu, nu); init = zeros(0))
 state_cotangent(::Union{AbstractZero, Nothing}, nu) = zeros(nu)
 state_cotangent(Δ::AbstractThunk, nu) = state_cotangent(unthunk(Δ), nu)
 state_cotangent(Δ::AbstractVector, nu) = Δ

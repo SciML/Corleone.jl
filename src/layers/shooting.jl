@@ -220,7 +220,9 @@ end
 
 # DAEs solve through `init`/`solve!` and carry the integrator, with its final
 # derivative, into the next segment (see solve_dae_segment); the algebraic initial states are
-# lifted optimization variables, so the problem's own du0 seeds the first segment.
+# lifted optimization variables, so the problem's own du0 seeds the first segment. That du0
+# is a startup guess and need not be consistent with the initial control: with `NoInit()` the
+# BDF solvers (DFBDF, DABDF2, DImplicitEuler) return bit-identical solutions for any du0.
 @inline function solve_problems(::EnsembleSerial, x::ShootingLayer, prob::SciMLBase.AbstractDAEProblem, ps, st, tstops)
     t0, tinf = tstops[1:2]
     saveat = get(st, :saveat, nothing)
@@ -289,7 +291,9 @@ end
 # The next segment's du0 is the integrator's derivative at the end of the previous
 # one. Solvers that expose none fall back to the saved derivatives.
 handoff_du0(prob, prev_sol, ::Nothing) = get_du0(prob, prev_sol)
-handoff_du0(prob, prev_sol, integ) = isnothing(integ.du) ? get_du0(prob, prev_sol) : integ.du
+# `integ.du` is overwritten in place by every later restart of the same integrator, so the
+# handoff must copy it: the reverse pass reads each segment's `du0` after all segments ran.
+handoff_du0(prob, prev_sol, integ) = isnothing(integ.du) ? get_du0(prob, prev_sol) : copy(integ.du)
 
 # BDF-type DAE solvers restart at every segment (control switch) and carry no
 # derivative history in the solution (sol.du === nothing), so the consistent du0

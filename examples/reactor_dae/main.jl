@@ -93,7 +93,8 @@ end
 # algebraic rates at `t = 0` are known and the DAE is consistent from the start:
 # there is nothing to lift here, unlike in the [Lotka–Volterra DAE](@ref lotka_dae_setup),
 # where the consistent algebraic values depend on a control. `du0` is the derivative
-# that solves the residual at `u0`.
+# that solves the residual at `u0` for `Q = 0`. For other heating powers it is stale,
+# which does not matter: with `NoInit()` the BDF solver does not use `du0`.
 r₁₀ = rate(1, T₀)
 u0 = [1.0, 0.0, 0.0, T₀, r₁₀, 0.0]
 dn₀ = [-r₁₀, r₁₀, 0.0]
@@ -209,11 +210,8 @@ function final_product(layer, controls)
 end
 
 reference = final_product(mass_matrix_layer(1.0e-12), uopt.u)
-(;
-    product_dae = final_product(layer, uopt.u),
-    product_mass_matrix = reference,
-    difference = abs(final_product(layer, uopt.u) - reference),
-)
+product_dae = final_product(layer, uopt.u)
+(; product_dae, product_mass_matrix = reference, difference = abs(product_dae - reference))
 
 # ## Choosing the solver
 

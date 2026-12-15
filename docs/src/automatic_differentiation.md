@@ -22,7 +22,7 @@ linear DAE with an analytic gradient, solved serially over four segments:
 | Backend | `DFBDF()` | `DFBDF(; autodiff = AutoFiniteDiff())` |
 |---|---|---|
 | ForwardDiff | ✓ | ✓ |
-| Zygote | ✓ (needs SciMLSensitivity loaded) | ✓ (needs SciMLSensitivity loaded) |
+| Zygote | ✓ (plain vectors with ForwardDiff loaded; otherwise needs SciMLSensitivity) | ✓ (same) |
 | ReverseDiff | ✗ (the solver's Jacobian AD fails on tracked values) | ✗ (`SensitivityADPassThrough` rejects the algorithm) |
 
 Configurations outside the table may work but are not tested. That includes
@@ -117,7 +117,10 @@ restarted for the next segment instead of rebuilt, which removes about half of t
 primal solve time; a segment with other scalar types (for example AD duals after a
 `Float64` segment) gets a new integrator.
 
-Reverse mode treats the carried derivative as a startup guess without a gradient. For
+The derivative is only a startup guess, also for the first segment, where it is the
+problem's own `du0`: it need not match the optimized initial control, and with
+`NoInit()` the BDF solvers (`DFBDF`, `DABDF2`, `DImplicitEuler`) return identical
+solutions for any `du0`. Reverse mode treats the carried derivative as a guess without a gradient. For
 a consistent index-1 DAE the solution depends on `(u0, p)` only, so the segment
 pullback differentiates with respect to `u0` and `p` and never with respect to `du0`.
 With ForwardDiff loaded and plain vector states and parameters, the pullback is a

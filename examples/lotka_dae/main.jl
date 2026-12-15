@@ -160,8 +160,9 @@ function lotka_dae_residual(res, du, u, p, t)
     return nothing
 end
 
-# `du0` is consistent with `u0` and the initial control; the algebraic components
-# of `differential_vars` are `false`.
+# `du0` is consistent with `u0` and the default control. It is only a startup guess for the
+# BDF solver, which ignores it with `NoInit()`, so it need not match the optimized controls.
+# The algebraic components of `differential_vars` are `false`.
 du0 = [u0[1] * u0[3], u0[2] * u0[4], 0.0, 0.0, (u0[1] - 1.0)^2 + (u0[2] - 1.0)^2]
 dae_prob = DAEProblem(
     lotka_dae_residual, du0, u0, tspan, p0;
@@ -176,7 +177,8 @@ dae_layer = ShootingLayer(
 # The layer has the same parameters as before, so the optimized values from the
 # mass-matrix solve can be evaluated directly. Both forms agree on the cost, and
 # the ForwardDiff gradients of the terminal cost agree as well. The reverse-mode
-# `Zygote` gradient also works for the DAE form when SciMLSensitivity is loaded.
+# `Zygote` gradient also works for the DAE form (with ForwardDiff loaded, or with
+# SciMLSensitivity loaded for other parameter types).
 _, dae_state = LuxCore.setup(Random.default_rng(), dae_layer)
 function terminal_cost(layer, state, q)
     trajectory, _ = layer(nothing, reconstruct(q), state)
