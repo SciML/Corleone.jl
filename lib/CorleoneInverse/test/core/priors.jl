@@ -36,6 +36,17 @@ end
     @test est.rss ≈ sum(abs2, (y - X * β) / σ)
 end
 
+@testset "CorleoneNormal prior rows in least squares" begin
+    layer = prior_layer(CorleoneNormal(μ, τ))
+    ps, st = LuxCore.setup(StableRNG(1), layer)
+    sol = solve(NonlinearLeastSquaresProblem(layer, experiment, ps, st), LevenbergMarquardt())
+    @test sol.u ≈ β
+    @test ParameterEstimate(layer, experiment, sol.u, ps, st).covariance ≈ inv(precision)
+    lognormal = prior_layer(CorleoneNormal(μ, τ; log = true))
+    ps, st = LuxCore.setup(StableRNG(1), lognormal)
+    @test_throws ArgumentError NonlinearLeastSquaresProblem(lognormal, experiment, ps, st)
+end
+
 @testset "MAP through the optimization problem" begin
     layer = prior_layer(Normal(μ, τ))
     ps, st = LuxCore.setup(StableRNG(1), layer)

@@ -1,0 +1,7 @@
+experimentId	time	conditionId
+control	0	
+low	0	low_start
+switch	0	
+switch	1	fed
+reset	0	
+reset	1.5	low_start

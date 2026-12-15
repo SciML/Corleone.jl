@@ -60,6 +60,7 @@ function ParameterEstimate(
         ps = model.ps, st = model.st, α::Real = 0.05, vectorize = default_vectorizer()
     )
     0 < α < 1 || throw(ArgumentError("α must lie in (0, 1)."))
+    check_least_squares(model, "ParameterEstimate")
     owner = model.objective.owner
     _, reconstruct = pack(vectorize, ps)
     natural = x -> natural_vector(owner, reconstruct(x), st)

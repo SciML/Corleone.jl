@@ -7,6 +7,8 @@ export InitialConditions
 include("./parameter.jl")
 export Parameter
 
+include("./assignments.jl")
+
 include("./shooting.jl")
 include("./shooting_parallel.jl")
 include("./shooting_initialization.jl")

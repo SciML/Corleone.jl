@@ -12,8 +12,8 @@ CorleoneInverse = {path = "../.."}
 
 [compat]
 Aqua = "0.8"
-Corleone = "2.2"
-CorleoneInverse = "0.1.1"
+Corleone = "2.4"
+CorleoneInverse = "0.1.2"
 LikelihoodProfiler = "1.6.2"
 SciMLTesting = "2.6"
 Test = "1"

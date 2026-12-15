@@ -63,6 +63,28 @@ function (x::FixedLayer)(val, ps, st::NamedTuple)
     return out, (; states = new_st, parameters = st.parameters)
 end
 
+"""
+$(TYPEDEF)
+
+A [`ParameterBlock`](@ref) of parameters that are constant in time, stored as one
+[`ParameterCollection`](@ref). Calling with `(t, ps, st)` returns the natural values
+of all entries as a vector and `st`.
+
+# Fields
+$(FIELDS)
+"""
+@concrete terse struct VectorParameter <: LuxCore.AbstractLuxWrapperLayer{:parameter}
+    "The block's name."
+    name
+    "The collection holding one value per block entry."
+    parameter
+end
+
+(x::VectorParameter)(t, ps, st::NamedTuple) = natural_values(x.parameter.transform, ps.ps), st
+
+is_block_layer(x) = x isa VectorParameter || (x isa FixedLayer && x.layer isa VectorParameter)
+is_block_type(type) = type <: VectorParameter || (type <: FixedLayer && fieldtype(type, :layer) <: VectorParameter)
+
 # Resolve the lookup once, then sample scalar buffers using the same index.
 apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCore.apply(layer, index, ps, st)
 
@@ -80,8 +102,9 @@ end
 function group_scalar_collections(entries; separate = ())
     groups = Vector{eltype(entries)}[]
     for entry in entries
-        position = entry.index in separate || isnothing(entry.parameter) ? nothing : findfirst(groups) do group
-                first(group).index ∉ separate && !isnothing(first(group).parameter) && isequal(first(group).grid, entry.grid)
+        position = entry.index in separate || isnothing(entry.parameter) || is_block_entry(entry) ? nothing : findfirst(groups) do group
+                first(group).index ∉ separate && !isnothing(first(group).parameter) && !is_block_entry(first(group)) &&
+                isequal(first(group).grid, entry.grid)
         end
         isnothing(position) ? push!(groups, [entry]) : push!(groups[position], entry)
     end
@@ -92,6 +115,10 @@ end
 # fixed scalar buffers individually so tunable and fixed values share a lookup.
 function shared_grid_layer(constructor, group, lookup)
     entry = first(group)
+    if is_block_entry(entry)
+        layer = VectorParameter(entry.name, entry.parameter)
+        return entry.name => (entry.fixed ? FixedLayer(layer) : layer)
+    end
     if length(group) == 1
         layer = constructor(entry.name, lookup, entry.parameter)
         return entry.name => (entry.fixed ? FixedLayer(layer) : layer)
@@ -127,6 +154,7 @@ function child_scalar_expressions(type, out)
 end
 
 function canonical_output_expression(types, outs)
+    any(is_block_type, types) && return block_output_expression(types, outs)
     scalars = reduce(vcat, map(child_scalar_expressions, types, outs); init = Any[])
     isempty(scalars) && return :(Any[])
     flat = gensym(:flat)
@@ -135,3 +163,33 @@ function canonical_output_expression(types, outs)
     assembly = Expr(:vect, [:(convert($promoted, $flat[permutation[$i]])) for i in eachindex(scalars)]...)
     return Expr(:block, :($flat = ($(scalars...),)), :($promoted = promote_type($(scalar_types...))), assembly)
 end
+
+# With parameter blocks, children are concatenated in declaration order and then
+# permuted. Scalars still enter through vector literals; blocks are converted
+# elementwise, so every segment is a plain vector of one promoted element type.
+function block_output_expression(types, outs)
+    flat = gensym(:flat)
+    promoted = gensym(:promoted)
+    scalars = Any[]
+    segments = Any[]
+    element_types = Any[]
+    for (type, out) in zip(types, outs)
+        if is_block_type(type)
+            push!(segments, :(block_values($promoted, $out)))
+            push!(element_types, :(eltype($out)))
+            continue
+        end
+        members = child_scalar_expressions(type, out)
+        positions = length(scalars) .+ eachindex(members)
+        append!(scalars, members)
+        push!(segments, Expr(:vect, [:(convert($promoted, $flat[$i])) for i in positions]...))
+        append!(element_types, [:(typeof($flat[$i])) for i in positions])
+    end
+    return quote
+        $flat = ($(scalars...),)
+        $promoted = promote_type($(element_types...))
+        vcat($(segments...))[permutation]
+    end
+end
+
+block_values(::Type{T}, values) where {T} = map(value -> convert(T, value), values)

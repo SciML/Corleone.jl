@@ -10,7 +10,7 @@ using Optimization, OptimizationMOI, Ipopt, ForwardDiff
     end
     prob = ODEProblem(
         dynamics!, [0.5, 0.7, 0.0], (0.0, 12.0), [0.0, 1.0, 1.0];
-        abstol = 1.0e-9, reltol = 1.0e-9
+        abstol = 1.0e-10, reltol = 1.0e-10
     )
     controls = Tunable(1; kind = Val(:parameter)) => collect(0.1:0.1:11.9)
     fixed = (
@@ -55,7 +55,7 @@ using Optimization, OptimizationMOI, Ipopt, ForwardDiff
             lcons = zeros(nconstraints), ucons = zeros(nconstraints)
         )
         result = solve(
-            optprob, Ipopt.Optimizer(); max_iter = 300, tol = 1.0e-6,
+            optprob, Ipopt.Optimizer(); max_iter = 1000, tol = 1.0e-6,
             hessian_approximation = "limited-memory", print_level = 0
         )
         @test SciMLBase.successful_retcode(result)

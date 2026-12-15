@@ -128,9 +128,10 @@ prepare_observable(expression::Expr, trajectory, eval_module, evaluator, layer) 
 function prepare_observations(data::Experiment, trajectory, eval_module, evaluator, layer)
     observations = map(data.observations) do observation
         selector = prepare_observable(observation.selector, trajectory, eval_module, evaluator, layer)
+        noise = prepare_noise(observation.σ, symbolic_container(trajectory), trajectory.t, layer, eval_module, evaluator)
         indices = sample_indices(trajectory.t, observation.t)
         all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its experiment's trajectory."))
-        PreparedObservation(selector, observation.t, observation.y, observation.σ, Int.(indices))
+        PreparedObservation(selector, observation.t, observation.y, noise, Int.(indices))
     end
     return Experiment(observations, data.u0, data.t)
 end
@@ -165,8 +166,25 @@ function measurement_residuals(data, trajectories, evaluation)
     return reduce(vcat, groups)
 end
 
+@noinline experiment_likelihood(experiment, trajectory, evaluation) =
+    sum(map(observation -> observation_negative_log_likelihood(observation, trajectory, observation.indices, evaluation), experiment.observations))
+
+function measurement_likelihood(data, trajectories, evaluation)
+    aligned = aligned_trajectories(data, trajectories)
+    return sum(paired_map((experiment, trajectory) -> experiment_likelihood(experiment, trajectory, evaluation), values(data), aligned))
+end
+
 reduce_measurements(reducer, data, trajectories, evaluation) = reducer(abs2.(measurement_residuals(data, trajectories, evaluation)))
 reduce_measurements(::typeof(mean), data, trajectories, evaluation) = mean_squared_residual(data, trajectories, evaluation)
+reduce_measurements(::typeof(negative_log_likelihood), data, trajectories, evaluation) =
+    measurement_likelihood(data, trajectories, evaluation)
+
+# Residual-based tools need a least-squares problem in the observations.
+function check_least_squares(model, what)
+    all(experiment -> all(observation -> least_squares_noise(observation.σ), experiment.observations), values(model.objective.data)) ||
+        throw(ArgumentError("$what requires noise-scaled residuals: no noise or fixed standard deviations σ, not noise maps."))
+    return nothing
+end
 
 function evaluate_trajectory_objective(objective::MeasurementObjective, trajectories, ps, st)
     evaluation = evaluation_parameters(objective.owner.evaluation, ps, st)
@@ -203,7 +221,12 @@ follow their owner, initialized once when omitted.
 
 The reducer receives the squared, noise-scaled observation residuals in residual
 order and returns a scalar. The default is `Statistics.mean`. Pass
-`reducer = x -> sum(x) / 2` for the Gaussian half-sum convention.
+`reducer = x -> sum(x) / 2` for the Gaussian half-sum convention. Pass
+`reducer = negative_log_likelihood` to minimize the full negative log-likelihood
+of the observation noise instead; it requires noise for every observation and
+supports noise maps such as `:(ŷ -> CorleoneLaplace(ŷ, b))`, including log-scale
+noise, estimated noise scales, and Distributions.jl densities, which residual
+reducers reject.
 Annotation priors add their negative log density once per owned value, outside
 the reduction. Observable selectors accept
 state symbols/indices, `(u, p, t) -> value` callbacks, or scalar Julia expressions
@@ -240,6 +263,12 @@ function CorleoneDynamicOptProblem(
     isempty(data) && throw(ArgumentError("Supply at least one experiment."))
     weighted = reduce(vcat, map(collect ∘ is_weighted, values(data)))
     all(weighted) || !any(weighted) || throw(ArgumentError("Either all observations or none must specify a noise scale σ."))
+    if reducer === negative_log_likelihood
+        all(weighted) || throw(ArgumentError("The negative log-likelihood requires a noise scale or model for every observation."))
+    else
+        all(experiment -> all(observation -> least_squares_noise(observation.σ), experiment.observations), values(data)) ||
+            throw(ArgumentError("Noise maps (ŷ -> density) require reducer = negative_log_likelihood."))
+    end
     isnothing(ps) == isnothing(st) || throw(ArgumentError("Supply initialized ps and st together."))
     isnothing(ps) && ((ps, st) = LuxCore.setup(rng, owner))
     if owner isa ShootingLayer && length(data) > 1 && get_number_of_shooting_constraints(owner, ps, st) > 0

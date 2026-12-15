@@ -1,3 +1,69 @@
+# Corleone 2.4 release
+
+CorleoneInverse 0.1.2 requires Corleone 2.4.
+
+## Corleone 2.4.0
+
+- Add noise models for observations: `CorleoneNormal` and `CorleoneLaplace`
+  densities, optionally on the log scale, and noise maps `(ŷ, u, p, t) -> density`
+  or `:(ŷ -> density)` returning any DensityInterface density, including
+  Distributions.jl distributions.
+- Add `negative_log_likelihood` for experiments, observations, and evaluation layers.
+- Add `ParameterBlock`, which stores a block of parameters, such as the weights
+  of a neural network, as one vector of Lux parameters with a shared transform,
+  bounds, and prior. Blocks are constant in time and shared by all experiments.
+- Priors accept any univariate DensityInterface density, including `CorleoneNormal`.
+  Distributions.jl priors require Distributions 0.25.30 or later.
+- Add a Tables extension: `experiments_from_table` imports PEtab 2-style
+  measurements from any Tables.jl table, such as a DataFrame or `CSV.File`, and
+  `trajectories_table` exports simulations as a column table.
+- Deprecate `experiments_from_dataframe`, `trajectories_dataframe`,
+  `Experiment(df)`, and `DataFrame(trajectory)`; they will be removed in
+  Corleone 3.0. Use `experiments_from_table` and
+  `DataFrame(trajectories_table(...))` instead.
+- Add `Corleone.PEtabFormat`, which parses PEtab v2 identifiers, lists, and math
+  expressions, and turns observable and noise formulas into observation
+  expressions and noise maps. Formula parsers are `PEtabMath`, `JuliaMath` (an
+  allow-listed subset of Julia), or any callable.
+- `experiments_from_table` reads formula text in `observables` with a `parser`,
+  PEtab math by default. Parsed formulas, marked by `closed_formula`, may only use
+  model names and qualified functions, so table text cannot run arbitrary code.
+- Add PEtab v2 table readers in `Corleone.PEtabFormat` for observables,
+  measurements, conditions, experiments, parameters with priors, and mappings,
+  and `measurement_experiments` to group measurements into `Experiment`s. With CSV
+  and YAML loaded, `read_problem` reads a problem file and its tables.
+- Add `Corleone.PEtabFormat.load_model`, which imports SBML models with
+  SBMLImporter and ModelingToolkit, and `assemble`, which turns a PEtab problem
+  into `Experiments` with estimated parameters, priors, and assignments from its
+  conditions and initial values.
+- Add `Corleone.Assignments`: state and parameter values computed from formulas of
+  states, parameters, and time while solving, passed as `assignments` to
+  `ShootingLayer` or to an experiment. Observations at a state assignment read the
+  assigned state. Assignments at time `-Inf` pre-equilibrate: the layer integrates
+  to steady state under them before its start.
+- PEtab problems support parametric conditions, SBML initial assignments,
+  pre-equilibration, and SBML events triggered by time, and reproduce the
+  log-likelihoods of 31 of the 34 SBML cases of the PEtab v2 test suite.
+- Add PEtab SciML network import in `Corleone.PEtabFormat`: `network_model` and
+  `load_network` build Lux layers from YAML networks, `network_parameters` loads
+  PyTorch-format parameters, and `read_arrays` reads HDF5 array files. Imported
+  networks reproduce 53 of the 54 network cases of the PEtab SciML test suite.
+- Assemble PEtab SciML problems with networks in the right-hand side, in observable
+  formulas, or setting parameters and initial values before simulation. Network
+  parameters are parameter blocks with per-network, per-layer, or per-array
+  estimation, bounds, and priors. All 39 hybrid problems of the PEtab SciML test
+  suite reproduce their log-likelihoods, log-posteriors, and gradients.
+- Add `Corleone.ParameterFunction`: callables in assignment formulas and observation
+  and noise expressions that read the parameter vector, such as neural networks.
+
+## CorleoneInverse 0.1.2
+
+- Add `reducer = negative_log_likelihood` to fit noise maps and estimated noise
+  parameters by maximum likelihood.
+- Least-squares problems, `ParameterEstimate`, and `beale_joint_confidence` reject
+  noise maps.
+- `CorleoneNormal` priors add residual rows in least-squares problems.
+
 # Corleone 2.2 release
 
 CorleoneOED 2.1.1 and CorleoneInverse 0.1.1 require Corleone 2.2.
