@@ -244,9 +244,11 @@ end
 # segment problem rather than overridden with solve keywords: keywords would also reach the
 # adjoint's forward solve, which needs its default dense, every-step solution.
 function segment_problem(prob; kwargs...)
-    solver_kwargs = Base.structdiff(NamedTuple(prob.kwargs), NamedTuple{(:save_everystep, :dense)})
-    return remake(prob; kwargs..., kwargs = solver_kwargs)
+    return remake(prob; kwargs..., kwargs = without_step_options(NamedTuple(prob.kwargs)))
 end
+# Filtering the key tuple keeps the keyword `NamedTuple` (and so the problem type) inferable.
+without_step_options(options::NamedTuple) =
+    NamedTuple{filter(key -> key ∉ (:save_everystep, :dense), keys(options))}(options)
 
 function segment_save_options(prob, save_options, tspan)
     saveat = get(save_options, :saveat, get(prob.kwargs, :saveat, ()))
