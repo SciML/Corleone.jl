@@ -217,3 +217,48 @@ end
     @test Corleone.supports_restart(integ)
     @test Corleone.restartable(integ, segment.u0, segment.p, (0.25, 0.5))
 end
+
+@testset "Restarted DAE segments use their own step limits" begin
+    function residual!(res, du, u, p, t)
+        res[1] = du[1] + p[1] * u[1]
+        res[2] = u[1] + u[2] - 1
+        return nothing
+    end
+    problem(; kwargs...) = DAEProblem(
+        residual!, [-1.0, 1.0], [1.0, 0.0], (0.0, 12.0), [1.0];
+        differential_vars = [true, false], initializealg = SciMLBase.NoInit(),
+        abstol = 1.0e-8, reltol = 1.0e-8, kwargs...
+    )
+    # A short first segment must not cap the steps of the long one that restarts its integrator.
+    function restarted_and_fresh(prob)
+        first_segment = remake(prob; tspan = (0.0, 0.001))
+        sol1, integ = Corleone.solve_dae_segment(nothing, first_segment, DFBDF(), prob.u0, prob.du0, prob.p, (0.0, 0.001), (;))
+        u0, du0 = copy(sol1.u[end]), copy(integ.du)
+        restarted, integ = Corleone.solve_dae_segment(integ, prob, DFBDF(), u0, du0, prob.p, (0.001, 12.0), (;))
+        fresh = solve(remake(prob; u0, du0, tspan = (0.001, 12.0)), DFBDF(); save_everystep = false)
+        return restarted, fresh, integ
+    end
+    restarted, fresh, integ = restarted_and_fresh(problem())
+    @test restarted.stats.naccept ≤ 2 * fresh.stats.naccept
+    @test last(restarted.u) ≈ last(fresh.u) rtol = 1.0e-6
+    @test integ.opts.dtmax ≈ 12.0 - 0.001
+    # A user `dtmax` still applies to every segment.
+    restarted, _, integ = restarted_and_fresh(problem(; dtmax = 0.05))
+    @test integ.opts.dtmax == 0.05
+    @test restarted.stats.naccept ≥ (12.0 - 0.001) / 0.05
+end
+
+@testset "Out-of-place DAE with immutable states" begin
+    resid(du, u, p, t) = SVector(du[1] + p[1] * u[1], u[1] + u[2] - 1)
+    problem = DAEProblem(
+        resid, SVector(-1.0, 1.0), SVector(1.0, 0.0), (0.0, 1.0), [1.0];
+        differential_vars = [true, false], initializealg = BrownFullBasicInit(),
+        abstol = 1.0e-10, reltol = 1.0e-10
+    )
+    layer = ShootingLayer(problem, DFBDF(), Constant(1; default = 1.0) => [0.5]; controls = [1])
+    ps, st = LuxCore.setup(MersenneTwister(1), layer)
+    trajectory, _ = layer(nothing, ps, st)
+    @test last(trajectory.u) ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
+    integ = SciMLBase.init(problem, DFBDF())
+    @test !Corleone.restartable(integ, problem.u0, problem.p, (0.0, 1.0))
+end
