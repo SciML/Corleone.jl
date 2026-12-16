@@ -70,8 +70,8 @@ run_qa(
                 # The static layer pins ForwardDiff's chunk size (needed for inference)
                 # and differentiates inputs with `gradient`; neither is declared public.
                 :Chunk, :JacobianConfig, :gradient,
-                # Optimization-bridge hook specialized for the static trajectory.
-                :optimization_times,
+                # Optimization-bridge hooks specialized for the static trajectory.
+                :optimization_times, :constraint_buffer,
             ),
         ),
     ),
