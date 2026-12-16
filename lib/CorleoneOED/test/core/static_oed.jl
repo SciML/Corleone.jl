@@ -152,3 +152,32 @@ end
     integer_problem = OptimizationProblem(layer, FisherDCriterion(); M = [2.0], ps, st, integer_weights = true)
     @test count(integer_problem.int) == 6
 end
+
+@testset "Starting designs without a two-sided box" begin
+    # Candidates must not coincide: identical points give a singular information matrix.
+    function check(problem; ncand = 6)
+        layer = StaticOEDLayer(problem, ncand)
+        ps, st = LuxCore.setup(StableRNG(1), layer)
+        F = first(fisher_information(layer, nothing, ps, st))
+        @test length(unique(ps.design)) == ncand
+        @test rank(F) == 2
+        @test isfinite(ACriterion()(F)) && isfinite(DCriterion()(F))
+        return ps, layer, st
+    end
+    # No bounds at all (the `StaticProblem` default).
+    problem = StaticProblem(michaelis_menten, [1.0], [2.0, 1.5]; xnames = [:s], pnames = [:Vmax, :Km])
+    _, layer, st = check(problem)
+    # The optimization problem prepares with the default criterion at the starting design.
+    ps0, _ = LuxCore.setup(StableRNG(1), layer)
+    @test CorleoneDynamicOptProblem(layer, ACriterion(); ps = ps0, st, M = [3.0]) isa CorleoneDynamicOptProblem
+    # One-sided bounds, with the nominal input outside them: the start stays feasible.
+    lower_only = StaticProblem(michaelis_menten, [1.0], [2.0, 1.5]; xnames = [:s], pnames = [:Vmax, :Km], bounds = Dict(:s => (2.0, Inf)))
+    ps, _ = check(lower_only)
+    @test all(≥(2.0), ps.design)
+    upper_only = StaticProblem(michaelis_menten, [1.0], [2.0, 1.5]; xnames = [:s], pnames = [:Vmax, :Km], bounds = Dict(:s => (-Inf, 0.5)))
+    ps, _ = check(upper_only)
+    @test all(≤(0.5), ps.design)
+    # A box keeps the uniform draw inside it.
+    ps, _ = check(mm_problem())
+    @test all(0 .<= ps.design .<= 10)
+end
