@@ -85,9 +85,9 @@ constructor throws otherwise. An optimal design never needs more than
 (`n_s` for many models); fewer candidates than that restrict the design to that
 many support points. Surplus candidates receive weight zero.
 
-Initial inputs are drawn uniformly inside finite bounds (and set to the nominal
-input along unbounded components) because identical points give a singular
-information matrix. Evaluation returns `(trajectory, st)`; state holds the prior
+Initial inputs are drawn uniformly inside finite bounds. Along components that are
+unbounded or bounded on one side they are spread around the nominal input (clamped
+into the bounds), because identical points give a singular information matrix. Evaluation returns `(trajectory, st)`; state holds the prior
 `F_init`, which [`fisher_information`](@ref) adds once. With `max_replicates = 1` a
 weight is a relaxed yes/no decision for its point; larger values allow replicates.
 
@@ -158,12 +158,24 @@ SymbolicIndexingInterface.symbolic_container(layer::StaticOEDLayer) = layer.sys
 function LuxCore.initialparameters(rng::Random.AbstractRNG, layer::StaticOEDLayer)
     x0 = layer.problem.x0
     design = [
-        isfinite(layer.lower[k]) && isfinite(layer.upper[k]) ?
-            layer.lower[k] + (layer.upper[k] - layer.lower[k]) * rand(rng) : x0[k]
+        initial_input(rng, x0[k], layer.lower[k], layer.upper[k])
             for k in eachindex(x0), _ in 1:layer.npoints
     ]
     return (; design, weights = ones(eltype(design), layer.npoints))
 end
+# Starting value of one input component for one candidate. A box is sampled uniformly.
+# Otherwise the candidates are spread around `x0`, clamped into the bounds, with a
+# standard deviation of `max(|x0|, 1)`, and reflected at a finite bound: starting every
+# candidate at `x0` would make them coincide, and the information matrix singular.
+function initial_input(rng, x0k, lower, upper)
+    isfinite(lower) && isfinite(upper) && return lower + (upper - lower) * rand(rng)
+    center = clamp(float(x0k), lower, upper)
+    value = center + max(abs(center), one(center)) * randn(rng)
+    value < lower && (value = lower + (lower - value))
+    value > upper && (value = upper - (value - upper))
+    return value
+end
+
 function LuxCore.initialstates(::Random.AbstractRNG, layer::StaticOEDLayer)
     ns = length(layer.params)
     return (; F_init = zeros(eltype(layer.problem.p), ns, ns))
