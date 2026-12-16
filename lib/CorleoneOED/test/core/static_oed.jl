@@ -181,3 +181,40 @@ end
     ps, _ = check(mm_problem())
     @test all(0 .<= ps.design .<= 10)
 end
+
+@testset "StaticProblem interface" begin
+    problem = mm_problem()
+    # The nominal input is the state: symbolic indexing and `state_values` work.
+    @test problem[:s] == 1.0
+    @test CorleoneOED.SymbolicIndexingInterface.getsym(problem, :s)(problem) == 1.0
+    @test CorleoneOED.SymbolicIndexingInterface.state_values(problem) == [1.0]
+    # `remake` moves the nominal parameters and keeps names and bounds.
+    moved = CorleoneOED.SciMLBase.remake(problem; p = [2.5, 1.0])
+    @test moved isa StaticProblem && moved.p == [2.5, 1.0] && moved.x0 == problem.x0
+    @test moved[:s] == 1.0
+    @test CorleoneOED.SymbolicIndexingInterface.getp(moved, :Km)(moved) == 1.0
+    @test Corleone.get_bounds(ControlSymbolCache(moved), :s) == (0.0, 10.0)
+    @test CorleoneOED.SciMLBase.remake(problem; x0 = [3.0]).x0 == [3.0]
+    @test_throws ArgumentError CorleoneOED.SciMLBase.remake(problem; p = [1.0])
+    # The remade problem drives a layer with the new nominal parameters.
+    layer = StaticOEDLayer(moved, 6)
+    ps, st = LuxCore.setup(StableRNG(1), layer)
+    s = vec(ps.design)
+    J(si) = [si / (1.0 + si), -2.5 * si / (1.0 + si)^2]
+    @test first(fisher_information(layer, nothing, ps, st)) ≈ sum(si -> J(si) * J(si)', s) rtol = 1.0e-10
+end
+
+@testset "In-place user constraints on a static design" begin
+    layer = StaticOEDLayer(mm_problem(), 6)
+    ps, st = LuxCore.setup(StableRNG(1), layer)
+    budget! = (res, traj) -> (res[1] = sum(traj.weights); res)
+    problem = CorleoneDynamicOptProblem(layer, DCriterion(), budget!; ps, st, lcons = [0.0], ucons = [3.0])
+    @test Corleone.optimization_constraints(problem, ps, st) ≈ [6.0]
+    # The same constraint out of place gives the same values.
+    oop = CorleoneDynamicOptProblem(layer, DCriterion(), traj -> [sum(traj.weights)]; ps, st, lcons = [0.0], ucons = [3.0])
+    @test Corleone.optimization_constraints(oop, ps, st) ≈ [6.0]
+    # AD values pass through the buffer.
+    q, unpack = pack(Val(:ComponentArrays), ps)
+    g = ForwardDiff.gradient(q -> only(Corleone.optimization_constraints(problem, unpack(q), st)), q)
+    @test g ≈ [zeros(length(ps.design)); ones(6)]
+end
