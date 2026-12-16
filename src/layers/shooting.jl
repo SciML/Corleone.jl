@@ -242,6 +242,7 @@ end
         matching = t0 != first(prob.tspan)
     )
     p, st_p = x.parameter(t0, ps.parameter, st.parameter)
+    u0, p = start_assignments(x.assignments, prob, x.alg, u0, p, t0)
     tspan = sampling_tspan((t0, tinf), saveat)
     sol, carry = solve_dae_segment(nothing, prob, x.alg, u0, prob.du0, p, tspan, save_options)
     sol = pad_failed_segment!(sol, t0, tinf, get(save_options, :saveat, ()))
@@ -295,8 +296,18 @@ internal_solve_with_du0(prob, alg, u0, p, tspan, du0, save_options) =
     return internal_solve(prob, alg, prev_sol, u0, p, tspan, save_options), nothing
 end
 @inline function segment_solve(prob::SciMLBase.AbstractDAEProblem, alg, prev_sol, carry, u0, p, tspan, save_options)
-    return solve_dae_segment(carry, prob, alg, u0, handoff_du0(prob, prev_sol, carry), p, tspan, save_options)
+    span = sampling_tspan(tspan, get(save_options, :saveat, nothing))
+    du0 = handoff_du0(prob, prev_sol, carry)
+    return solve_dae_segment(carry, prob, alg, u0, du0, p, span, handoff_options(prob, save_options))
 end
+
+# The derivative handed over at a control switch is generally inconsistent with the
+# new controls. Initializations that recompute du0 make it consistent again. Otherwise
+# (`NoInit`, `CheckInit`, or the default without initialization data) later segments
+# start from it as is, without a consistency check that would fail at every switch:
+# the BDF solvers only use du0 as a starting guess.
+handoff_options(prob, save_options) =
+    recomputes_du0(prob) ? save_options : merge(save_options, (; initializealg = SciMLBase.NoInit()))
 
 # The next segment's du0 is the integrator's derivative at the end of the previous
 # one. Solvers that expose none fall back to the saved derivatives.
@@ -327,14 +338,25 @@ function solve_dae_segment(integ, prob, alg, u0, du0, p, tspan, save_options)
     restartable(integ, u0, p, tspan) ||
         return solve_dae_segment(nothing, prob, alg, u0, du0, p, tspan, save_options)
     integ.p = p
-    SciMLBase.reinit!(integ, u0; t0 = first(tspan), tf = last(tspan), erase_sol = true)
+    # `reinit!` reads `integ.du`: the solver's first step starts from it, and an
+    # initialization that recomputes du0 refines it, so it is set before.
     copyto!(integ.du, du0)
+    SciMLBase.reinit!(
+        integ, u0; t0 = first(tspan), tf = last(tspan), erase_sol = true,
+        reinit_dae = recomputes_du0(prob)
+    )
     return finish_dae_segment!(integ), integ
 end
 
 restartable(integ, u0, p, tspan) =
-    typeof(integ.u) === typeof(u0) && typeof(integ.p) === typeof(p) &&
+    supports_restart(integ) && typeof(integ.u) === typeof(u0) && typeof(integ.p) === typeof(p) &&
     typeof(integ.t) === typeof(first(tspan)) && !isnothing(integ.du)
+
+# Restarting needs `reinit!` with a new end time and without re-initialization, as
+# OrdinaryDiffEq integrators provide. Others (e.g. Sundials' IDA) get a new integrator
+# per segment, which still hands over the final derivative.
+supports_restart(integ) =
+    hasmethod(SciMLBase.reinit!, Tuple{typeof(integ), typeof(integ.u)}, (:t0, :tf, :erase_sol, :reinit_dae))
 
 # A restarted integrator erases and refills its solution, so each segment keeps an
 # independent copy of the saved states and times.

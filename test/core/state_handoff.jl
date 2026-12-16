@@ -149,3 +149,71 @@ end
         end
     end
 end
+
+@testset "DAE handoff with changing controls and initializations" begin
+    function residual!(res, du, u, p, t)
+        res[1] = du[1] + p[1] * u[1]
+        res[2] = u[1] + u[2] - 1
+        return nothing
+    end
+    q = [0.5, 1.0, 1.5, 2.0]
+    expected = [1.0; exp.(-0.25 .* cumsum(q))]
+    # du0 is consistent with the first rate only; every switch changes the residual.
+    for initializealg in (nothing, SciMLBase.CheckInit(), SciMLBase.NoInit(), BrownFullBasicInit())
+        kwargs = isnothing(initializealg) ? (;) : (; initializealg)
+        problem = DAEProblem(
+            residual!, [-0.5, 0.5], [1.0, 0.0], (0.0, 1.0), [0.5];
+            differential_vars = [true, false], abstol = 1.0e-10, reltol = 1.0e-10, kwargs...
+        )
+        layer = ShootingLayer(problem, DFBDF(), Tunable(1) => [0.25, 0.5, 0.75])
+        ps, st = LuxCore.setup(MersenneTwister(1), layer)
+        q0, reconstruct = pack(Val(:ComponentArrays), ps)
+        trajectory, _ = layer(nothing, reconstruct(q), st)
+        @test first.(trajectory.u) ≈ expected rtol = 1.0e-7
+        @test all(isapprox(sum(u), 1.0; atol = 1.0e-9) for u in trajectory.u)
+    end
+end
+
+@testset "DAE start assignments" begin
+    function residual!(res, du, u, p, t)
+        res[1] = du[1] + p[1] * u[1]
+        res[2] = u[1] + u[2] - 1
+        return nothing
+    end
+    problem = DAEProblem(
+        residual!, [-1.0, 1.0], [1.0, 0.0], (0.0, 1.0), [1.0];
+        differential_vars = [true, false], initializealg = SciMLBase.NoInit(),
+        abstol = 1.0e-10, reltol = 1.0e-10
+    )
+    # Assignments at the start time apply to the first segment, as for ODEs.
+    schedule = [0.0 => (:u₁ => 2.0, :u₂ => -1.0, :p₁ => 0.5)]
+    layer = ShootingLayer(problem, DFBDF(); assignments = Corleone.Assignments(problem, schedule))
+    trajectory, _ = layer(nothing, LuxCore.setup(MersenneTwister(1), layer)...)
+    @test first(trajectory.u) == [2.0, -1.0]
+    @test last(trajectory.u) ≈ [2exp(-0.5), 1 - 2exp(-0.5)] rtol = 1.0e-7
+end
+
+@testset "DAE segments promote their time span to saveat" begin
+    function residual!(res, du, u, p, t)
+        res[1] = du[1] + p[1] * u[1]
+        res[2] = u[1] + u[2] - 1
+        return nothing
+    end
+    problem = DAEProblem(
+        residual!, [-1.0, 1.0], [1.0, 0.0], (0.0f0, 1.0f0), [1.0];
+        differential_vars = [true, false], initializealg = SciMLBase.NoInit(),
+        abstol = 1.0e-10, reltol = 1.0e-10
+    )
+    layer = ShootingLayer(problem, DFBDF(), Constant(1; default = 1.0) => [0.25f0, 0.5f0, 0.75f0]; controls = [1])
+    ps, st = LuxCore.setup(MersenneTwister(1), layer)
+    saveat = collect(0.0:0.125:1.0)
+    trajectory, _ = layer(nothing, ps, merge(st, (; saveat)))
+    @test eltype(trajectory.t) === Float64
+    @test unique(trajectory.t) == saveat
+    @test last(trajectory.u) ≈ [exp(-1), 1 - exp(-1)] rtol = 1.0e-7
+    # Every later segment restarts the first segment's integrator.
+    segment = remake(problem; tspan = (0.0, 0.25))
+    _, integ = Corleone.solve_dae_segment(nothing, segment, DFBDF(), segment.u0, segment.du0, segment.p, (0.0, 0.25), (; saveat))
+    @test Corleone.supports_restart(integ)
+    @test Corleone.restartable(integ, segment.u0, segment.p, (0.25, 0.5))
+end
