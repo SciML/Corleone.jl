@@ -353,9 +353,8 @@ end
 
 # Largest step: the user's `dtmax` if given, else the segment length, as for a fresh solve.
 function segment_dtmax(prob, integ, tspan)
-    dtmax = get(prob.kwargs, :dtmax, nothing)
-    T = typeof(integ.opts.dtmax)
-    return convert(T, isnothing(dtmax) ? abs(last(tspan) - first(tspan)) : dtmax)
+    dtmax = get(prob.kwargs, :dtmax, abs(last(tspan) - first(tspan)))
+    return convert(typeof(integ.opts.dtmax), dtmax)
 end
 
 # An out-of-place problem with immutable states (e.g. `SVector`) has an immutable
