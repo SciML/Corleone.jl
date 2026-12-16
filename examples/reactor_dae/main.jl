@@ -116,8 +116,8 @@ prob = DAEProblem(
 
 # The heating power is piecewise constant on 40 intervals. `DFBDF` is the variable
 # order BDF method for implicit DAEs in OrdinaryDiffEq. Its objective values are noisy
-# at the level of the solver tolerance, so we set `abstol = reltol = 1e-8` and ask
-# Ipopt for a matching tolerance below.
+# at the level of the solver tolerance (about 20 times it, see the note at the end), so
+# we solve with `abstol = reltol = 1e-8` and ask Ipopt for a tolerance of `1e-6`.
 control_grid = collect(range(0.0, t_final; length = 41))[2:(end - 1)]
 control = Tunable(
     1; kind = Val(:parameter), default = 0.0,
@@ -130,7 +130,7 @@ dynprob = CorleoneDynamicOptProblem(layer, :(-u₂(4.0)))
 opt = OptimizationProblem(dynprob, AutoForwardDiff(); function_kwargs = (;))
 uopt = solve(
     opt, Ipopt.Optimizer();
-    tol = 1.0e-8, hessian_approximation = "limited-memory",
+    tol = 1.0e-6, hessian_approximation = "limited-memory",
     max_iter = 500, print_level = 0
 );
 @assert successful_retcode(uopt) #hide
@@ -232,6 +232,6 @@ end
 
 # Variable-step BDF solvers change the step and the order from one evaluation to the
 # next, so the computed objective jumps by a small multiple of the tolerance. Gradients
-# stay accurate. If Ipopt stops short of its tolerance with a tight `tol`, loosen it
-# to the level of the solver tolerance, here about `1e-6`, or tighten the solver
-# tolerance. See [Automatic differentiation](@ref automatic_differentiation) for the DAE details.
+# stay accurate. That is why Ipopt runs with `tol = 1e-6` above: a much tighter `tol`
+# can stall in the line search at the noise level of the objective. Either keep `tol`
+# at about `1e-6` for this solver tolerance, or tighten the solver tolerance. See [Automatic differentiation](@ref automatic_differentiation) for the DAE details.
