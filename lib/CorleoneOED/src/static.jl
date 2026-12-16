@@ -57,6 +57,24 @@ end
 
 SymbolicIndexingInterface.symbolic_container(prob::StaticProblem) = prob.sys
 
+# `AbstractSciMLProblem` falls back to `prob.u0` for the state values: the nominal
+# input is the state of a static model.
+SymbolicIndexingInterface.state_values(prob::StaticProblem) = prob.x0
+
+# `remake` rebuilds a `StaticProblem` with a new model, nominal input or nominal parameters
+# (e.g. between sequential design rounds). Names and input bounds are kept, and the
+# lengths of `x0` and `p` must not change.
+function SciMLBase.remake(prob::StaticProblem; f = prob.f, x0 = prob.x0, p = prob.p)
+    length(x0) == length(prob.x0) && length(p) == length(prob.p) ||
+        throw(ArgumentError("remake keeps the number of inputs and parameters."))
+    return StaticProblem(
+        f, x0, p;
+        xnames = SymbolicIndexingInterface.variable_symbols(prob.sys),
+        pnames = SymbolicIndexingInterface.parameter_symbols(prob.sys),
+        bounds = prob.sys.bounds,
+    )
+end
+
 function Base.show(io::IO, prob::StaticProblem)
     return print(io, "StaticProblem(", length(prob.x0), " inputs, ", length(prob.p), " parameters)")
 end
@@ -234,6 +252,13 @@ function ChainRulesCore.rrule(::typeof(observation_jacobian), layer::StaticOEDLa
         return NoTangent(), NoTangent(), Δx, NoTangent()
     end
     return J, observation_jacobian_pullback
+end
+
+# Buffer for in-place user constraints `f!(res, traj)`: the element type follows the
+# weights and the Jacobians, so it holds AD values as well.
+function Corleone.constraint_buffer(traj::StaticTrajectory, n)
+    T = promote_type(eltype(traj.weights), eltype(first(traj.jacobians)))
+    return similar(traj.weights, T, n)
 end
 
 function (layer::StaticOEDLayer)(::Any, ps, st)
