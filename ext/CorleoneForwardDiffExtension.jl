@@ -18,8 +18,8 @@ import Corleone
 #
 # As in the generic rule, `carry` and `du0` get no tangent: the converged solution
 # of a consistent index-1 DAE is fixed by (u0, p).
-Corleone.dense_segment_jacobian(u0::Vector{<:Real}, p::Vector{<:Real}) =
-    Val(length(u0) + length(p) <= Corleone.DENSE_SEGMENT_JACOBIAN_MAX[])
+Corleone.dense_segment_jacobian(prob, u0::Vector{<:Real}, p::Vector{<:Real}) =
+    Val(!haskey(prob.kwargs, :sensealg) && length(u0) + length(p) <= Corleone.DENSE_SEGMENT_JACOBIAN_MAX[])
 
 function Corleone.segment_pullback(
         ::Val{true}, config, result, prob, alg, u0, du0, p, tspan, save_options

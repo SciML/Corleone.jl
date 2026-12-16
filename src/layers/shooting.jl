@@ -338,6 +338,9 @@ function solve_dae_segment(integ, prob, alg, u0, du0, p, tspan, save_options)
     restartable(integ, u0, p, tspan) ||
         return solve_dae_segment(nothing, prob, alg, u0, du0, p, tspan, save_options)
     integ.p = p
+    # The integrator's step limits were derived from its first segment's time span and
+    # `reinit!` keeps them; a fresh solve of this segment would use its own.
+    integ.opts.dtmax = segment_dtmax(prob, integ, tspan)
     # `reinit!` reads `integ.du`: the solver's first step starts from it, and an
     # initialization that recomputes du0 refines it, so it is set before.
     copyto!(integ.du, du0)
@@ -348,8 +351,16 @@ function solve_dae_segment(integ, prob, alg, u0, du0, p, tspan, save_options)
     return finish_dae_segment!(integ), integ
 end
 
+# Largest step: the user's `dtmax` if given, else the segment length, as for a fresh solve.
+function segment_dtmax(prob, integ, tspan)
+    dtmax = get(prob.kwargs, :dtmax, abs(last(tspan) - first(tspan)))
+    return convert(typeof(integ.opts.dtmax), dtmax)
+end
+
+# An out-of-place problem with immutable states (e.g. `SVector`) has an immutable
+# `integ.du`, which cannot be overwritten in place; such segments get a new integrator.
 restartable(integ, u0, p, tspan) =
-    supports_restart(integ) && typeof(integ.u) === typeof(u0) && typeof(integ.p) === typeof(p) &&
+    supports_restart(integ) && Base.ismutable(integ.du) && typeof(integ.u) === typeof(u0) && typeof(integ.p) === typeof(p) &&
     typeof(integ.t) === typeof(first(tspan)) && !isnothing(integ.du)
 
 # Restarting needs `reinit!` with a new end time and without re-initialization, as
@@ -382,7 +393,7 @@ function ChainRulesCore.rrule(
     )
     result = solve_dae_segment(carry, prob, alg, u0, du0, p, tspan, save_options)
     pullback = segment_pullback(
-        dense_segment_jacobian(u0, p), config, result, prob, alg, u0, du0, p, tspan, save_options
+        dense_segment_jacobian(prob, u0, p), config, result, prob, alg, u0, du0, p, tspan, save_options
     )
     return result, pullback
 end
@@ -397,8 +408,9 @@ end
 const DENSE_SEGMENT_JACOBIAN_MAX = Ref(typemax(Int))
 
 # Whether a segment's pullback is a dense Jacobian: the extension overrides this for
-# plain vectors, so the default is the generic route.
-dense_segment_jacobian(u0, p) = Val(false)
+# plain vectors, so the default is the generic route. A `sensealg` set on the problem
+# always selects the generic route, which honors it.
+dense_segment_jacobian(prob, u0, p) = Val(false)
 
 function segment_pullback(
         ::Val{false}, config, result, prob, alg, u0, du0, p, tspan, save_options

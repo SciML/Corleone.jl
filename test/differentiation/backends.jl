@@ -79,6 +79,16 @@ end
     end
 end
 
+# A `sensealg` on the problem is honored: the dense Jacobian would silently ignore it.
+@testset "DAE segment pullback honors a problem sensealg" begin
+    c = dae_case(DFBDF(); sensealg = ForwardDiffSensitivity())
+    prob = c.layer.problem
+    @test Corleone.dense_segment_jacobian(prob, [1.0, 0.0], [0.5]) == Val(false)
+    @test Corleone.dense_segment_jacobian(dae_case(DFBDF()).layer.problem, [1.0, 0.0], [0.5]) == Val(true)
+    q = [0.5, 1.0, 1.5, 2.0]
+    @test only(Zygote.gradient(c.objective, q)) ≈ ForwardDiff.gradient(analytic_dae_objective, q) rtol = 1.0e-6
+end
+
 # A segment with more than 100 inputs (states plus parameters) cannot go through the
 # generic route: SciMLSensitivity defaults to `ReverseDiffAdjoint` there, which the BDF
 # solver rejects. The dense Jacobian handles it; the extra parameters are unused.
@@ -108,7 +118,7 @@ end
 const RECORD_PULLBACKS = Ref(false)
 const RECORDED_FORWARD = Vector{Float64}[]
 const RECORDED_BACKWARD = Vector{Float64}[]
-Corleone.dense_segment_jacobian(u0::Vector{Float64}, p::Vector{Float64}) =
+Corleone.dense_segment_jacobian(prob, u0::Vector{Float64}, p::Vector{Float64}) =
     RECORD_PULLBACKS[] ? Val(:record) : Val(length(u0) + length(p) <= Corleone.DENSE_SEGMENT_JACOBIAN_MAX[])
 function Corleone.segment_pullback(::Val{:record}, config, result, prob, alg, u0, du0, p, tspan, so)
     push!(RECORDED_FORWARD, copy(du0))

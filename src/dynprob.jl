@@ -375,7 +375,13 @@ function optimization_constraints!(res, prob::CorleoneDynamicOptProblem, ps = pr
     for c in prob.constraints
         index = write_constraint!(res, index, c, traj, evaluation)
     end
-    write_values!(res, index, optimization_matching(prob.layer, traj))
+    matching = optimization_matching(prob.layer, traj)
+    index - 1 + length(matching) == length(res) || throw(
+        DimensionMismatch(
+            "Expected $(length(res) - index + 1) shooting-constraint entries, got $(length(matching))."
+        )
+    )
+    write_values!(res, index, matching)
     return res
 end
 
