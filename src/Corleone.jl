@@ -143,6 +143,7 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 @public evaluation_parameters, compose_evaluation, compile_observation_expression, experiment_components, experiment_trajectories
 @public optimization_dependency_rows, dependency_column_ids, shooting_dependency_context
 @public trajectory_constraint_dependencies, expression_signals, dependency_pattern
+@public optimization_schedule, optimization_matching, optimization_matching!
 @public least_squares_noise, closed_formula, Assignments, ParameterFunction, parameter_dependencies
 
 include("deprecation/controls.jl")
