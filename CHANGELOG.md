@@ -21,6 +21,8 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
   `Experiment(df)`, and `DataFrame(trajectory)`; they will be removed in
   Corleone 3.0. Use `experiments_from_table` and
   `DataFrame(trajectories_table(...))` instead.
+- A failed shooting solve now pads its missing saved states with NaN instead of
+  repeating the last state, so objectives of failed trials are nonfinite.
 - Add `Corleone.PEtabFormat`, which parses PEtab v2 identifiers, lists, and math
   expressions, and turns observable and noise formulas into observation
   expressions and noise maps. Formula parsers are `PEtabMath`, `JuliaMath` (an
