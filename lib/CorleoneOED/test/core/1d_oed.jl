@@ -3,6 +3,7 @@ using OrdinaryDiffEqTsit5
 using Test
 using StableRNGs
 using LuxCore
+using LinearAlgebra
 using ComponentArrays
 using Optimization, OptimizationMOI, Ipopt
 
@@ -38,11 +39,14 @@ traj_oed, _ = oed(nothing, ps, st)
     foreach(
         (
             ACriterion(), DCriterion(), ECriterion(),
-            FisherACriterion(), FisherDCriterion(), FisherECriterion(),
+            FisherACriterion(), FisherDCriterion(), FisherECriterion(), LogDetCriterion(),
         )
     ) do crit
         @test_nowarn @inferred crit(oed, nothing, ps, st)
     end
+    # Logarithmic D-optimality: same minimizers as DCriterion = 1/det(F).
+    F = Symmetric([2.0 0.5; 0.5 4.0])
+    @test LogDetCriterion()(F) ≈ -log(det(F)) ≈ log(DCriterion()(F))
 end
 
 @testset "Information Gain" begin
