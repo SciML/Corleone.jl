@@ -39,7 +39,6 @@ Useful environment variables:
 | `DOCS_DRAFT=true` | Draft build: skips all code execution, so tutorials have no output or plots. Much faster for checking prose and links. |
 | `DOCS_LINKCHECK=true` | Also checks external URLs. |
 | `CI=false` | Never deploy. Deployment only runs when `CI=true`. |
-
 | `DOCS_TUTORIAL_STORE` | `remote` (default) fetches stored tutorials, `local` uses `docs/.cache/tutorials` as is, `false` ignores stored output. |
 | `DOCS_TUTORIAL_POLICY` | Overrides when stored output replaces execution: `full`, `source`, or `any` (see below). |
 
@@ -129,9 +128,10 @@ Git. Edit the sources instead:
 | Generated | Source |
 |---|---|
 | `docs/src/examples/`, `docs/src/gallery/` | `examples/*/main.jl`, `lib/CorleoneInverse/examples/*/main.jl`, `lib/CorleoneOED/examples/*/main.jl` |
-| `docs/src/oed/` | `lib/CorleoneOED/docs/src/` (also used by CorleoneOED's own manual) |
+| `docs/src/oed/` | `lib/CorleoneOED/docs/src/` |
 | `docs/src/inverse/` | `lib/CorleoneInverse/docs/src/` |
 | `docs/src/modelingtoolkit.md` | `docs/manual/modelingtoolkit/main.jl` |
+| `docs/src/extensions.md` | `docs/manual/extensions/main.jl` |
 
 All other pages in `docs/src` are handwritten. When copying the OED pages, the build
 rewrites their GitHub links to Corleone guides into local links.
@@ -216,6 +216,4 @@ package also counts.
   for example ``[`OptimizationLBFGSB.LBFGSB`](@extref Optimization)``.
 - The home page uses DocumenterLandingPage: its hero and feature cards are YAML
   frontmatter in a `@raw html` block in `index.md`.
-- The site uses Documenter's HTML theme. `material_citations.jl` and
-  `material_images.jl` adapt citations and figure paths for MaterialDocs, which is
-  currently disabled in `make.jl`.
+- The site uses Documenter's HTML theme.

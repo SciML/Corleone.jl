@@ -38,7 +38,7 @@ function bench()
         @assert isapprox(last(first(layer(nothing, ps, st)).u)[1], exp(-4.0); rtol = 5.0e-3)
         report(label * "_setup", () -> LuxCore.setup(rng, layer))
         report(label * "_bounds", () -> get_bounds(layer, ps, st))
-        report(label * "_prior", () -> log_prior(layer, ps))
+        report(label * "_prior", () -> log_prior(layer, ps, st))
         report(label * "_shooting", () -> layer(nothing, ps, st))
     end
     return

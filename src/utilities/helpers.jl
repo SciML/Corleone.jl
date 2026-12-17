@@ -32,3 +32,37 @@ function make_default_sys(x::SciMLBase.AbstractDEProblem)
         defaults
     )
 end
+
+# Write `values` into `res` starting at `index` and return the next free index.
+# Only `setindex!` is required, so Zygote's mutation `Buffer` is a valid `res`.
+function write_values!(res, index, values)
+    for value in values
+        res[index] = value
+        index += 1
+    end
+    return index
+end
+
+"""
+$(TYPEDEF)
+
+Supertype of callables that read the parameter vector, such as a neural network
+whose weights are parameters. In [`Assignments`](@ref) formulas and observation and
+noise expressions, a call `f(args...)` whose function `f` is a `ParameterFunction`
+evaluates as `f(p, args...)` with the current parameter vector `p`. Subtypes
+implement [`parameter_dependencies`](@ref), so sparsity patterns include the
+parameters they read. Trajectory expressions do not support them.
+"""
+abstract type ParameterFunction end
+
+"""
+    parameter_dependencies(f::ParameterFunction) -> AbstractVector{Int}
+
+The indices of the parameters that `f` reads from the parameter vector.
+"""
+function parameter_dependencies end
+
+# Insert the parameter vector `p` before the arguments of a ParameterFunction call.
+function parameter_function_call(head::ParameterFunction, p, args)
+    return Expr(:call, head, p, args...)
+end

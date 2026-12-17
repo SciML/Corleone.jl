@@ -21,11 +21,25 @@ information of chosen parameters. Start with the [overview](@ref oed_overview) o
 
 ## Running the sublibrary examples
 
-Each sublibrary keeps its example scripts in `lib/<Name>/examples`. To run one from
-a repository checkout, set up the example environment once and include the script,
-for example:
+CorleoneInverse and CorleoneOED keep their example scripts in
+`lib/<Name>/examples`. These are the tutorials of this manual.
+
+CorleoneInverse's examples have their own environment, which uses the checked-out
+packages through its `[sources]` entries. From a repository checkout, instantiate
+it once and run a script:
 
 ```sh
-julia --project=lib/CorleoneInverse/examples -e 'using Pkg; Pkg.develop([Pkg.PackageSpec(path="."), Pkg.PackageSpec(path="lib/CorleoneInverse"), Pkg.PackageSpec(path="lib/CorleoneOED")]); Pkg.instantiate()'
+julia --project=lib/CorleoneInverse/examples -e 'using Pkg; Pkg.instantiate()'
 julia --project=lib/CorleoneInverse/examples lib/CorleoneInverse/examples/lotka_plain/main.jl
 ```
+
+CorleoneOED's examples run in the documentation's tutorial environment,
+`docs/examples`:
+
+```sh
+julia --project=docs/examples -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs/examples lib/CorleoneOED/examples/lotka_oed/main.jl
+```
+
+Julia 1.10 ignores `[sources]`; there, develop the checked-out packages into the
+environment first, as described in `lib/CorleoneInverse/examples/README.md`.

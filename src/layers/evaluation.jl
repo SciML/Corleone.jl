@@ -25,10 +25,10 @@ Set `ps.shooting` and `st.shooting` to the results of Lux setup on
 wrapper state. The evaluation parameter and state subtrees stay separate from shooting.
 
 The prepared problem's `layer.sparsity` stores the packed constraint Jacobian
-and Lagrangian Hessian patterns as `jacobian` and `hessian`. For ODE shooting,
-preparation fills this snapshot when the default vectorizer is loaded. Otherwise
-the first packed sparsity query fills it. The snapshot uses the packing at
-preparation time.
+and Lagrangian Hessian patterns as `jacobian` and `hessian`. It is `nothing`
+after preparation; the first packed sparsity query (for example
+[`constraint_jacobian_sparsity`](@ref) or `sparse_constraints = true`) fills it.
+The snapshot uses the packing of that query.
 """
 mutable struct EvaluationLayer{S <: ShootingLayer, O, C <: Tuple, P <: NamedTuple, T <: NamedTuple, F <: NamedTuple} <: LuxCore.AbstractLuxLayer
     const shooting::S
@@ -265,4 +265,18 @@ function residual(
         eval_module::Module = @__MODULE__, evaluator = default_evaluator(), evaluation_state = layer.fixed
     )
     return residual_from_samples(layer, experiment, trajectory, evaluation_values(layer, parameters, evaluation_state), eval_module, evaluator)
+end
+
+"""
+$(SIGNATURES)
+
+Evaluate the negative log-likelihood of observations against saved samples. Noise
+scale expressions may read observation parameters. Values are supplied as for
+[`residual`](@ref).
+"""
+function negative_log_likelihood(
+        layer::EvaluationLayer, experiment::Experiment, trajectory, parameters;
+        eval_module::Module = @__MODULE__, evaluator = default_evaluator(), evaluation_state = layer.fixed
+    )
+    return likelihood_from_samples(layer, experiment, trajectory, evaluation_values(layer, parameters, evaluation_state), eval_module, evaluator)
 end

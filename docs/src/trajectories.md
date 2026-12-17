@@ -88,12 +88,21 @@ Derivatives are supported with respect to numerical values on a fixed time grid,
 with respect to reset or switching times. See
 [automatic differentiation](@ref automatic_differentiation) for backends.
 
-## DataFrames and PEtab-style tables
+## Tables and PEtab-style data
 
-Load `DataFrames` alongside `Corleone` to activate the optional extension. It uses
+Load [Tables](https://tables.juliadata.org/stable/) alongside `Corleone` to activate the
+optional extension; [DataFrames](https://dataframes.juliadata.org/stable/) and [CSV](https://csv.juliadata.org/stable/) load it as well. It reads measurements from
+any Tables.jl table, such as a DataFrame, a `CSV.File`, or a named tuple of
+vectors, and returns simulations as a named tuple of column vectors. It uses
 [PEtab 2](https://petab.readthedocs.io/en/latest/v2/documentation_data_format.html)
 measurement and simulation column names, with one row per observable and time.
-A single frame can hold many experiments or trajectories.
+A single table can hold many experiments or trajectories.
+`DataFrame(table)` turns an exported table into a DataFrame.
+
+!!! warning "Deprecated DataFrames API"
+    `experiments_from_dataframe`, `trajectories_dataframe`, `Experiment(df)`, and
+    `DataFrame(trajectory)` are deprecated and will be removed in Corleone 3.0.
+    Use `experiments_from_table` and `DataFrame(trajectories_table(...))` instead.
 
 For a complete fit to published experimental data, see
 [Fit published PEtab measurements with DataFrames](examples/inverse_petab_boehm.md).
@@ -112,7 +121,7 @@ measurements = DataFrame(
     measurement = [1.0, 3.1, 2.0, 4.2],
     noiseParameters = [0.1, 0.2, 0.1, 0.2],
 )
-data = experiments_from_dataframe(measurements;
+data = experiments_from_table(measurements;
     observables = Dict("x" => 1),
     initial_states = Dict("control" => [1.0], "treated" => [2.0]),
 )
@@ -120,13 +129,21 @@ data = experiments_from_dataframe(measurements;
 batch = Experiments(shooting, data) # shooting is your existing ShootingLayer
 ```
 
+Observable mappings may also hold formula text, such as `Dict("x" => "scale * u")`.
+Text is read as [PEtab math](https://petab.readthedocs.io/en/latest/v2/documentation_data_format.html)
+by default, where `time` is the independent variable (`time = :t` names it). Pass
+`parser = Corleone.PEtabFormat.JuliaMath()` for Julia syntax restricted to
+arithmetic and elementary functions, or any function from text to a Julia
+expression. Parsed formulas may only use the model's states, parameters, and
+independent variable; any other name is an error, so formulas read from files
+cannot run arbitrary code.
+
 Experiment IDs become named tuple keys in first-appearance order. IDs must be
 nonempty strings or symbols. Without `observables`, observable IDs become state
 symbols (such as `"u₁"`); mappings can instead provide state indices, state
 symbols, scalar callbacks `(u, p, t) -> y`, or Julia observation expressions.
 Without `initial_states`, experiments use the problem's initial state. If supplied,
-a mapping must cover every ID. `Experiment(df; observables, u0)` imports a frame
-containing exactly one experiment. Views of [DataFrames](https://dataframes.juliadata.org/stable/) are accepted too.
+a mapping must cover every ID. Views of [DataFrames](https://dataframes.juliadata.org/stable/) are accepted too.
 
 Rows may be unsorted and observables may use different time grids. Repeated
 measurements at the same time remain independent residuals, including rows with
@@ -153,15 +170,17 @@ condition, observable, or parameter files, or evaluate PEtab formulas.
 ### Export trajectories
 
 ```julia
-frame = DataFrame(trajectory; experiment_id = "control")
+table = trajectories_table(trajectory; experiment_id = "control")
 # Columns: observableId, experimentId, time, simulation, sampleIndex, resetSide
+CSV.write("simulations.tsv", table; delim = '\t')
 
 # Named tuple keys supply IDs. Vectors and tuples also work.
-frame = trajectories_dataframe((control = trajectory_a, treated = trajectory_b))
-frame = trajectories_dataframe([trajectory_a, trajectory_b];
+table = trajectories_table((control = trajectory_a, treated = trajectory_b))
+table = trajectories_table([trajectory_a, trajectory_b];
     experiment_ids = ["control", "treated"],
     observables = Dict("x" => 1, "total" => ((u, p, t) -> sum(u))),
 )
+frame = DataFrame(table) # with DataFrames loaded
 ```
 
 The default exports every state using its symbolic name. Output observable
@@ -179,11 +198,10 @@ simulation columns alone cannot distinguish. Callback parameters follow
 Corleone's right-continuous parameter convention on both reset samples.
 For a standard simulation table, select only `observableId`, `experimentId`,
 `time`, and `simulation`, and choose the reset side your consumer expects.
-A simulation frame renamed from `simulation` to `measurement` can be imported;
+A simulation table renamed from `simulation` to `measurement` can be imported;
 reset pairs will then be interpreted as independent measurements.
 For ModelingToolkit trajectories, supply an `observables` mapping from exported
 IDs such as `x(t)` to the corresponding state indices when importing.
 
-`DataFrame(trajectory)` is shorthand for `trajectories_dataframe(trajectory)`.
-Collections use `trajectories_dataframe`; `DataFrame([trajectory_a, trajectory_b])`
-remains the generic DataFrames constructor with one row per trajectory.
+`DataFrame([trajectory_a, trajectory_b])` is the generic DataFrames row-table
+constructor with one row per trajectory, not a simulation table.

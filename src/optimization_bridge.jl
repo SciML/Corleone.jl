@@ -53,6 +53,12 @@ function SciMLBase.OptimizationFunction(
         ps = prob.ps, st = prob.st, inplace::Bool = true, sparse_constraints::Bool = false, sparse_hessian::Bool = false, kwargs...
     )
     initial, reconstruct = pack(vectorize, ps)
+    return sparse_optimization_function(prob, ad, initial, reconstruct, st, inplace, sparse_constraints, sparse_hessian, kwargs)
+end
+
+# Validate the sparse derivative options shared by OptimizationFunction and
+# OptimizationProblem, prepare the requested callbacks, and build the function.
+function sparse_optimization_function(prob, ad, initial, reconstruct, st, inplace, sparse_constraints, sparse_hessian, kwargs)
     sparse_constraints && !inplace && throw(ArgumentError("sparse_constraints requires inplace=true."))
     check_sparse_constraint_keywords(sparse_constraints, kwargs)
     sparse_hessian && !inplace && throw(ArgumentError("sparse_hessian requires inplace=true."))
@@ -113,14 +119,7 @@ function SciMLBase.OptimizationProblem(
         axes(integral) == axes(initial) || throw(ArgumentError("Packed parameter and integrality axes must match."))
         int = any(!iszero, integral) ? Bool.(collect(integral)) : nothing
     end
-    check_sparse_constraint_keywords(sparse_constraints, function_kwargs)
-    sparse_constraints && !inplace && throw(ArgumentError("sparse_constraints requires inplace=true."))
-    sparse_hessian && !inplace && throw(ArgumentError("sparse_hessian requires inplace=true."))
-    check_sparse_hessian_keywords(sparse_hessian, function_kwargs)
-    jacobian_options = sparse_constraints ? sparse_constraint_options(prob, ad, initial, reconstruct, st) : (;)
-    hessian_options = sparse_hessian ? sparse_hessian_options(prob, ad, initial, reconstruct, st) : (;)
-    options = merge(jacobian_options, hessian_options)
-    f = optimization_function(prob, ad, reconstruct; st, inplace, options..., function_kwargs...)
+    f = sparse_optimization_function(prob, ad, initial, reconstruct, st, inplace, sparse_constraints, sparse_hessian, function_kwargs)
     lcons, ucons = isempty(prob.lcons) ? (nothing, nothing) : (prob.lcons, prob.ucons)
     return SciMLBase.OptimizationProblem(f, initial, st; lb, ub, lcons, ucons, int, kwargs...)
 end
@@ -413,16 +412,6 @@ function lagrangian_pattern(dependencies, ncolumns)
     end
     colptr[end] = length(rows) + 1
     return SparseMatrixCSC(ncolumns, ncolumns, colptr, rows, fill(true, length(rows)))
-end
-
-function initialize_evaluation_sparsity!(prob)
-    prob.layer.shooting.problem isa SciMLBase.AbstractODEProblem || return nothing
-    isnothing(Base.get_extension(@__MODULE__, :CorleoneComponentArraysExtension)) && return nothing
-    vectorize = default_vectorizer()
-    applicable(pack, vectorize, prob.ps) || return nothing
-    initial, reconstruct = pack(vectorize, prob.ps)
-    prepare_evaluation_sparsity!(prob, initial, reconstruct, prob.st)
-    return nothing
 end
 
 function prepare_evaluation_sparsity!(prob, initial, reconstruct, st)

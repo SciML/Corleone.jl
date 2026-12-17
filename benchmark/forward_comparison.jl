@@ -1,4 +1,6 @@
-# Uses the same model and API translation branch for this checkout and legacy main.
+# Uses the single- and multiple-shooting models of benchmarks.jl. Its extended
+# cases solve ODEs during setup, so they are skipped to keep first calls uncompiled.
+const CORE_SUITE_ONLY = true
 include("benchmarks.jl")
 
 function measure_forward(name, layer, ps, st)

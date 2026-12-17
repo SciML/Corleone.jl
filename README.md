@@ -23,7 +23,8 @@ chooses the values.
 
 ```julia
 using Pkg
-Pkg.add(["Corleone", "OrdinaryDiffEqTsit5", "LuxCore"])
+Pkg.add(["Corleone", "OrdinaryDiffEqTsit5", "LuxCore", "ComponentArrays",
+    "ForwardDiff", "Optimization", "OptimizationMOI", "Ipopt"])
 ```
 
 ## Example

@@ -10,13 +10,10 @@ realpath(pkgdir(Corleone)) == realpath(joinpath(@__DIR__, "..")) &&
 using DocumenterCitations
 using DocumenterInterLinks
 using DocumenterLandingPage
-using MaterialDocs
 using Literate
 using DemoCards
 using YAML
 
-include("material_citations.jl")
-include("material_images.jl")
 include("draft.jl")
 draft = documentation_draft()
 # Package images are only reused on compatible CPUs; log what this runner has.
@@ -36,15 +33,6 @@ makedocs(
     # Tutorial HTML exceeds Documenter's default 200 KiB cap (two-stage reactor
     # example embeds base64 plots); keep the plain HTML format and raise the cap.
     format = Documenter.HTML(size_threshold = 1_500_000, assets = ["assets/tutorial-gallery.css"]),
-    #format = Material3(
-    #    theme = :ocean_depth,
-    #    dark_mode = :toggle,
-    #    edit_link = "main",
-    #    repolink = "https://github.com/SciML/Corleone.jl",
-    #    canonical = "https://docs.sciml.ai/Corleone/stable/",
-    #    size_threshold = 1_500_000,
-    #    assets = isnothing(demo_assets) ? String[] : [demo_assets],
-    #),
     doctest = true,
     checkdocs = :exports,
     linkcheck = get(ENV, "DOCS_LINKCHECK", "false") == "true",
@@ -59,6 +47,7 @@ makedocs(
                 "Path and terminal constraints" => "examples/lotka_volterra_path_constraints.md",
                 "Minimal-time problem" => "examples/minimal_time_lotka_volterra.md",
                 "Fishing as an index-1 DAE" => "examples/lotka_volterra_fishing_dae.md",
+                "Batch reactor as an implicit DAE" => "examples/batch_reactor_dae.md",
                 "ModelingToolkit integration" => "examples/modelingtoolkit_integration.md",
                 "LTI control with unknown coefficients" => "examples/lti_control_with_unknown_coefficients.md",
                 "Two-stage chemical reactor" => "examples/optimal_control_of_a_two_stage_reactor_system.md",

@@ -29,8 +29,8 @@ Constraint comparisons are not parsed: use numerical expressions and lcons/ucons
 `eval_module` resolves ordinary expression functions and constants (default:
 Corleone, including Base functions). Pass your own module for custom helpers.
 Signal times must be real literals within the time span; interpolate computed times.
-SymbolicUtils parsing is deferred. `evaluator = default_evaluator()` selects the
-loaded RuntimeGeneratedFunctions extension, with eval as the built-in fallback.
+SymbolicUtils parsing is deferred. `evaluator = default_evaluator()` compiles
+expressions with RuntimeGeneratedFunctions; pass `Val(:Eval)` to use eval instead.
 
 Supply `ps`/`st` together to retain them by reference, including expanded parameter
 intervals. Otherwise setup runs once. One initial prediction validates outputs and
@@ -297,12 +297,10 @@ function prepare_dynamic_opt_problem(layer, loss, constraints, bounds, ps, st, t
     lower = vcat(map(first, bounds)..., zeros(nshooting))
     upper = vcat(map(last, bounds)..., zeros(nshooting))
     prepared_layer = layer isa EvaluationLayer ? EvaluationLayer(layer) : layer
-    prob = CorleoneDynamicOptProblem(
+    return CorleoneDynamicOptProblem(
         Val(:Prepared), prepared_layer, objective, prepared, ps, st, timepoints, grid, deepcopy(optimization_schedule(layer, st)),
         optimization_times(trajectory), lower, upper, nshooting
     )
-    layer isa EvaluationLayer && initialize_evaluation_sparsity!(prob)
-    return prob
 end
 CorleoneDynamicOptProblem(layer::LuxCore.AbstractLuxLayer; loss = nothing, constraints = (), kwargs...) =
     CorleoneDynamicOptProblem(layer, loss, constraints...; kwargs...)
@@ -350,9 +348,13 @@ AD support depends on the callback and backend's support for mutation.
 """
 function optimization_constraints(prob::CorleoneDynamicOptProblem, ps = prob.ps, st = prob.st)
     traj = optimization_trajectory(prob, ps, st)
-    evaluation = evaluation_parameters(prob.layer, ps, st)
-    return vcat(map(c -> c(traj; evaluation), prob.constraints)..., optimization_matching(prob.layer, traj))
+    return constraint_values(prob, traj, evaluation_parameters(prob.layer, ps, st))
 end
+
+# Allocating constraint outputs on a solved trajectory, followed by shooting
+# equalities. Mutation-free, so reverse-mode AD can differentiate through it.
+constraint_values(prob, traj, evaluation) =
+    vcat(map(c -> c(traj; evaluation), prob.constraints)..., optimization_matching(prob.layer, traj))
 
 """
 $(SIGNATURES)
@@ -366,13 +368,31 @@ function optimization_constraints!(res, prob::CorleoneDynamicOptProblem, ps = pr
     length(res) == length(prob.lcons) || throw(DimensionMismatch("Expected $(length(prob.lcons)) constraint entries, got $(length(res))."))
     traj = optimization_trajectory(prob, ps, st)
     evaluation = evaluation_parameters(prob.layer, ps, st)
-    index = firstindex(res)
+    # Start at 1 rather than `firstindex(res)`, and write out-of-place results element by
+    # element: Zygote's mutation `Buffer` (the output OptimizationBase's Zygote backend
+    # passes) supports `setindex!` but neither `firstindex` nor `view`.
+    index = 1
     for c in prob.constraints
-        c(view(res, index:(index + length(c) - 1)), traj; evaluation)
-        index += length(c)
+        index = write_constraint!(res, index, c, traj, evaluation)
     end
-    optimization_matching!(view(res, index:lastindex(res)), prob.layer, traj)
+    matching = optimization_matching(prob.layer, traj)
+    index - 1 + length(matching) == length(res) || throw(
+        DimensionMismatch(
+            "Expected $(length(res) - index + 1) shooting-constraint entries, got $(length(matching))."
+        )
+    )
+    write_values!(res, index, matching)
     return res
+end
+
+# In-place user callbacks fill their own slice of `res`, which needs a view; every other
+# constraint returns its values.
+write_constraint!(res, index, c::PreparedTrajectoryConstraint{F, false}, traj, evaluation) where {F} =
+    write_values!(res, index, c(traj; evaluation))
+function write_constraint!(res, index, c, traj, evaluation)
+    stop = index + length(c) - 1
+    c(view(res, index:stop), traj; evaluation)
+    return stop + 1
 end
 
 # Callback-based layers can specialize these hooks without duplicating optimizer
@@ -440,6 +460,5 @@ function optimization_lagrangian(prob, ps, st, sigma, multipliers)
     evaluation = evaluation_parameters(prob.layer, ps, st)
     objective = optimization_objective_value(prob, traj, ps, st, evaluation)
     isempty(multipliers) && return sigma * objective
-    constraints = vcat(map(c -> c(traj; evaluation), prob.constraints)..., optimization_matching(prob.layer, traj))
-    return sigma * objective + LinearAlgebra.dot(multipliers, constraints)
+    return sigma * objective + LinearAlgebra.dot(multipliers, constraint_values(prob, traj, evaluation))
 end

@@ -17,8 +17,9 @@ const CORLEONE_REEXPORTS = (
     :forward_initialization, :linear_initialization, :random_initialization,
     :constant_initialization, :custom_initialization, :hybrid_initialization,
     :trajectoryplot, :trajectoryplot!, :log_prior,
-    :experiments_from_dataframe, :trajectories_dataframe,
+    :experiments_from_table, :trajectories_table, :experiments_from_dataframe, :trajectories_dataframe,
     :BoundedTransform, :Experiments, :append_experiment, :Observation, :Experiment, :experiment_state, :residual, :n_observations,
+    :CorleoneNormal, :CorleoneLaplace, :negative_log_likelihood, :ParameterBlock,
     :StageLinkage, :StageTransition, :Stages, :get_number_of_linkage_constraints, :linkage_residual,
 )
 const SYMBOLICS_REEXPORTS = (
@@ -56,10 +57,6 @@ const SYMBOLICS_REEXPORTS = (
 )
 run_qa(
     CorleoneOED;
-    # CorleoneOED pulls Corleone and its other deps in with bare `using`, so it
-    # leans on a large set of implicit imports. Converting every one to an
-    # explicit import is a sizable refactor tracked in SciML/Corleone.jl#103.
-    ei_broken = (:no_implicit_imports,),
     ei_kwargs = (;
         # Private hooks used by the augmentation and shooting-layer adapter.
         all_qualified_accesses_are_public = (;

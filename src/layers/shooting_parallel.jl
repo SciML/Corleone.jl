@@ -43,7 +43,7 @@ copy_shooting_cache(x) = copy(x)
 copy_shooting_cache(::Nothing) = nothing
 @non_differentiable copy_shooting_cache(::Any)
 
-private_shooting_state(::Union{PassThrough, ParameterCollection}, st) = st
+private_shooting_state(::Union{PassThrough, ParameterCollection, VectorParameter}, st) = st
 private_shooting_state(layers::NamedTuple, st) = map(private_shooting_state, layers, st)
 private_shooting_state(::LookUp, st) = merge(
     st, (;
@@ -74,7 +74,9 @@ private_shooting_state(x::ShootingLayer, st) = merge(
     )
 )
 
-shooting_map(f, alg, blocks) = mythreadmap(alg, f, blocks)
+shooting_map(f, ::EnsembleSerial, blocks) = map(f, blocks)
+shooting_map(f, ::EnsembleThreads, blocks) = tmap(f, blocks)
+shooting_map(f, ::EnsembleDistributed, blocks) = pmap(f, blocks)
 
 # Record and execute reverse-mode solves serially until task-local AD contexts
 # and cotangent reduction are available. This uses one forward solve per block;

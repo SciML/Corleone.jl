@@ -14,13 +14,19 @@ InitialConditions
 InitialConditions(::Corleone.SciMLBase.AbstractSciMLProblem, ::Vararg{Any})
 Parameter
 Parameter(::Corleone.SciMLBase.AbstractSciMLProblem, ::Vararg{Any})
+Corleone.Assignments
+Corleone.Assignments(::Any, ::Any)
+Corleone.ParameterFunction
+Corleone.parameter_dependencies
 Tunable
 Constant
+ParameterBlock
 Annotations
 ```
 
 Annotations accept a `transform` (load [TransformVariables](https://www.tamaspapp.eu/TransformVariables.jl/stable/)) and a univariate `prior`
-(load [Distributions](https://juliastats.org/Distributions.jl/stable/)). Transformed values are stored in internal coordinates in the
+implementing [DensityInterface](https://github.com/JuliaMath/DensityInterface.jl), such as [`CorleoneNormal`](@ref) or a
+[Distributions](https://juliastats.org/Distributions.jl/stable/) distribution. Transformed values are stored in internal coordinates in the
 [Lux](https://lux.csail.mit.edu/stable/) parameters; layer outputs and defaults stay natural. Without an explicit
 transform, `BoundedTransform` stores the bounds and uses identity coordinates.
 Explicit TransformVariables transforms replace it and use unbounded optimizer
@@ -67,6 +73,7 @@ Stages
 
 ```@docs
 Trajectory
+trajectories_table
 trajectories_dataframe
 Trajectory(::Any, ::Any, ::Any, ::AbstractVector, ::Any)
 trajectoryplot
@@ -77,17 +84,131 @@ trajectoryplot!
 
 Observations and experiments belong to Corleone and can be used independently of
 CorleoneInverse. Prepare the observation grid with `experiment_state`, predict with
-`layer(experiment, ps, st)`, and compare predictions with `residual`.
+`layer(experiment, ps, st)`, and compare predictions with `residual` or
+`negative_log_likelihood`.
 
 ```@docs
 Observation
 Experiment
+experiments_from_table
 experiments_from_dataframe
 experiment_state
 Experiments
 append_experiment
 residual
 n_observations
+```
+
+### Noise models
+
+A plain noise scale is the standard deviation of additive normal noise. A noise
+map `:(ŷ -> d)` or `(ŷ, u, p, t) -> d` returns the density `d` of each measurement,
+which may depend on the trajectory, parameters, or observation parameters. Densities
+implement [DensityInterface](https://github.com/JuliaMath/DensityInterface.jl), as
+the two below and Distributions.jl distributions do.
+
+```@docs
+CorleoneNormal
+CorleoneNormal(::Any, ::Any)
+CorleoneLaplace
+CorleoneLaplace(::Any, ::Any)
+negative_log_likelihood
+Corleone.least_squares_noise
+```
+
+### PEtab format
+
+`Corleone.PEtabFormat` parses [PEtab](https://petab.readthedocs.io/en/latest/) v2 identifiers, lists, and math expressions
+without additional dependencies. Observable and noise formulas become observation
+expressions and noise maps. Formula text goes through a parser: PEtab math, a safe
+subset of Julia, or any callable. Parsed formulas are closed: they may only read
+model names, so text from files cannot reach globals or run arbitrary code.
+
+```@docs
+Corleone.PEtabFormat
+Corleone.PEtabFormat.FormulaParser
+Corleone.PEtabFormat.PEtabMath
+Corleone.PEtabFormat.JuliaMath
+Corleone.PEtabFormat.parse_formula
+Corleone.closed_formula
+Corleone.PEtabFormat.parse_expression
+Corleone.PEtabFormat.observable_formula
+Corleone.PEtabFormat.noise_model
+Corleone.PEtabFormat.is_petab_id
+Corleone.PEtabFormat.petab_id
+Corleone.PEtabFormat.parse_list
+Corleone.PEtabFormat.parse_parameter_value
+Corleone.PEtabFormat.substitute
+```
+
+#### PEtab tables and problems
+
+The readers take a named tuple of columns, or any Tables.jl table once Tables is
+loaded. `read_problem` reads a problem file and its tables, and requires [CSV](https://csv.juliadata.org/stable/) and
+YAML.
+
+```@docs
+Corleone.PEtabFormat.read_problem
+Corleone.PEtabFormat.PEtabProblem
+Corleone.PEtabFormat.PEtabModelFile
+Corleone.PEtabFormat.read_observables
+Corleone.PEtabFormat.PEtabObservable
+Corleone.PEtabFormat.observation
+Corleone.PEtabFormat.read_measurements
+Corleone.PEtabFormat.PEtabMeasurement
+Corleone.PEtabFormat.measurement_experiments
+Corleone.PEtabFormat.read_conditions
+Corleone.PEtabFormat.PEtabCondition
+Corleone.PEtabFormat.read_experiments
+Corleone.PEtabFormat.PEtabExperiment
+Corleone.PEtabFormat.PEtabPeriod
+Corleone.PEtabFormat.read_parameters
+Corleone.PEtabFormat.PEtabParameter
+Corleone.PEtabFormat.PEtabPrior
+Corleone.PEtabFormat.parameter_priors
+Corleone.PEtabFormat.prior_density
+Corleone.PEtabFormat.distribution_prior
+Corleone.PEtabFormat.read_mapping
+```
+
+#### PEtab models
+
+`import_model` imports SBML models with SBMLImporter and ModelingToolkit, with
+their initial assignments as formulas, and `assemble` turns a problem and its
+model into [`Experiments`](@ref) with [`Corleone.Assignments`](@ref) for
+conditions, initial values, pre-equilibration to steady state, and SBML time
+events, and the annotations of the observation parameters. State-triggered SBML
+events, events with delays or priorities, parameter changes that read states,
+priors truncated to the parameter bounds, and observables of assignment-rule
+variables are not supported yet.
+
+```@docs
+Corleone.PEtabFormat.import_model
+Corleone.PEtabFormat.load_model
+Corleone.PEtabFormat.assemble
+Corleone.PEtabFormat.model_identifier
+Corleone.PEtabFormat.model_names
+Corleone.PEtabFormat.petab_ode
+```
+
+#### PEtab SciML networks
+
+Neural networks in the [PEtab SciML](https://petab-sciml.readthedocs.io/) YAML
+format become Lux layers with Lux and NNlib, and array files read with HDF5.
+[`read_problem`](@ref Corleone.PEtabFormat.read_problem) reads the SciML extension of
+a problem, and [`assemble`](@ref Corleone.PEtabFormat.assemble) turns its networks into
+parameter blocks and network calls.
+
+```@docs
+Corleone.PEtabFormat.network_model
+Corleone.PEtabFormat.load_network
+Corleone.PEtabFormat.network_parameters
+Corleone.PEtabFormat.read_arrays
+Corleone.PEtabFormat.PEtabSciML
+Corleone.PEtabFormat.PEtabNetworkModel
+Corleone.PEtabFormat.PEtabArrayValue
+Corleone.PEtabFormat.read_hybridization
+Corleone.PEtabFormat.NetworkCall
 ```
 
 ## Symbolic bookkeeping
@@ -113,6 +234,7 @@ Corleone.InitialCondition(::AbstractVector{<:Real}, ::Any)
 Corleone.PiecewiseConstant
 Corleone.PiecewiseConstant(::AbstractVector{<:Number}, ::Any)
 Corleone.ParameterCollection
+Corleone.VectorParameter
 Corleone.FixedLayer
 Corleone.LookUp
 Corleone.lookup!

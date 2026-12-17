@@ -1,5 +1,4 @@
 using Test, Corleone, LuxCore, OrdinaryDiffEqTsit5, ComponentArrays, Random, ForwardDiff
-using RuntimeGeneratedFunctions
 using SymbolicIndexingInterface
 using Distributions: Normal, logpdf
 using TransformVariables: asℝ₊
@@ -21,7 +20,11 @@ facade_helper(x) = 2x + 1
     for evaluator in (Val(:Eval), Val(:RuntimeGeneratedFunctions))
         model = CorleoneDynamicOptProblem(layer; lcons = (0.0, 0.0), ucons = (Inf, Inf), ps, st, evaluator)
         @test isnothing(layer.sparsity)
+        # The snapshot is filled lazily by the first packed sparsity query.
+        @test isnothing(model.layer.sparsity)
+        jacobian_pattern = constraint_jacobian_sparsity(model)
         stored = model.layer.sparsity
+        @test stored.jacobian == jacobian_pattern
         @test stored.jacobian == constraint_jacobian_sparsity(model)
         @test stored.hessian == lagrangian_hessian_sparsity(model)
         @test optimization_objective(model) ≈ 49.0
@@ -290,4 +293,18 @@ end
         Objective: trajectory callback
         Constraints: 0 (0 outputs)
         Shooting equalities: 0"""
+end
+
+@testset "Constraint buffer must match the shooting block" begin
+    problem = ODEProblem((u, p, t) -> [p[1] * u[1]], [1.0], (0.0, 2.0), [1.0])
+    # Multiple shooting: the initial state is lifted at t = 0 and t = 1, giving one matching residual.
+    layer = ShootingLayer(problem, Tsit5(), Tunable(1; kind = Val(:variable)) => [0.0, 1.0])
+    ps, st = LuxCore.setup(Random.default_rng(), layer)
+    model = CorleoneDynamicOptProblem(layer, :(u₁(2.0)); ps, st)
+    n = length(model.lcons)
+    @test n > 0
+    @test optimization_constraints!(zeros(n), model) isa AbstractVector
+    # A constraint count that disagrees with the grid must not leave stale entries in `res`.
+    push!(model.lcons, 0.0)
+    @test_throws DimensionMismatch optimization_constraints!(fill(NaN, n + 1), model)
 end

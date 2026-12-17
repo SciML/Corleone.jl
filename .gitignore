@@ -4,17 +4,12 @@
 **/.DS_STORE
 **.bak
 **/Manifest.toml
-/docs/Manifest.toml
 /docs/build/
 /examples/Project.toml
-docs/src/examples
-/newdocs/build/
-/newdocs/Manifest.toml
 .vscode/
 
+/docs/src/examples/
 /docs/src/oed/
-/docs/src/inverse/
-/docs/src/benchmarks/
 /docs/src/inverse/
 
 /docs/.democards/

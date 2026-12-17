@@ -366,13 +366,6 @@ end
 """
 $(SIGNATURES)
 
-Terminal value of a compiled trajectory expression on stage `k`.
-"""
-_multistage_terminal(expr, traj) = last(expr(traj))
-
-"""
-$(SIGNATURES)
-
 Build a dynamic optimization problem from a `Stages` container of shooting layers joined
 by `StageTransition`/`StageLinkage` layers. The objective is a sum of per-stage terms and
 path constraints may target any stage.
@@ -403,14 +396,23 @@ function CorleoneDynamicOptProblem(
     # `Symbol`/`Expr` (applied to the final stage) or a tuple `(expr, k)`.
     loss_terms = loss isa Union{Tuple, AbstractVector} ? collect(loss) : Any[loss]
 
-    # A timed expression samples its stage trajectory at explicit normalized times. Extend
+    # A timed expression samples its stage trajectory at explicit times. Extend
     # each stage's saved grid so the trajectory stores those samples, exactly as the
     # single-stage path does through `expression_evaluation_grid`. Extra boundaries only
     # subdivide the integration; they introduce no binding shooting constraints.
     requested = Dict{Int, Vector{Real}}()
     for term in loss_terms
         expr, k = term isa Tuple ? term : (term, n_stages)
-        expr isa Expr && push!(get!(requested, k, Real[]), 1.0)
+        if expr isa Expr
+            1 <= k <= n_stages || throw(ArgumentError("Objective stage index $k out of range (container has $n_stages shooting stages)."))
+            stage = stage_list[k]
+            timepoints = collect_expression_times!(Dict{Symbol, Vector{Real}}(), expr, expression_symbol_indices(stage))
+            times = get!(requested, k, Real[])
+            push!(times, last(stage.problem.tspan))
+            for ts in values(timepoints)
+                append!(times, ts)
+            end
+        end
     end
     for constraint in constraints
         key, specs = constraint
@@ -428,6 +430,8 @@ function CorleoneDynamicOptProblem(
 
     trajs, _ = _multistage_forward(stages, ps, st)
 
+    # `st` was reassigned above; a fresh binding keeps the captured state unboxed.
+    objective_st = st
     getters = Any[]
     for term in loss_terms
         expr, k = term isa Tuple ? term : (term, n_stages)
@@ -435,13 +439,14 @@ function CorleoneDynamicOptProblem(
         stage = stage_list[k]
         traj = trajs[k]
         if expr isa Expr
-            f = _compile_at_times(expr, (1.0,), expression_symbol_indices(stage), optimization_times(traj), eval_module, evaluator)
+            tf = last(stage.problem.tspan)
+            f = _compile_at_times(expr, (tf,), expression_symbol_indices(stage), optimization_times(traj), eval_module, evaluator)
             push!(getters, (traj_ -> last(f(traj_)), k))
         elseif expr isa Union{Symbol, Integer}
             getter = getsym(stage.sys, expr) ∘ terminal_optimization_sample
             push!(getters, (traj_ -> getter(traj_), k))
         else
-            push!(getters, (traj_ -> evaluate_trajectory_objective(expr, traj_, st), k))
+            push!(getters, (traj_ -> evaluate_trajectory_objective(expr, traj_, objective_st), k))
         end
     end
     objective = let getters = tuple(getters...)
@@ -559,37 +564,22 @@ function optimization_constraints!(
     for (k, f, tidx, series) in prob.constraints.path
         values = f(trajs[k])
         if isnothing(tidx)
-            for value in values
-                res[index] = value
-                index += 1
-            end
+            index = write_values!(res, index, values)
         elseif series
-            for i in tidx
-                res[index] = values[i]
-                index += 1
-            end
+            index = write_values!(res, index, (values[i] for i in tidx))
         else
             res[index] = values
             index += 1
         end
     end
     for traj in trajs
-        for value in shooting_constraints(traj)
-            res[index] = value
-            index += 1
-        end
+        index = write_values!(res, index, shooting_constraints(traj))
     end
     for residual in resids
-        for value in residual
-            res[index] = value
-            index += 1
-        end
+        index = write_values!(res, index, residual)
     end
     if !isnothing(prob.constraints.param_fun)
-        for value in prob.constraints.param_fun(ps)
-            res[index] = value
-            index += 1
-        end
+        write_values!(res, index, prob.constraints.param_fun(ps))
     end
     return res
 end

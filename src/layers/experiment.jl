@@ -16,6 +16,16 @@ function experiment_entries(layer, sys, variable)
     for (child, indices) in zip(values(children), layer.indices)
         fixed = child isa FixedLayer
         child = fixed ? child.layer : child
+        if child isa VectorParameter
+            collection = child.parameter
+            push!(
+                entries, (;
+                    index = first(indices), indices = collect(indices), sym = nothing, name = child.name,
+                    grid = nothing, parameter = collection, fixed, block = true,
+                )
+            )
+            continue
+        end
         if child isa PassThrough
             index = only(indices)
             sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
@@ -46,7 +56,7 @@ function experiment_collection(template, entries, constructor; separate)
             end
         )
     )
-    indices = Tuple([entry.index for entry in group] for group in groups)
+    indices = Tuple(map(group_indices, groups))
     return constructor === InitialCondition ? InitialConditions(template.name, template.repack, children, indices) :
         Parameter(template.name, template.repack, children, indices)
 end
@@ -102,7 +112,7 @@ end
 
 function update_experiment_bounds!(bounds, entries)
     for entry in entries
-        isnothing(entry.parameter) || (bounds[entry.sym] = get_bounds(entry.parameter.transform))
+        isnothing(entry.parameter) || is_block_entry(entry) || (bounds[entry.sym] = get_bounds(entry.parameter.transform))
     end
     return bounds
 end
@@ -159,7 +169,8 @@ No shooting layer or solver is stored. The problem supplies defaults and indexin
 shared definitions and metadata keywords follow `ShootingLayer` without its solver.
 The second form inherits an existing layer's definitions during construction only.
 
-Each named entry accepts `annotations`, `observations`, and `u0`. Each control
+Each named entry accepts `annotations`, `observations`, `u0`, and `assignments`, a
+schedule of state and parameter formulas as described by [`Assignments`](@ref). Each control
 requires a local `Tunable` or `Constant` annotation. A bare control annotation uses
 the union of observation times in the batch, with one initial value at the start
 of the problem. Use `annotation => timegrid` to supply an explicit schedule or
@@ -181,8 +192,8 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
     specs = map(experiments) do spec
         spec isa Experiment && (spec = (; observations = spec))
         spec isa NamedTuple || throw(ArgumentError("Experiment entries must be NamedTuples or observation Experiments."))
-        all(key -> key in (:annotations, :observations, :u0), keys(spec)) ||
-            throw(ArgumentError("Experiment entries accept annotations, observations, and u0 only."))
+        all(key -> key in (:annotations, :observations, :u0, :assignments), keys(spec)) ||
+            throw(ArgumentError("Experiment entries accept annotations, observations, u0, and assignments only."))
         data = get(spec, :observations, nothing)
         data = data isa Experiment || isnothing(data) ? data : Experiment(data...)
         u0 = get(spec, :u0, isnothing(data) ? nothing : data.u0)
@@ -192,11 +203,15 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
             data = Experiment(data.observations, u0, data.t)
             experiment_sample_times(shooting.problem, data)
         end
-        return (; data, u0, annotations = get(spec, :annotations, ()))
+        schedule = get(spec, :assignments, nothing)
+        assignments = isnothing(schedule) ? nothing : Assignments(shooting.problem, schedule; sys = shooting.sys)
+        return (; data, u0, annotations = get(spec, :annotations, ()), assignments)
     end
     global_variables = experiment_entries(shooting.initialcondition, shooting.sys, true)
     parameters = experiment_entries(shooting.parameter, shooting.sys, false)
     indices = control_indices(shooting.sys)
+    any(entry -> is_block_entry(entry) && any(in(indices), entry.indices), parameters) &&
+        throw(ArgumentError("Parameter blocks cannot contain controls."))
     controls = filter(entry -> entry.index in indices, parameters)
     shared_parameters = filter(entry -> entry.index ∉ indices, parameters)
     observation_times = experiment_observation_times(map(spec -> spec.data, values(specs)))
@@ -233,7 +248,7 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
             shooting.parameter, local_entries.parameters, PiecewiseConstant;
             separate = ()
         )
-        return (; layer = ExperimentLayer(initialcondition, parameter, spec.data), spec.u0)
+        return (; layer = ExperimentLayer(initialcondition, parameter, spec.data), spec.u0, spec.assignments)
     end
     # Explicit transforms can replace model bounds even on shared quantities.
     shared_bounds = Dict{Any, Any}(default_bounds(shooting.sys))
@@ -253,6 +268,7 @@ function build_experiments(shooting, experiments::NamedTuple; warm = nothing)
             initialcondition, parameter, problem, sys = ControlSymbolCache(shooting.sys; bounds),
             initial_permutation = collection_permutation(initialcondition.indices),
             parameter_permutation = collection_permutation(parameter.indices),
+            local_entry.assignments,
         )
     end
     source = (; shooting.problem, shooting.initialcondition, shooting.parameter, shooting.sys)
@@ -278,6 +294,10 @@ function experiment_warm_values(layer, ps, st)
         child = children[name]
         child isa PassThrough && continue
         child, child_ps, child_st = warm_branch(child, getproperty(parameters, name), states[name])
+        if child isa VectorParameter
+            result[first(indices)] = (; grid = nothing, values = natural_values(child.parameter.transform, child_ps.ps))
+            continue
+        end
         collections = child.parameter
         if collections isa NamedTuple
             for (index, key) in zip(indices, keys(collections))
@@ -389,7 +409,7 @@ end
 # processing, setup, problem remake, or numerical buffer allocation happens here.
 experiment_shooting(shooting::ShootingLayer, config) = ShootingLayer(
     shooting.name, config.problem, shooting.alg,
-    shooting.ensemblealg, config.initialcondition, config.parameter, config.sys
+    shooting.ensemblealg, config.initialcondition, config.parameter, config.sys, config.assignments
 )
 function LuxCore.initialstates(rng::Random.AbstractRNG, layer::Experiments)
     shared = LuxCore.initialstates(rng, layer.shared)
@@ -399,7 +419,7 @@ function LuxCore.initialstates(rng::Random.AbstractRNG, layer::Experiments)
         map(names) do name
             config = layer.configurations[name]
             state = merge_experiment_st(config, shared, experiments[name], fill(false, sum(length, config.initialcondition.indices; init = 0)))
-            times = shooting_timestops(config.initialcondition, config.parameter, config.problem, state, eltype(config.problem.tspan))
+            times = shooting_timestops(config.initialcondition, config.parameter, config.problem, state, eltype(config.problem.tspan), config.assignments)
             (; active = state.initialcondition.active, timestops = times)
         end
     )
@@ -562,6 +582,7 @@ end
 experiment_bounds(layer, ps, select) = unbounded_parameter_bounds(ps, select((-Inf, Inf)))
 experiment_bounds(layer::ParameterCollection, ps, select) = parameter_bound_tree(ps, select(get_bounds(layer.transform)))
 experiment_bounds(::FixedLayer, ps, select) = (;)
+experiment_bounds(layer::VectorParameter, ps, select) = experiment_bounds(layer.parameter, ps, select)
 function experiment_bounds(layer::LuxCore.AbstractLuxContainerLayer{fields}, ps, select) where {fields}
     operation = (child, values, state) -> experiment_bounds(child, values, select)
     return container_parameter_bounds(operation, layer, ps, nothing, fields)

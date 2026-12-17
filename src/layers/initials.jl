@@ -215,14 +215,13 @@ the mask without checking individual layers.
 """
 function update_active_ics!(active, initial_conditions::Tuple, new_st::Tuple, permutation = Base.OneTo(length(active)))
     parts = map(initial_condition_activity, initial_conditions, new_st)
-    flags = foldl((a, b) -> (a..., b...), parts; init = ())
+    flags = concatenate_tuples(parts...)
     foreach(eachindex(active)) do i
         active[i] = flags[permutation[i]]
     end
     return active
 end
 update_active_ics!(active, ::Tuple{Vararg{PassThrough}}, ::Tuple, permutation = nothing) = active .= false
-ChainRulesCore.@non_differentiable update_active_ics!(active, initial_conditions, new_st)
 ChainRulesCore.@non_differentiable update_active_ics!(active, initial_conditions, new_st, permutation)
 
 function (layer::InitialConditions)((incoming, t)::Tuple, ps, st; matching::Bool = true)

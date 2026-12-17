@@ -66,9 +66,9 @@ terminal values of all quadrature states.
 
 Expressions see the functions of Corleone and Base. To call your own helpers, pass
 `eval_module = @__MODULE__`; local variables are not captured, so interpolate
-constants with `$`. Expressions are compiled with [RuntimeGeneratedFunctions](https://docs.sciml.ai/RuntimeGeneratedFunctions/stable/) when it
-is loaded, and with `eval` otherwise; see [`compile_evaluator`](@ref) to plug in
-your own compiler. The [ModelingToolkit frontend](@ref modelingtoolkit_guide)
+constants with `$`. Expressions are compiled with [RuntimeGeneratedFunctions](https://docs.sciml.ai/RuntimeGeneratedFunctions/stable/) by
+default; pass `evaluator = Val(:Eval)` to use `eval` instead, and see
+[`compile_evaluator`](@ref) to plug in your own compiler. The [ModelingToolkit frontend](@ref modelingtoolkit_guide)
 translates symbolic costs and constraints into this form.
 
 ## Callbacks
