@@ -408,10 +408,11 @@ end
 const DENSE_SEGMENT_JACOBIAN_MAX = Ref(typemax(Int))
 
 # The dense pullback re-solves the segment with `ForwardDiff.Dual` inputs, so it needs a
-# solver that accepts dual numbers. OrdinaryDiffEq's algorithms do; others (e.g.
-# Sundials' `IDA`, which only integrates `Float64`) take the generic route. Declare
-# support for another solver package by extending this trait.
-supports_dense_pullback(alg) = startswith(string(nameof(parentmodule(typeof(alg)))), "OrdinaryDiffEq")
+# solver that accepts dual numbers, which `SciMLBase.allows_arbitrary_number_types`
+# reports. OrdinaryDiffEq's algorithms do; others (e.g. Sundials' `IDA`, which only
+# integrates `Float64`) take the generic route. A solver package can override this
+# trait for its algorithm type.
+supports_dense_pullback(alg) = SciMLBase.allows_arbitrary_number_types(alg)
 
 dense_pullback_route(alg, prob, u0, p) =
     supports_dense_pullback(alg) ? dense_segment_jacobian(prob, u0, p) : Val(false)
