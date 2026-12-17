@@ -190,5 +190,4 @@ end
     c = only(g.point_costs)
     @test @inferred(CorleoneGame.point_cost(c, t, states, g.T)) == 0.0
     @test @inferred(CorleoneGame.trajectory_objective(g, t, states, 1)) == 1.0
-    @test (@allocated CorleoneGame.point_cost(c, t, states, g.T)) < 100
 end

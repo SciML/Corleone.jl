@@ -244,9 +244,9 @@ function make_layer(g::Game, controls, player; options = Options(), parameters =
     grid = collect(range(0, g.T; length = n + 1))
     definitions = Any[
         (g.owners[j] == player ? Tunable : Constant)(
-                j; kind = Val(:parameter), default = collect(controls[j, :]),
-                lowerbound = g.lower[j], upperbound = g.upper[j]
-            ) => grid[2:(end - 1)] for j in eachindex(g.owners)
+            j; kind = Val(:parameter), default = collect(controls[j, :]),
+            lowerbound = g.lower[j], upperbound = g.upper[j]
+        ) => grid[2:(end - 1)] for j in eachindex(g.owners)
     ]
     check_parameters(g, parameters)
     for j in eachindex(parameters)
