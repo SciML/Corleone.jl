@@ -217,6 +217,32 @@ end
     @test all(isfinite, res)
 end
 
+@testset "Expression objectives use each stage's own horizon" begin
+    # Stage 1 spans (0, 2), stage 2 spans (0, 3); both start from u₁ = 1 and grow as exp(p t).
+    long1 = ShootingLayer(ODEProblem(_linkage_rhs!, [1.0], (0.0, 2.0), [0.05]), Tsit5())
+    long2 = ShootingLayer(ODEProblem(_linkage_rhs!, [1.0], (0.0, 3.0), [0.07]), Tsit5())
+    chain = Stages(long1, StageLinkage([1.0]), long2)
+    ps, st = LuxCore.setup(rng, chain)
+    function objective(loss)
+        prob = Corleone.CorleoneDynamicOptProblem(chain, loss; ps, st)
+        return Corleone.optimization_objective(prob, prob.ps, prob.st)
+    end
+
+    @test objective(:(u₁ + 0)) ≈ exp(0.07 * 3)
+    @test objective(((:(u₁ + 0), 1),)) ≈ exp(0.05 * 2)
+    # Mixed terminal and explicitly timed reads, including a read at the horizon.
+    @test objective(:(u₁ - u₁(0.5))) ≈ exp(0.07 * 3) - exp(0.07 * 0.5)
+    @test objective(:(u₁(2.5) + u₁(3.0))) ≈ exp(0.07 * 2.5) + exp(0.07 * 3)
+    @test objective(((:(u₁ + u₁(1.0)), 1), (:(u₁(2.0) * u₁), 2))) ≈
+        exp(0.05 * 2) + exp(0.05 * 1) + exp(0.07 * 2) * exp(0.07 * 3)
+    # A timed read beyond the stage horizon is rejected.
+    @test_throws DomainError objective(:(u₁ + u₁(3.5)))
+    @test_throws ArgumentError objective(((:(u₁ + 0), 3),))
+
+    dynprob = Corleone.CorleoneDynamicOptProblem(chain, :(u₁ - u₁(0.5)); ps, st)
+    @inferred Corleone.optimization_objective(dynprob, dynprob.ps, dynprob.st)
+end
+
 # --- Linkage sparsity / block-diagonal Hessian ------------------------------------
 # Linking phases by an interface-state constraint (rather than substituting the next
 # phase's initial state) keeps the stage coupling *linear*: each linkage row only touches
