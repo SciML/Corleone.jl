@@ -94,14 +94,18 @@ Base.@kwdef struct Game{F, O, D, V}
     metadata::Any = nothing
 end
 
+# Function barrier: `c` has a concrete callback type here, unlike elements of `Game.point_costs`.
+function point_cost(c::PointCost, t, states, T)
+    k = findlast(s -> isapprox(s, c.time; atol = 1.0e-12 * T, rtol = 1.0e-12), t)
+    k === nothing && error("Point-cost time $(c.time) missing from trajectory")
+    return c.cost(states[k])
+end
+
 "Evaluate terminal, accumulated, and fixed-time costs on saved states."
 function trajectory_objective(g, t, states, player, parameters = g.parameters)
     value = isempty(g.parameters) ? g.objective(last(states), player) : g.objective(last(states), player, parameters)
     for c in g.point_costs
-        c.player == player || continue
-        k = findlast(s -> isapprox(s, c.time; atol = 1.0e-12 * g.T, rtol = 1.0e-12), t)
-        k === nothing && error("Point-cost time $(c.time) missing from trajectory")
-        value += c.cost(states[k])
+        c.player == player && (value += point_cost(c, t, states, g.T)::typeof(value))
     end
     return value
 end
@@ -487,24 +491,11 @@ function equilibrium(g::Game; options = Options(), n = options.intervals, initia
         )
         flush(stdout)
         if check.feasible && maximum(check.normalized) <= options.tolerance
-            #            if !options.audit_every_round && !isempty(options.extra_starts)  # Audit is only performed on refined grid
-            #                check = audit(g,controls;options,workspace,multistart=true)
-            #            end
-            if check.feasible && maximum(check.normalized) <= options.tolerance
-                return (; controls, parameters, history, snapshots, check, trajectory = check.trajectory, converged = true)
-            end
-            player = argmax(check.feasible ? check.normalized : check.norms)
-            controls = copy(check.responses[player].controls)
-            parameters = copy(check.responses[player].parameters)
-            for player in 1:nplayers
-                response = best_response(g, controls, player; options, workspace, parameters)
-                controls, parameters = response.controls, response.parameters
-            end
+            return (; controls, parameters, history, snapshots, check, trajectory = check.trajectory, converged = true)
         end
     end
     controls = copy(last(snapshots).controls)
     parameters = copy(last(snapshots).parameters)
-    #    check = audit(g,controls;options,workspace,multistart=true)    # Audit is only performed on refined grid
     @warn "Round limit reached; no approximate equilibrium certified" game = g.name
     return (; controls, parameters, history, snapshots, check, trajectory = check.trajectory, converged = false)
 end

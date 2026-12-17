@@ -72,6 +72,7 @@ run_qa(
                 :Chunk, :JacobianConfig, :gradient,
                 # Optimization-bridge hooks specialized for the static trajectory.
                 :optimization_times, :constraint_buffer,
+                :VectorParameter, :block_indices,
             ),
         ),
     ),

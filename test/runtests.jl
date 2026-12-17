@@ -186,7 +186,8 @@ else
                 body = function ()
                     @safetestset "Full-solver AD backends" include("differentiation/backends.jl")
                     @safetestset "Assignment differentiation" include("differentiation/assignments.jl")
-                    return @safetestset "Failed-segment pad differentiation" include("differentiation/pad.jl")
+                    @safetestset "Failed-segment pad differentiation" include("differentiation/pad.jl")
+                    return @safetestset "Adjoint sensealgs through shooting" include("differentiation/adjoint_saveat.jl")
                 end,
             ),
             "Plotting" => (;

@@ -4,12 +4,12 @@ using Test
 
 # Load the numerical extensions so ExplicitImports checks their methods too.
 # Plotting and ModelingToolkit have separate test environments.
-using ComponentArrays, CSV, DataFrames, Distributions, HDF5, Lux, NNlib, TransformVariables, YAML, Zygote
+using ComponentArrays, CSV, DataFrames, Distributions, ForwardDiff, HDF5, Lux, NNlib, TransformVariables, YAML, Zygote
 
 @testset "Extensions loaded" begin
     for ext in (
             :CorleoneComponentArraysExtension, :CorleoneDataFramesExtension, :CorleoneDistributionsExtension,
-            :CorleoneTablesExtension, :CorleonePEtabFilesExtension,
+            :CorleoneTablesExtension, :CorleonePEtabFilesExtension, :CorleoneForwardDiffExtension,
             :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension, :CorleoneLuxExtension,
             :CorleoneLuxYAMLExtension, :CorleoneHDF5Extension,
         )
@@ -72,6 +72,11 @@ run_qa(
                 # Makie's recipe hooks, which every plot recipe must implement even
                 # though they are not declared `public`.
                 :plotsym, :plottype,
+                # Corleone's DAE pullback hooks, which the ForwardDiff extension specializes
+                # (dispatch on a `Val` trait); internal, like the hooks above.
+                :DENSE_SEGMENT_JACOBIAN_MAX, :dense_segment_jacobian, :segment_pullback,
+                # ForwardDiff's documented entry point, not declared `public` upstream.
+                :jacobian,
             ),
         ),
     ),

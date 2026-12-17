@@ -23,6 +23,7 @@ SciMLStructures = "53ae85a6-f571-4167-b2af-e1d143709226"
 SymbolicIndexingInterface = "2efcf032-c050-4f8e-a9bb-153293bab1f5"
 
 [weakdeps]
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
@@ -51,6 +52,7 @@ CorleoneOptimizationBaseExtension = "OptimizationBase"
 CorleoneSparseDifferentiationExtension = ["DifferentiationInterface", "SparseMatrixColorings"]
 CorleoneComponentArraysExtension = "ComponentArrays"
 CorleoneZygoteExtension = "Zygote"
+CorleoneForwardDiffExtension = "ForwardDiff"
 CorleoneMakieExtension = "Makie"
 CorleoneModelingToolkitExtension = "ModelingToolkit"
 CorleoneDistributionsExtension = "Distributions"
@@ -60,6 +62,7 @@ CorleoneLuxYAMLExtension = ["Lux", "NNlib", "YAML"]
 CorleoneHDF5Extension = "HDF5"
 
 [compat]
+ADTypes = "1"
 DataFrames = "1"
 Tables = "1"
 CSV = "0.10"
@@ -89,7 +92,7 @@ Makie = "0.24.7"
 ModelingToolkit = "11.22.0"
 OhMyThreads = "0.8"
 OrdinaryDiffEqTsit5 = "2"
-OrdinaryDiffEqBDF = "2"
+OrdinaryDiffEqBDF = "2 - 2.4.16" # 2.4.17 (OrdinaryDiffEqCore 4.21) breaks Dual-valued DAE segment solves
 OrdinaryDiffEqNonlinearSolve = "2"
 Pkg = "1"
 PrecompileTools = "1.2.1"
@@ -110,6 +113,7 @@ Zygote = "0.7.13"
 julia = "1.10"
 
 [extras]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 OrdinaryDiffEqBDF = "6ad6398a-0878-4a85-9266-38940aa047c8"
 OrdinaryDiffEqNonlinearSolve = "127b3ac7-2247-4354-8eb6-78cf4e7c58e8"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -128,4 +132,4 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [targets]
-test = ["OrdinaryDiffEqBDF", "OrdinaryDiffEqNonlinearSolve", "Distributions", "TransformVariables", "DiffEqBase", "ForwardDiff", "ComponentArrays", "Test", "OrdinaryDiffEqTsit5", "SafeTestsets", "SciMLTesting", "Pkg", "StableRNGs", "ReverseDiff", "StaticArrays", "Zygote"]
+test = ["ADTypes", "OrdinaryDiffEqBDF", "OrdinaryDiffEqNonlinearSolve", "Distributions", "TransformVariables", "DiffEqBase", "ForwardDiff", "ComponentArrays", "Test", "OrdinaryDiffEqTsit5", "SafeTestsets", "SciMLTesting", "Pkg", "StableRNGs", "ReverseDiff", "StaticArrays", "Zygote"]
