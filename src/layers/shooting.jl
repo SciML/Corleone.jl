@@ -393,7 +393,7 @@ function ChainRulesCore.rrule(
     )
     result = solve_dae_segment(carry, prob, alg, u0, du0, p, tspan, save_options)
     pullback = segment_pullback(
-        dense_segment_jacobian(prob, u0, p), config, result, prob, alg, u0, du0, p, tspan, save_options
+        dense_pullback_route(alg, prob, u0, p), config, result, prob, alg, u0, du0, p, tspan, save_options
     )
     return result, pullback
 end
@@ -406,6 +406,16 @@ end
 # cache does not accept ReverseDiff-tracked values. The dense Jacobian still works
 # there and only costs more forward-mode chunks.
 const DENSE_SEGMENT_JACOBIAN_MAX = Ref(typemax(Int))
+
+# The dense pullback re-solves the segment with `ForwardDiff.Dual` inputs, so it needs a
+# solver that accepts dual numbers, which `SciMLBase.allows_arbitrary_number_types`
+# reports. OrdinaryDiffEq's algorithms do; others (e.g. Sundials' `IDA`, which only
+# integrates `Float64`) take the generic route. A solver package can override this
+# trait for its algorithm type.
+supports_dense_pullback(alg) = SciMLBase.allows_arbitrary_number_types(alg)
+
+dense_pullback_route(alg, prob, u0, p) =
+    supports_dense_pullback(alg) ? dense_segment_jacobian(prob, u0, p) : Val(false)
 
 # Whether a segment's pullback is a dense Jacobian: the extension overrides this for
 # plain vectors, so the default is the generic route. A `sensealg` set on the problem

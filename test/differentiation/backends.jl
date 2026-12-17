@@ -89,6 +89,17 @@ end
     @test only(Zygote.gradient(c.objective, q)) ≈ ForwardDiff.gradient(analytic_dae_objective, q) rtol = 1.0e-6
 end
 
+# The dense pullback re-solves with dual numbers; solvers outside OrdinaryDiffEq (e.g.
+# Sundials' `IDA`) take the generic route even when ForwardDiff is loaded.
+struct OtherDAEAlgorithm end
+@testset "DAE dense pullback is limited to solvers that take dual numbers" begin
+    prob = dae_case(DFBDF()).layer.problem
+    @test Corleone.supports_dense_pullback(DFBDF())
+    @test !Corleone.supports_dense_pullback(OtherDAEAlgorithm())
+    @test Corleone.dense_pullback_route(DFBDF(), prob, [1.0, 0.0], [0.5]) == Val(true)
+    @test Corleone.dense_pullback_route(OtherDAEAlgorithm(), prob, [1.0, 0.0], [0.5]) == Val(false)
+end
+
 # A segment with more than 100 inputs (states plus parameters) cannot go through the
 # generic route: SciMLSensitivity defaults to `ReverseDiffAdjoint` there, which the BDF
 # solver rejects. The dense Jacobian handles it; the extra parameters are unused.
