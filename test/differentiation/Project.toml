@@ -21,7 +21,7 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [compat]
 ADTypes = "1"
-OrdinaryDiffEqBDF = "2"
+OrdinaryDiffEqBDF = "2 - 2.4.16"
 OrdinaryDiffEqNonlinearSolve = "2"
 ComponentArrays = "0.15"
 Corleone = "2.4"
