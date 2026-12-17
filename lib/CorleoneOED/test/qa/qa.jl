@@ -73,6 +73,8 @@ run_qa(
                 # Optimization-bridge hooks specialized for the static trajectory.
                 :optimization_times, :constraint_buffer,
                 :VectorParameter, :block_indices,
+                # The numeric augmentation tags its directional-derivative duals.
+                :Dual, :Tag, :partials, :Partials,
             ),
         ),
     ),
