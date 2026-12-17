@@ -129,8 +129,7 @@ function prepare_observations(data::Experiment, trajectory, eval_module, evaluat
     observations = map(data.observations) do observation
         selector = prepare_observable(observation.selector, trajectory, eval_module, evaluator, layer)
         noise = prepare_noise(observation.σ, symbolic_container(trajectory), trajectory.t, layer, eval_module, evaluator)
-        indices = sample_indices(trajectory.t, observation.t)
-        all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its experiment's trajectory."))
+        indices = observation_sample_indices(trajectory, observation)
         PreparedObservation(selector, observation.t, observation.y, noise, Int.(indices))
     end
     return Experiment(observations, data.u0, data.t)
