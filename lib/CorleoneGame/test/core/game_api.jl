@@ -177,3 +177,17 @@ end
     @test_throws ErrorException validate_periodic_clock(1.0, 1.0, 1.0)
     @test validate_periodic_clock(2.0, 1.0, 0.2) === nothing
 end
+
+@testset "Point-cost evaluation is inferred" begin
+    g = Game(;
+        name = "Via point", state_labels = ["x"], control_labels = ["u"], owners = [1],
+        dynamics! = (dx, x, u, t) -> (dx[1] = u[1]),
+        objective = (x, i) -> x[1]^2,
+        point_costs = PointCost[PointCost(; player = 1, time = 0.5, cost = x -> (x[1] - 0.25)^2)],
+        x0 = [0.0], T = 1.0, quadratures = Int[], lower = [0.0], upper = [1.0], initial = [0.7]
+    )
+    t, states = [0.0, 0.5, 1.0], [[0.0], [0.25], [1.0]]
+    c = only(g.point_costs)
+    @test @inferred(CorleoneGame.point_cost(c, t, states, g.T)) == 0.0
+    @test @inferred(CorleoneGame.trajectory_objective(g, t, states, 1)) == 1.0
+end
