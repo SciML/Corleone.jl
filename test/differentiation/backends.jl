@@ -91,7 +91,7 @@ end
 
 # The dense pullback re-solves with dual numbers; solvers outside OrdinaryDiffEq (e.g.
 # Sundials' `IDA`) take the generic route even when ForwardDiff is loaded.
-struct OtherDAEAlgorithm end
+struct OtherDAEAlgorithm <: SciMLBase.AbstractDAEAlgorithm end
 @testset "DAE dense pullback is limited to solvers that take dual numbers" begin
     prob = dae_case(DFBDF()).layer.problem
     @test Corleone.supports_dense_pullback(DFBDF())
