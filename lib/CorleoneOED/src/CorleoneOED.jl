@@ -8,7 +8,7 @@ using ADTypes: AutoForwardDiff
 using Corleone: Corleone, BoundedTransform, Constant, ControlSymbolCache,
     CorleoneDynamicOptProblem, ShootingLayer, Trajectory, Tunable, add_parameter_segments!,
     control_symbols, default_bounds, default_vectorizer, get_bounds,
-    get_number_of_shooting_constraints, pack, quadrature_symbols, shooting_constraints,
+    get_integrality, get_number_of_shooting_constraints, pack, quadrature_symbols, shooting_constraints,
     shooting_constraints!
 using Symbolics: Symbolics, Num, operation
 using LuxCore: LuxCore
