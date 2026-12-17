@@ -108,21 +108,20 @@ function fitted_control_indices(model, reconstruct, ncolumns, st)
         controls = control_indices(shooting.sys)
         layer = shooting.parameter
         for (name, indices) in zip(keys(layer.parameters), layer.indices)
+            any(in(controls), indices) || continue
             child = layer.parameters[name]
             iszero(LuxCore.parameterlength(child)) && continue
-            values = getproperty(parameters.parameter.parameters, name).parameter
-            states = state.parameter.parameters[name].parameter
-            for (position, index) in enumerate(indices)
-                index in controls || continue
-                if child.parameter isa NamedTuple
-                    member = keys(child.parameter)[position]
-                    entries = parameter_collections(child.parameter[member], getproperty(values, member), states[member])
-                else
-                    entries = parameter_collections(child.parameter, values, states)
+            values = getproperty(parameters.parameter.parameters, name)
+            states = state.parameter.parameters[name]
+            if child.parameter isa NamedTuple
+                # A shared grid mixes controls with other members.
+                for (position, member) in enumerate(keys(child.parameter))
+                    indices[position] in controls || continue
+                    entries = parameter_collections(child.parameter[member], getproperty(values.parameter, member), states.parameter[member])
+                    foreach(((_, collection_values, _),) -> union!(columns, collection_values.ps), entries)
                 end
-                for (_, collection_values, _) in entries
-                    union!(columns, collection_values.ps)
-                end
+            else
+                foreach(((_, collection_values, _),) -> union!(columns, collection_values.ps), parameter_collections(child, values, states))
             end
         end
     end

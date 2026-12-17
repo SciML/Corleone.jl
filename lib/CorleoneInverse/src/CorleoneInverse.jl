@@ -13,7 +13,7 @@ using Corleone: Corleone, BoundedTransform, CorleoneNormal, ShootingLayer, Exper
     experiment_fields, expression_sample_grid,
     expression_symbol_indices, get_saveat, observation_residual, optimization_times,
     optimization_trajectory, prepare_constraint_bounds, prepare_dynamic_opt_problem,
-    sample_indices, scalar_objective, state_index,
+    observation_sample_indices, scalar_objective, state_index,
     least_squares_noise, negative_log_likelihood, noise_scale_map, observation_negative_log_likelihood, prepare_noise
 # Public integration hooks for layers that wrap shooting layers.
 using Corleone: compile_observation_expression, compose_evaluation, dependency_column_ids, dependency_pattern,

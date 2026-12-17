@@ -65,6 +65,9 @@ CorleoneInverse 0.1.2 requires Corleone 2.4.
 - Least-squares problems, `ParameterEstimate`, and `beale_joint_confidence` reject
   noise maps.
 - `CorleoneNormal` priors add residual rows in least-squares problems.
+- Fix `ParameterEstimate` for models with parameter blocks.
+- Prepared observations select the assigned state at state-assignment times, like
+  direct residuals.
 
 # Corleone 2.2 release
 

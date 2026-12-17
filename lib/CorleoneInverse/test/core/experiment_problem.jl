@@ -1,3 +1,4 @@
+using SymbolicIndexingInterface: SymbolCache
 using CorleoneInverse, LuxCore, ComponentArrays, OrdinaryDiffEqTsit5, NonlinearSolve, StableRNGs, Test, LinearAlgebra
 using Optimization, OptimizationMOI, Ipopt
 
@@ -120,4 +121,16 @@ end
     constraint = zeros(1)
     next.f.cons(constraint, next.u0, next.p)
     @test constraint ≈ [2.5]
+end
+
+@testset "Prepared observations at state-assignment times" begin
+    cache = ControlSymbolCache(SymbolCache([:A], [:k, :a0], :t))
+    ode = ODEProblem(ODEFunction((u, p, t) -> [-p[1] * u[1]]; sys = cache), [1.0], (0.0, 2.0), [0.5, 2.0])
+    shooting = ShootingLayer(ode, Tsit5(), Tunable(:a0; kind = Val(:parameter)) => nothing; assignments = (1.0 => (:A => :(A + a0),),))
+    data = Experiment(:A => ([0.5, 1.0, 2.0], [1.0, 3.0, 2.0], 0.1))
+    model = CorleoneDynamicOptProblem(shooting, data)
+    trajectory = only(Corleone.optimization_trajectory(model, model.ps, model.st))
+    # The assigned state after the jump, not the incoming one, is observed at t = 1.
+    @test only(only(model.objective.data).observations).indices == [2, 4, 5]
+    @test (@inferred residual(model)) ≈ residual(data, trajectory)
 end
