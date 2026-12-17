@@ -31,8 +31,11 @@ withenv("GROUP" => GROUP) do
             @safetestset "Lotka Volterra SVD" begin
                 include("core/lotka_oed_svd.jl")
             end
-            return @safetestset "Static models" begin
+            @safetestset "Static models" begin
                 include("core/static_oed.jl")
+            end
+            return @safetestset "Numeric augmentation" begin
+                include("core/numeric_augmentation.jl")
             end
         end,
         qa = (; env = joinpath(@__DIR__, "qa"), body = joinpath(@__DIR__, "qa", "qa.jl")),
