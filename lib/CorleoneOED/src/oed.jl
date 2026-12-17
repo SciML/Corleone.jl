@@ -64,6 +64,7 @@ end
 
 function annotation_indices(sys, definition, kind)
     selector = first(definition)
+    selector isa Corleone.ParameterBlock && return kind === :variable ? Int[] : Corleone.block_indices(sys, selector)
     if selector isa Corleone.AbstractAnnotation
         is_variable(selector) == (kind === :variable) || return Int[]
         selector = isnothing(selector.index) ? selector.sym : selector.index
@@ -151,6 +152,16 @@ function shooting_definitions(layer::ShootingLayer)
             fixed = entry isa Corleone.FixedLayer
             child = fixed ? entry.layer : entry
             child isa Corleone.PassThrough && continue
+            if child isa Corleone.VectorParameter
+                parameter = child.parameter
+                constructor = fixed ? Constant : Tunable
+                annotation = constructor(
+                    indices[group]; kind, default = parameter.init_parameters,
+                    transform = parameter.transform, prior = parameter.prior,
+                )
+                push!(definitions, Corleone.ParameterBlock(child.name, annotation) => nothing)
+                continue
+            end
             grid = child.lookup.collection
             grid = grid isa AbstractDict ? sort!(collect(keys(grid)); by = time -> grid[time]) : grid
             members = child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)

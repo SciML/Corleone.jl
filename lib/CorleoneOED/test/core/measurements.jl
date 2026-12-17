@@ -160,3 +160,19 @@ end
     @test first(trajectory.u[last(indices)]) == 3.0
     @test only(fisher_information(layer, trajectory)) ≈ 9.0
 end
+
+@testset "Wrapping shooting layers preserves parameter blocks" begin
+    problem = ODEProblem((u, p, t) -> -(p[1] + p[2]) .* u, [1.0], (0.0, 1.0), [0.5, 0.3, 0.2])
+    for fixed in (false, true)
+        annotation = fixed ? Constant([2, 3]; default = [0.3, 0.2]) : Tunable([2, 3]; default = [0.3, 0.2])
+        original = ShootingLayer(problem, Tsit5(), ParameterBlock(:w, annotation) => nothing)
+        oed = OEDLayer(original; params = [1])
+        @test last(oed.shooting.parameter.indices) == [2, 3]
+        ps, st = LuxCore.setup(Random.default_rng(), oed)
+        @test ps.parameter.parameters.w == (fixed ? (;) : (; ps = [0.3, 0.2]))
+    end
+    sys = Corleone.ControlSymbolCache(problem)
+    block = ParameterBlock(:w, Tunable([2, 3]))
+    @test @inferred(CorleoneOED.annotation_indices(sys, block => nothing, :parameter)) == [2, 3]
+    @test @inferred(CorleoneOED.annotation_indices(sys, block => nothing, :variable)) == Int[]
+end
