@@ -50,7 +50,8 @@ end
     saveat = collect(0.0:0.25:1.0)
     trajectory, _ = layer(nothing, ps, merge(st, (; saveat)))
     @test trajectory.t == saveat
-    @test trajectory.u == fill([1.0], length(saveat))
+    @test trajectory.u[1] == [1.0]
+    @test all(u -> all(isnan, u), trajectory.u[2:end])
 end
 
 @testset "DAE state handoff without saved derivative history" begin

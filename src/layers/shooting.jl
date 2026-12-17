@@ -268,20 +268,19 @@ internal_solve_with_du0(prob, alg, u0, p, tspan, du0, save_options) =
 
 # A failed segment (e.g. DAE initialization failure) may save only its initial
 # point; an integrator that exhausted its iterations still saves its last computed
-# step. Fill every expected saved time the failed segment did not reach, repeating
-# that last computed state, so the assembled trajectory keeps the prepared time
-# grid and the optimizer sees a removable infeasibility instead of a compiled
-# expression indexing past the end of a short trajectory.
+# step. Fill every expected saved time the failed segment did not reach with NaN
+# states, so the assembled trajectory keeps the prepared time grid (compiled
+# expressions never index past the end of a short trajectory) while objectives
+# turn nonfinite instead of scoring repeated states as integrated.
 #
 # `expected` lists additional expected saved times (e.g. experiment saveat),
 # which may span multiple segments. The saved time grid must be compatible with the caller's
-# prepared grid; the pad repeats the last computed state verbatim, so only missing
-# times are appended.
+# prepared grid; reached values are kept verbatim, so only missing times are appended.
 function pad_failed_segment!(sol, t0, t1, expected = ())
     if !SciMLBase.successful_retcode(getproperty(sol, :retcode)) && sol.t isa Vector
         for t in pad_missing_times(sol, t1, expected)
             push!(sol.t, t)
-            push!(sol.u, last(sol.u))
+            push!(sol.u, fill!(similar(last(sol.u)), NaN))
         end
     end
     return sol
@@ -296,13 +295,11 @@ end
 
 # Zygote traces `push!` into the solution arrays and rejects array mutation, so
 # gradient handling for the pad cannot be traced through; it needs an explicit
-# rule. The forward pass repeats the last computed state, so a padded state entry
-# is a copy of `sol.u[n]` and a padded time entry is the corresponding argument
-# value. The cotangent formats follow SciMLBase: solution cotangents are
+# rule. Padded state entries are constant NaN, so they carry no cotangent, and a
+# padded time entry is the corresponding argument value. The cotangent formats follow SciMLBase: solution cotangents are
 # `RecursiveArrayTools.DiffEqArray`s or `Tangent`s with `:u`/`:t` fields. The
 # unknown-format fallback zeroes the failure point's contribution, keeping AD
-# working (the pad itself carries no derivative information; repeating an already
-# computed state is the only choice available).
+# working.
 function ChainRulesCore.rrule(::typeof(pad_failed_segment!), sol, t0, t1, expected)
     n_pre = sol.t isa Vector ? length(sol.t) : 0
     padded = pad_failed_segment!(sol, t0, t1, expected)
@@ -329,9 +326,9 @@ function ChainRulesCore.rrule(::typeof(pad_failed_segment!), sol, t0, t1, expect
         else
             return ChainRulesCore.NoTangent(), ChainRulesCore.ZeroTangent(), ChainRulesCore.ZeroTangent(), ChainRulesCore.ZeroTangent(), ChainRulesCore.ZeroTangent()
         end
-        # State cotangents of the pad repeats accumulate into the repeated source
-        # state; time cotangents of the pad repeats belong to the padded-in
-        # argument times (t1 last), while the original time cotangents pass on.
+        # Padded states are constants, so their cotangents are dropped; time
+        # cotangents of the pad belong to the padded-in argument times (t1 last),
+        # while the original time cotangents pass on.
         n = length(sol.t) - n_pushed
         t1_cot = ChainRulesCore.ZeroTangent()
         t_cot = Δt
@@ -342,9 +339,6 @@ function ChainRulesCore.rrule(::typeof(pad_failed_segment!), sol, t0, t1, expect
         u_cot = Δu
         if !(Δu isa AbstractZero)
             u_cot = collect(Δu[i] for i in 1:n)
-            for i in (n + 1):(n + n_pushed)
-                u_cot[n] = u_cot[n] + Δu[i]
-            end
         end
         return ChainRulesCore.NoTangent(), rebuild(u_cot, t_cot), ChainRulesCore.ZeroTangent(), t1_cot, ChainRulesCore.ZeroTangent()
     end
