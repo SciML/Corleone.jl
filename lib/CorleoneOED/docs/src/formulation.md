@@ -144,6 +144,7 @@ All criteria are minimized. Their exact definitions are:
 | `FisherACriterion()` | ``-\operatorname{tr}(F)`` |
 | `FisherDCriterion()` | ``-\det(F)`` |
 | `FisherECriterion()` | ``-\lambda_{\min}(F)`` |
+| `LogDetCriterion()` | ``-\log\det(F)`` |
 
 ```jldoctest criteria
 julia> using CorleoneOED, LinearAlgebra
@@ -155,9 +156,12 @@ julia> (ACriterion()(F), DCriterion()(F), ECriterion()(F))
 
 julia> (FisherACriterion()(F), FisherDCriterion()(F), FisherECriterion()(F))
 (-6.0, -8.0, -2.0)
+
+julia> LogDetCriterion()(F)
+-2.0794415416798357
 ```
 
-These are not log-determinant or dimension-normalized criteria. Matrix inputs are
+Apart from `LogDetCriterion`, these are not log-determinant or dimension-normalized criteria. Matrix inputs are
 wrapped in `Symmetric`; supply symmetric information. No diagonal regularization
 or positive-definiteness check is added by the criteria themselves.
 

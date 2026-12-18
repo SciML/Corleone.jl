@@ -59,6 +59,17 @@ smallest eigenvalues can make the objective nondifferentiable.
 """
 struct FisherECriterion <: AbstractCriterion end
 
+"""
+$(TYPEDEF)
+Minimizes ``-\\log\\det(F)`` for a symmetric Fisher information matrix with
+positive determinant. This is the logarithmic D-optimality form; it is a strictly
+monotone transformation of [`DCriterion`](@ref) with the same minimizers and
+more favorable numerical scaling in higher dimensions. Unlike
+[`FisherDCriterion`](@ref), it is scale-equivariant under parameter
+reparameterization only up to additive constants.
+"""
+struct LogDetCriterion <: AbstractCriterion end
+
 function (crit::AbstractCriterion)(layer::DesignLayer, x, ps, st::NamedTuple)
     F, st = fisher_information(layer, x, ps, st)
     return crit(F), st
@@ -90,4 +101,8 @@ end
 
 function (crit::FisherECriterion)(F::Symmetric)
     return -minimum(eigvals(F))
+end
+
+function (crit::LogDetCriterion)(F::Symmetric)
+    return -log(det(F))
 end
