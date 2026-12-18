@@ -115,9 +115,9 @@ prob = DAEProblem(
 # ## Single shooting with `DFBDF`
 
 # The heating power is piecewise constant on 40 intervals. `DFBDF` is the variable
-# order BDF method for implicit DAEs in OrdinaryDiffEq. Its objective values are noisy
+# order BDF method for implicit DAEs in [OrdinaryDiffEq](https://docs.sciml.ai/OrdinaryDiffEq/stable/). Its objective values are noisy
 # at the level of the solver tolerance (about 20 times it, see the note at the end), so
-# we solve with `abstol = reltol = 1e-8` and ask Ipopt for a tolerance of `1e-6`.
+# we solve with `abstol = reltol = 1e-8` and ask [Ipopt](https://github.com/jump-dev/Ipopt.jl) for a tolerance of `1e-6`.
 control_grid = collect(range(0.0, t_final; length = 41))[2:(end - 1)]
 control = Tunable(
     1; kind = Val(:parameter), default = 0.0,
