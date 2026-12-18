@@ -74,10 +74,12 @@ function ChainRulesCore.rrule(::typeof(_observation_jacobian), h, x, pp, G, basi
         Δ = ChainRulesCore.unthunk(ΔJ)
         Δ isa AbstractZero && return ntuple(_ -> NoTangent(), 9)
         v0 = vcat(vec(x), vec(pp), vec(G))
-        scalar(v) = dot(Δ, _observation_jacobian(
-            h, view(v, 1:nx), view(v, (nx + 1):(nx + np_)),
-            reshape(view(v, (nx + np_ + 1):length(v)), size(G)), basis, params, t, chunk
-        ))
+        scalar(v) = dot(
+            Δ, _observation_jacobian(
+                h, view(v, 1:nx), view(v, (nx + 1):(nx + np_)),
+                reshape(view(v, (nx + np_ + 1):length(v)), size(G)), basis, params, t, chunk
+            )
+        )
         g = ForwardDiff.gradient(scalar, v0)
         return (
             NoTangent(), NoTangent(), g[1:nx], g[(nx + 1):(nx + np_)],
