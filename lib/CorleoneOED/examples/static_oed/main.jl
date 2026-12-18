@@ -7,7 +7,7 @@
 # generate_cover: false
 # ---
 
-# Not every model is a differential equation. Enzyme kinetics, dose–response curves,
+# Not every model is a differential equation. Enzymatic kinetics, dose–response curves,
 # and calibration models map an experimental input to a prediction directly:
 # ``y = f(x, p)``. This tutorial designs experiments for the Michaelis–Menten
 # model
@@ -108,6 +108,6 @@ size(LuxCore.initialparameters(Xoshiro(1), multivariate_layer).design)
 
 # ## Gradients
 #
-# The design objective is differentiable by ForwardDiff and Zygote. Zygote
+# The design objective is differentiable by [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) and [Zygote](https://fluxml.ai/Zygote.jl/stable/). Zygote
 # differentiates through the Jacobian computation by a dedicated reverse rule
 # (one extra forward sweep over the input per candidate), so both backends agree.
