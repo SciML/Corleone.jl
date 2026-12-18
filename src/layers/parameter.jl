@@ -93,8 +93,10 @@ $(SIGNATURES)
 Construct parameter layers from `annotation => timegrid` definitions and
 [`ParameterBlock`](@ref)s. Unspecified parameters receive one tunable value initialized
 from the problem. `Constant` annotations and entries selected by `fixed` store values
-in Lux state; `fixed` holds a block when it selects all of the block's entries. `sys`
-supplies symbols, defaults, and annotation bounds.
+in Lux state; `fixed` holds a block when it selects all of the block's entries. Two or
+more `fixed` parameters without a definition are held as one block named after the
+first of them, so layers do not grow with the number of fixed parameters (for example
+the weights of a network). `sys` supplies symbols, defaults, and annotation bounds.
 """
 function Parameter(
         prob::SciMLBase.AbstractSciMLProblem,
@@ -103,7 +105,7 @@ function Parameter(
         fixed = [],
         sys = get_symbolic_container(prob),
     )
-    blocks = filter(!isnothing, map(block_definition, collect(Any, raw_definitions)))
+    blocks = Any[block for block in map(block_definition, collect(Any, raw_definitions)) if !isnothing(block)]
     raw_definitions = filter(definition -> isnothing(block_definition(definition)), collect(Any, raw_definitions))
     definitions = reduce(
         vcat, map(raw_definitions) do definition
@@ -112,6 +114,8 @@ function Parameter(
     )
     vals, repack, _ = SciMLStructures.canonicalize(SciMLStructures.Tunable(), prob.p)
     fixed_indices = map(k -> k isa Integer ? k : SymbolicIndexingInterface.parameter_index(sys, k), fixed)
+    automatic = automatic_fixed_block(sys, definitions, blocks, fixed_indices)
+    isnothing(automatic) || push!(blocks, automatic)
     block_entries = map(blocks) do block
         entry = resolve_parameter_block(sys, block, vals)
         selected = count(in(fixed_indices), entry.indices)
@@ -151,6 +155,17 @@ function Parameter(
     return Parameter(name, repack, NamedTuple(parameters), Tuple(map(group_indices, groups)))
 end
 
+
+# Fixed parameters without a definition or block of their own share one block.
+function automatic_fixed_block(sys, definitions, blocks, fixed_indices)
+    defined = Set{Int}(get_index(first(definition)) for definition in definitions)
+    foreach(block -> union!(defined, block_indices(sys, block)), blocks)
+    free = sort!(collect(Int, setdiff(fixed_indices, defined)))
+    length(free) < 2 && return nothing
+    symbols = SymbolicIndexingInterface.parameter_symbols(sys)
+    name = Symbol(only(filter(s -> SymbolicIndexingInterface.parameter_index(sys, s) == first(free), symbols)))
+    return ParameterBlock(name, Constant(free))
+end
 
 function get_timestops(pc::Parameter, ps, st, ::Type{T} = Float64) where {T}
     tstops = reduce(
