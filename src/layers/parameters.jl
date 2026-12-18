@@ -84,7 +84,7 @@ end
 
 is_block_layer(x) = x isa VectorParameter || (x isa FixedLayer && x.layer isa VectorParameter)
 is_block_type(type) =
-    type <: VectorParameter || (type <: FixedLayer && fieldtype(type, :layer) <: VectorParameter) || is_passthrough_block(type)
+    type <: VectorParameter || (type <: FixedLayer && fieldtype(type, :layer) <: VectorParameter) || type <: PassThroughBlock
 
 # Resolve the lookup once, then sample scalar buffers using the same index.
 apply_scalar_collections(layer::LuxCore.AbstractLuxLayer, index, ps, st) = LuxCore.apply(layer, index, ps, st)

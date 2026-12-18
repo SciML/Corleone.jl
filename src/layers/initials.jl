@@ -20,11 +20,11 @@ PassThrough(name) = PassThrough(name, nothing)
 (layer::PassThrough)((incoming, t)::Tuple, ps, st) = incoming, st
 get_timestops(::PassThrough, ps, st, ::Type{T}) where {T} = T[]
 
-# Block pass-throughs are recognized from the type so generated code can treat
-# them as one vector piece instead of one scalar per variable.
-is_passthrough_block(::Type) = false
-is_passthrough_block(::Type{<:PassThrough{<:Any, <:Integer}}) = true
-is_passthrough_block(x) = is_passthrough_block(typeof(x))
+# Block pass-throughs are treated as one vector piece instead of one scalar per
+# variable. Generated code only sees types and tests `type <: PassThroughBlock`.
+const PassThroughBlock = PassThrough{<:Any, <:Integer}
+is_passthrough_block(::PassThroughBlock) = true
+is_passthrough_block(_) = false
 
 """
 $(TYPEDEF)
@@ -273,7 +273,7 @@ end
         push!(outs, gensym(:out))
         push!(sts, gensym(:st))
         type = fieldtype(ics, i)
-        grouped = is_passthrough_block(type) || length(child_scalar_expressions(type, :out)) > 1
+        grouped = type <: PassThroughBlock || length(child_scalar_expressions(type, :out)) > 1
         incoming = grouped ? :(view(vals, indices[$i])) : :(vals[only(indices[$i])])
         push!(exprs, :(($(last(outs)), $(last(sts))) = ics.$n(($incoming, t), ps.$n, st.$n)))
     end
