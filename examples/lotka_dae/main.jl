@@ -176,9 +176,9 @@ dae_layer = ShootingLayer(
 
 # The layer has the same parameters as before, so the optimized values from the
 # mass-matrix solve can be evaluated directly. Both forms agree on the cost, and
-# the ForwardDiff gradients of the terminal cost agree as well. The reverse-mode
+# the [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/stable/) gradients of the terminal cost agree as well. The reverse-mode
 # `Zygote` gradient also works for the DAE form (with ForwardDiff loaded, or with
-# SciMLSensitivity loaded for other parameter types).
+# [SciMLSensitivity](https://docs.sciml.ai/SciMLSensitivity/stable/) loaded for other parameter types).
 _, dae_state = LuxCore.setup(Random.default_rng(), dae_layer)
 function terminal_cost(layer, state, q)
     trajectory, _ = layer(nothing, reconstruct(q), state)
