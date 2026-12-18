@@ -62,6 +62,9 @@ else
             @safetestset "Initial-condition differentiation" begin
                 include("core/initial_conditions_ad.jl")
             end
+            @safetestset "Pass-through blocks" begin
+                include("core/passthrough_blocks.jl")
+            end
             @safetestset "Optimization contracts" begin
                 include("core/optimization_contracts.jl")
             end

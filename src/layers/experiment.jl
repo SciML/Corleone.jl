@@ -27,9 +27,11 @@ function experiment_entries(layer, sys, variable)
             continue
         end
         if child isa PassThrough
-            index = only(indices)
-            sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
-            push!(entries, (; index, sym, name = child.name, grid = nothing, parameter = nothing, fixed = false))
+            for index in indices
+                sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
+                name = is_passthrough_block(child) ? Symbol(sym) : child.name
+                push!(entries, (; index, sym, name, grid = nothing, parameter = nothing, fixed = false))
+            end
             continue
         end
         collections = child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)
@@ -46,12 +48,12 @@ function experiment_entries(layer, sys, variable)
 end
 
 function experiment_collection(template, entries, constructor; separate)
-    groups = group_scalar_collections(entries; separate)
+    groups = group_scalar_collections(entries; separate, merge_passthrough = constructor === InitialCondition)
     children = NamedTuple(
         Tuple(
             map(groups) do group
                 entry = first(group)
-                isnothing(entry.parameter) && return entry.name => PassThrough(entry.name)
+                isnothing(entry.parameter) && return entry.name => passthrough_layer(group)
                 shared_grid_layer(constructor, group, LookUp(deepcopy(entry.grid), nothing))
             end
         )
