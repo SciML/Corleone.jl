@@ -167,23 +167,23 @@ fit = solve(optimization, LBFGSB(); maxiters = 1000)
     nll_start = negative_log_likelihood(start),
     nll_published = negative_log_likelihood(q),
     nll_fit = negative_log_likelihood(fit.u),
-)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, nll_start = 261020.04704707713, nll_published = -53.053611254901085, nll_fit = -53.26748418364926)</code></pre><p>The fit slightly improves on the published likelihood.</p><pre><code class="language-julia hljs">estimate = ParameterEstimate(model, fit.u)</code></pre><pre><code class="nohighlight hljs">ParameterEstimate (RSS = 760.7, dof = 129)
+)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, nll_start = 261020.0470470771, nll_published = -53.053611254901085, nll_fit = -53.26815719773006)</code></pre><p>The fit slightly improves on the published likelihood.</p><pre><code class="language-julia hljs">estimate = ParameterEstimate(model, fit.u)</code></pre><pre><code class="nohighlight hljs">ParameterEstimate (RSS = 760.7, dof = 129)
   index  value  std. error  95.0% interval
-  1  1.1839e9  1.16e11  [2.7495000000000002e-75, 5.0981999999999997e92]
-  2  0.0036377  0.00155  [0.0015758, 0.0083977]
-  3  0.0017384  0.0205  [1.6797e-13, 1.7991e7]
-  4  3.1766e-5  0.00315  [1.0298000000000002e-89, 9.7989e79]
-  5  0.4079  1.12  [0.0019073, 87.232]
-  6  0.030451  0.16  [1.0096e-6, 918.46]
-  7  3.3378e-6  4.39e-7  [2.5792e-6, 4.3197e-6]
-  8  0.00038361  8.06e-5  [0.00025409, 0.00057916]
-  9  0.011667  0.00343  [0.0065569, 0.020761]
-  10  0.00094806  0.000121  [0.00073796, 0.001218]
-  11  0.028697  0.144  [1.5648e-6, 526.29]
-  12  0.001529  0.000187  [0.0012024, 0.0019444]
-  13  41.34  4.07  [34.092, 50.13]
-  14  1.8008e-9  1.78e-7  [1.2321999999999999e-93, 2.6318e75]
-  15  76932.0  11800.0  [56911.0, 104000.0]</code></pre><div class="admonition is-info" id="Wide-confidence-intervals-are-informative-faf83f2956157783"><header class="admonition-header">Wide confidence intervals are informative<a class="admonition-anchor" href="#Wide-confidence-intervals-are-informative-faf83f2956157783" title="Permalink"></a></header><div class="admonition-body"><p>Several coordinates, such as the EGFR total and the pEGFR gain, have confidence intervals spanning orders of magnitude. Their fitted values can differ from the published ones without changing the predictions.</p></div></div><h2 id="Fitted-responses"><a class="docs-heading-anchor" href="#Fitted-responses">Fitted responses</a><a id="Fitted-responses-1"></a><a class="docs-heading-anchor-permalink" href="#Fitted-responses" title="Permalink"></a></h2><p>The fitted trajectories hold the parameter values each dose used. Re-solve with them on a fine grid to draw smooth responses next to the data.</p><pre><code class="language-julia hljs">fitted_ps = reconstruct(fit.u)
+  1  1.6591e9  2.27e11  [7.165400000000001e-108, 3.8417e125]
+  2  0.0036171  0.00151  [0.0015945, 0.0082052]
+  3  0.0015664  0.0197  [3.0252e-14, 8.1106e7]
+  4  2.2619e-5  0.00311  [1.6512e-122, 3.0985000000000003e112]
+  5  0.40906  1.13  [0.0018602, 89.953]
+  6  0.030468  0.168  [6.2838e-7, 1477.3]
+  7  3.3411e-6  4.39e-7  [2.5818e-6, 4.3236e-6]
+  8  0.00038344  8.05e-5  [0.00025411, 0.0005786]
+  9  0.011643  0.00342  [0.0065464, 0.020709]
+  10  0.00094763  0.000121  [0.00073766, 0.0012174]
+  11  0.028766  0.151  [9.8496e-7, 840.15]
+  12  0.0015342  0.000187  [0.0012078, 0.0019489]
+  13  41.314  4.08  [34.052, 50.125]
+  14  1.2858e-9  1.77e-7  [1.8152e-126, 9.1076e107]
+  15  76815.0  11800.0  [56906.0, 103690.0]</code></pre><div class="admonition is-info" id="Wide-confidence-intervals-are-informative-faf83f2956157783"><header class="admonition-header">Wide confidence intervals are informative<a class="admonition-anchor" href="#Wide-confidence-intervals-are-informative-faf83f2956157783" title="Permalink"></a></header><div class="admonition-body"><p>Several coordinates, such as the EGFR total and the pEGFR gain, have confidence intervals spanning orders of magnitude. Their fitted values can differ from the published ones without changing the predictions.</p></div></div><h2 id="Fitted-responses"><a class="docs-heading-anchor" href="#Fitted-responses">Fitted responses</a><a id="Fitted-responses-1"></a><a class="docs-heading-anchor-permalink" href="#Fitted-responses" title="Permalink"></a></h2><p>The fitted trajectories hold the parameter values each dose used. Re-solve with them on a fine grid to draw smooth responses next to the data.</p><pre><code class="language-julia hljs">fitted_ps = reconstruct(fit.u)
 trajectories, _ = shooting(experiments, fitted_ps.shooting, model.st)
 fine = [0.0:0.5:10.0; 15.0:5.0:3600.0]
 responses = map(trajectories) do trajectory
@@ -258,12 +258,13 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 128 × AMD EPYC 9354 32-Core Processor
+  CPU: 112 × AMD EPYC 7663 56-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
+  JULIA_CPU_TARGET = x86-64-v3
   JULIA_CPU_THREADS = 4
   JULIA_NUM_PRECOMPILE_TASKS = 4
   JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
@@ -750,4 +751,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_ude_growth/">« Neural reaction term with priors</a><a class="docs-footer-nextpage" href="../the_lotka_volterra_optimal_experimental_design_problem/">Lotka–Volterra experimental design »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_ude_growth/">« Neural reaction term with priors</a><a class="docs-footer-nextpage" href="../the_lotka_volterra_optimal_experimental_design_problem/">Lotka–Volterra experimental design »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 01:05">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

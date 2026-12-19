@@ -58,7 +58,7 @@ v = Vector(optimized_parameters.parameter.parameters.p₂.parameter.ps)
     minimal_time = T,
     terminal_state = round.(last(optsol.u); digits = 6),
     active_intervals = &quot;$(count(&gt;(0.01), v)) / $(length(v))&quot;,
-)</code></pre><pre><code class="nohighlight hljs">(minimal_time = 4.315716606127463, terminal_state = [1.0, 1.0, 4.315717], active_intervals = &quot;16 / 40&quot;)</code></pre><h2 id="Plotting-in-Physical-Time"><a class="docs-heading-anchor" href="#Plotting-in-Physical-Time">Plotting in Physical Time</a><a id="Plotting-in-Physical-Time-1"></a><a class="docs-heading-anchor-permalink" href="#Plotting-in-Physical-Time" title="Permalink"></a></h2><p>Map the normalized time back to physical time and resample the control on the dense trajectory time for a stair plot.</p><pre><code class="language-julia hljs">t_dense = T .* optsol.t
+)</code></pre><pre><code class="nohighlight hljs">(minimal_time = 4.315716606127466, terminal_state = [1.0, 1.0, 4.315717], active_intervals = &quot;16 / 40&quot;)</code></pre><h2 id="Plotting-in-Physical-Time"><a class="docs-heading-anchor" href="#Plotting-in-Physical-Time">Plotting in Physical Time</a><a id="Plotting-in-Physical-Time-1"></a><a class="docs-heading-anchor-permalink" href="#Plotting-in-Physical-Time" title="Permalink"></a></h2><p>Map the normalized time back to physical time and resample the control on the dense trajectory time for a stair plot.</p><pre><code class="language-julia hljs">t_dense = T .* optsol.t
 v_full = v[clamp.(searchsortedlast.(Ref(cgrid), optsol.t), 1, length(v))]
 
 function plot_min_time(t_dense, u, v_full)
@@ -127,12 +127,13 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 128 × AMD EPYC 9354 32-Core Processor
+  CPU: 112 × AMD EPYC 7663 56-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
+  JULIA_CPU_TARGET = x86-64-v3
   JULIA_CPU_THREADS = 4
   JULIA_NUM_PRECOMPILE_TASKS = 4
   JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
@@ -619,4 +620,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../lotka_volterra_path_constraints/">« Path and terminal constraints</a><a class="docs-footer-nextpage" href="../lotka_volterra_fishing_dae/">Fishing as an index-1 DAE »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../lotka_volterra_path_constraints/">« Path and terminal constraints</a><a class="docs-footer-nextpage" href="../lotka_volterra_fishing_dae/">Fishing as an index-1 DAE »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 01:05">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

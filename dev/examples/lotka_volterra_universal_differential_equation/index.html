@@ -65,7 +65,7 @@ fit = solve(optprob, OptimizationLBFGSB.LBFGSB(); maxiters = 1_000);</code></pre
 fitted_parameters = reconstruct(fit.u)
 fitted, _ = layer(nothing, fitted_parameters, optprob.p)
 final_loss = population_loss(fitted)
-(; retcode = fit.retcode, initial_loss, final_loss)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, initial_loss = 139.9162738319526, final_loss = 0.0025968719162545516)</code></pre><h2 id="Compare-observations-and-fit"><a class="docs-heading-anchor" href="#Compare-observations-and-fit">Compare observations and fit</a><a id="Compare-observations-and-fit-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-observations-and-fit" title="Permalink"></a></h2><p><code>trajectoryplot</code> draws the trained UDE states (<code>u₁</code>: prey, <code>u₂</code>: predator). Overlay the synthetic observations on its population axis, matching state colors.</p><pre><code class="language-julia hljs">figure = trajectoryplot(fitted; show_legend = false, state_string = &quot;Population&quot;)
+(; retcode = fit.retcode, initial_loss, final_loss)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, initial_loss = 139.9162738319526, final_loss = 0.002696666126660393)</code></pre><h2 id="Compare-observations-and-fit"><a class="docs-heading-anchor" href="#Compare-observations-and-fit">Compare observations and fit</a><a id="Compare-observations-and-fit-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-observations-and-fit" title="Permalink"></a></h2><p><code>trajectoryplot</code> draws the trained UDE states (<code>u₁</code>: prey, <code>u₂</code>: predator). Overlay the synthetic observations on its population axis, matching state colors.</p><pre><code class="language-julia hljs">figure = trajectoryplot(fitted; show_legend = false, state_string = &quot;Population&quot;)
 axis = content(figure[1, 1][1, 1])
 for (i, label) in ((1, &quot;Prey&quot;), (2, &quot;Predator&quot;))
     scatter!(
@@ -123,12 +123,13 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 128 × AMD EPYC 9354 32-Core Processor
+  CPU: 112 × AMD EPYC 7663 56-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
+  JULIA_CPU_TARGET = x86-64-v3
   JULIA_CPU_THREADS = 4
   JULIA_NUM_PRECOMPILE_TASKS = 4
   JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
@@ -615,4 +616,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_rober_dae/">« Robertson DAE parameter estimation</a><a class="docs-footer-nextpage" href="../inverse_ude_growth/">Neural reaction term with priors »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_rober_dae/">« Robertson DAE parameter estimation</a><a class="docs-footer-nextpage" href="../inverse_ude_growth/">Neural reaction term with priors »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 01:05">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

@@ -35,13 +35,13 @@ result = profile_likelihood(
 )
 log_interval = only(result.endpoints)
 interval = map(exp, log_interval)
-println(&quot;Profile interval for a: &quot;, interval)</code></pre><pre><code class="nohighlight hljs">Profile interval for a: (left = 0.6133278462355874, right = 0.7975983822548492)
+println(&quot;Profile interval for a: &quot;, interval)</code></pre><pre><code class="nohighlight hljs">Profile interval for a: (left = 0.6133278462355897, right = 0.7975983822548497)
 </code></pre><h2 id="Include-controls-explicitly"><a class="docs-heading-anchor" href="#Include-controls-explicitly">Include controls explicitly</a><a id="Include-controls-explicitly-1"></a><a class="docs-heading-anchor-permalink" href="#Include-controls-explicitly" title="Permalink"></a></h2><p>Controls remain free nuisance parameters in the rate profile. To also profile the control, opt in with <code>include_controls = true</code>, or choose it alone with <code>idxs = 2</code>. Vector bounds follow the order of <code>idxs</code>: the rate uses log coordinates, while the untransformed control uses its value.</p><pre><code class="language-julia hljs">with_controls = profile_likelihood(
     problem, estimate, method; include_controls = true,
     profile_lower = [log(0.2), -0.5], profile_upper = [log(1.5), 1.0], maxiters = 200
 )
 control_interval = with_controls.endpoints[2]
-println(&quot;Profile interval for b: &quot;, (left = control_interval.left, right = control_interval.right))</code></pre><pre><code class="nohighlight hljs">Profile interval for b: (left = 0.2235730851826351, right = 0.3694926512200836)
+println(&quot;Profile interval for b: &quot;, (left = control_interval.left, right = control_interval.right))</code></pre><pre><code class="nohighlight hljs">Profile interval for b: (left = 0.22357308518263688, right = 0.3694926512200816)
 </code></pre><h2 id="Compare-the-profile-and-local-uncertainty"><a class="docs-heading-anchor" href="#Compare-the-profile-and-local-uncertainty">Compare the profile and local uncertainty</a><a id="Compare-the-profile-and-local-uncertainty-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-the-profile-and-local-uncertainty" title="Permalink"></a></h2><p>Plot the likelihood-ratio statistic in natural rate coordinates. The dashed vertical lines show the asymptotic interval from <code>ParameterEstimate</code>.</p><pre><code class="language-julia hljs">curve = only(result.curves)
 figure = Figure(; size = (900, 360))
 data_axis = CairoMakie.Axis(figure[1, 1]; xlabel = &quot;Time&quot;, ylabel = &quot;Observed state&quot;)
@@ -104,12 +104,13 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 128 × AMD EPYC 9354 32-Core Processor
+  CPU: 112 × AMD EPYC 7663 56-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
+  JULIA_CPU_TARGET = x86-64-v3
   JULIA_CPU_THREADS = 4
   JULIA_NUM_PRECOMPILE_TASKS = 4
   JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
@@ -596,4 +597,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_petab_boehm/">« Published PEtab measurements</a><a class="docs-footer-nextpage" href="../inverse_lotka_multiexperiment/">Joint Lotka–Volterra experiments »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_petab_boehm/">« Published PEtab measurements</a><a class="docs-footer-nextpage" href="../inverse_lotka_multiexperiment/">Joint Lotka–Volterra experiments »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 01:05">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

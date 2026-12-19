@@ -36,7 +36,7 @@ estimate_free, _ = fit_experiment(free)
     fitted_rates = estimate.x,
     designed_input_std_errors = estimate.std_errors,
     zero_input_std_errors = estimate_free.std_errors,
-)</code></pre><pre><code class="nohighlight hljs">(fitted_rates = [0.9973206515973642, 1.0022575746000484], designed_input_std_errors = [0.004056633766490484, 0.0027892010998944784], zero_input_std_errors = [0.0036743644532054674, 0.0038868002580990635])</code></pre><div class="admonition is-info" id="Comparing-uncertainties-2b16678f4db8772d"><header class="admonition-header">Comparing uncertainties<a class="admonition-anchor" href="#Comparing-uncertainties-2b16678f4db8772d" title="Permalink"></a></header><div class="admonition-body"><p>The OED objective optimizes the <em>joint</em> information at the nominal rates. Individual standard errors therefore depend on the resulting design and need not all shrink.</p></div></div><pre><code class="language-julia hljs">figure = Figure()
+)</code></pre><pre><code class="nohighlight hljs">(fitted_rates = [0.9973206515973472, 1.0022575746000386], designed_input_std_errors = [0.004056633766490352, 0.0027892010998944844], zero_input_std_errors = [0.003674364453205694, 0.0038868002580990943])</code></pre><div class="admonition is-info" id="Comparing-uncertainties-2b16678f4db8772d"><header class="admonition-header">Comparing uncertainties<a class="admonition-anchor" href="#Comparing-uncertainties-2b16678f4db8772d" title="Permalink"></a></header><div class="admonition-body"><p>The OED objective optimizes the <em>joint</em> information at the nominal rates. Individual standard errors therefore depend on the resulting design and need not all shrink.</p></div></div><pre><code class="language-julia hljs">figure = Figure()
 axis = CairoMakie.Axis(figure[1, 1]; xlabel = &quot;Time&quot;, ylabel = &quot;Population&quot;)
 for (i, observation) in enumerate(data_control.observations)
     lines!(axis, trajectory.t, getindex.(trajectory.u, i); label = &quot;Fitted species $i&quot;)
@@ -91,12 +91,13 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 128 × AMD EPYC 9354 32-Core Processor
+  CPU: 112 × AMD EPYC 7663 56-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
+  JULIA_CPU_TARGET = x86-64-v3
   JULIA_CPU_THREADS = 4
   JULIA_NUM_PRECOMPILE_TASKS = 4
   JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
@@ -583,4 +584,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_experiment_layers/">« Experiment-local annotations</a><a class="docs-footer-nextpage" href="../inverse_multiple_shooting/">Multiple-shooting parameter estimation »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_experiment_layers/">« Experiment-local annotations</a><a class="docs-footer-nextpage" href="../inverse_multiple_shooting/">Multiple-shooting parameter estimation »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 01:05">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
