@@ -1,0 +1,10 @@
+built = "2026-12-19T00:50:55.384"
+commit = "809cfc2c4135e1f0c49e48b42bd2850dfe9ba070"
+julia = "1.13.5"
+key = "cf7289832934022b4bdfbe946fa50e98b92d6a3d2f7246798f337971b8c1be9d"
+source_key = "2b8888bd8cc2528786607ececab6acc7432dc82c646b986af274bc179e0fd684"
+version = 1
+
+[files]
+"modelingtoolkit.jl" = "097afd23456c5a69d8b03a2a61958362f23ab70313507c184820cb5150f55b07"
+"modelingtoolkit.md" = "f000c5f7cda530523cd3e1dcabafc58a836d95c7fc240ddbfcf83aa1f836251b"

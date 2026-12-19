@@ -1,0 +1,12 @@
+built = "2026-12-19T00:14:36.059"
+commit = "809cfc2c4135e1f0c49e48b42bd2850dfe9ba070"
+julia = "1.13.5"
+key = "4bf0d5ca9940011f4e9c1218fa87e4087cfeeab14d63401da4813408c39b580d"
+source_key = "a05122a7f770322ba8f28a73260013aa33f165388fe4aa25f28f5030d51a936b"
+version = 1
+
+[files]
+"the_linear_quadratic_regulator-figure-1.png" = "a7f443d5264e26db15e2b8499f06a81a4c05dfd99bdaec476de70251ebfa5c14"
+"the_linear_quadratic_regulator-figure-2.png" = "b08ab48025ad82dccb4036505a152c55d78882079a998480f9a423f4675651a1"
+"the_linear_quadratic_regulator.jl" = "420bd7a347d72faf2599f0911395b39bb1a421e325f2c7301b1d2184f0e9d3e0"
+"the_linear_quadratic_regulator.md" = "15a88734ab1c4e61f6a936a71bf7ba452786e7277c961066a025cc7e22866dd1"

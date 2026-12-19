@@ -1,0 +1,11 @@
+built = "2026-12-19T00:49:50.024"
+commit = "809cfc2c4135e1f0c49e48b42bd2850dfe9ba070"
+julia = "1.13.5"
+key = "c5007a4eecdadfbf5cd32a7c65afe45c080511e3e76688a355c23305d297581b"
+source_key = "c2986ce6a207068c46af213b281f08d2584a41eac83134044167091f914928c4"
+version = 1
+
+[files]
+"static_oed_problem-figure-1.png" = "77ac24c2682feb3c3e561a9e63b2e05bf0ae4094d3a1ff82b5768e8976f257d3"
+"static_oed_problem.jl" = "e63e88fdcfa96a5313cf56e224110626e73d3f3c96d453694ec36375be563304"
+"static_oed_problem.md" = "82044f8a5b74a43b311bbef05fc6fef183c16d1ae4c6b9fa7054182168288ad8"

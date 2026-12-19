@@ -1,0 +1,11 @@
+built = "2026-12-19T00:25:10.932"
+commit = "809cfc2c4135e1f0c49e48b42bd2850dfe9ba070"
+julia = "1.13.5"
+key = "c6fbca843bca561c9a9d9008b2842c935809b5070e6c9429225808ccfc908bee"
+source_key = "758275e3aab39e9615cd43415bd86f9b7642395f29382196a60401cc28a91144"
+version = 1
+
+[files]
+"batch_reactor_dae-figure-1.png" = "fa6167bcded2e2809ae0474fb2f7834aee28daec40509bcd6a59d9164acda7a8"
+"batch_reactor_dae.jl" = "37fa4534e106b157681daee4db3af47210fcb7bc9a58c35d3c9af5c2a4ca8e2b"
+"batch_reactor_dae.md" = "b0a9a516d65a02009bcc3543821bb59f634e5311efd0c3922a51b9d09391739f"
