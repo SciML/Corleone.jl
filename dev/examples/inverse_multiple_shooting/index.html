@@ -5,7 +5,7 @@ include(joinpath(pkgdir(CorleoneInverse), &quot;examples&quot;, &quot;lotka_oed_
 
 rng = StableRNG(7)
 design = fishing_design(rng)
-data = fishing_observations(design, design.controls, rng)</code></pre><pre><code class="nohighlight hljs">Experiment{}((Observation{}(1, [1.0, 2.0, 3.0, 4.0, 5.0, 11.0], [0.5100793925802597, 1.1210819860148789, 2.096443790817715, 1.9669110254639008, 0.5626695622929665, 3.9613502395424187], 0.02), Observation{}(2, [3.0, 4.0, 5.0, 6.0, 10.0, 11.0], [0.4972427216844776, 1.8959226239607307, 2.162726556336178, 0.9054693427731584, 0.07939930442526204, 0.7511475961820903], 0.02)), nothing, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 10.0, 11.0])</code></pre><h2 id="A-single-shooting-fit-as-a-starting-point"><a class="docs-heading-anchor" href="#A-single-shooting-fit-as-a-starting-point">A single-shooting fit as a starting point</a><a id="A-single-shooting-fit-as-a-starting-point-1"></a><a class="docs-heading-anchor-permalink" href="#A-single-shooting-fit-as-a-starting-point" title="Permalink"></a></h2><p>The rates <code>β, δ</code> are tunable within moderate bounds; the control schedule and the catch coefficients are <code>Constant</code>.</p><pre><code class="language-julia hljs">parameters = (
+data = fishing_observations(design, design.controls, rng)</code></pre><pre><code class="nohighlight hljs">Experiment{}((Observation{}(1, [1.0, 2.0, 3.0, 4.0, 5.0, 11.0], [0.5100793925802597, 1.1210819860148789, 2.096443790817715, 1.966911025463901, 0.5626695622929667, 3.961350239542418], 0.02), Observation{}(2, [3.0, 4.0, 5.0, 6.0, 10.0, 11.0], [0.4972427216844776, 1.89592262396073, 2.162726556336178, 0.9054693427731582, 0.07939930442526295, 0.7511475961821027], 0.02)), nothing, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 10.0, 11.0])</code></pre><h2 id="A-single-shooting-fit-as-a-starting-point"><a class="docs-heading-anchor" href="#A-single-shooting-fit-as-a-starting-point">A single-shooting fit as a starting point</a><a id="A-single-shooting-fit-as-a-starting-point-1"></a><a class="docs-heading-anchor-permalink" href="#A-single-shooting-fit-as-a-starting-point" title="Permalink"></a></h2><p>The rates <code>β, δ</code> are tunable within moderate bounds; the control schedule and the catch coefficients are <code>Constant</code>.</p><pre><code class="language-julia hljs">parameters = (
     Tunable(2:3; default = [1.3, 0.8], lowerbound = 0.1, upperbound = 3.0) =&gt; nothing,
     Constant(1; default = design.controls) =&gt; design.switches,
     catch_coefficients,
@@ -19,7 +19,7 @@ initial_trajectory, _ = single(
     data, reconstruct_1(fit_1.u), experiment_state(single, data, st_1)
 )
 node = initial_trajectory.u[findfirst(==(6.0), initial_trajectory.t)]
-(; single_shooting_rates = ParameterEstimate(single_model, fit_1.u).x, node)</code></pre><pre><code class="nohighlight hljs">(single_shooting_rates = [0.9973206515989422, 1.0022575745975908], node = [0.22574758038674042, 0.907776315722798])</code></pre><h2 id="Build-the-constrained-problem"><a class="docs-heading-anchor" href="#Build-the-constrained-problem">Build the constrained problem</a><a id="Build-the-constrained-problem-1"></a><a class="docs-heading-anchor-permalink" href="#Build-the-constrained-problem" title="Permalink"></a></h2><p>A variable annotation at the interior grid point introduces the node unknowns, initialized from the single-shooting trajectory. Finite bounds keep the rate and node trial values in a moderate range. <code>OptimizationProblem</code> adds continuity at the node as equality constraints.</p><pre><code class="language-julia hljs">multiple = ShootingLayer(
+(; single_shooting_rates = ParameterEstimate(single_model, fit_1.u).x, node)</code></pre><pre><code class="nohighlight hljs">(single_shooting_rates = [0.9973206515989388, 1.0022575745975306], node = [0.22574758038674309, 0.9077763157228405])</code></pre><h2 id="Build-the-constrained-problem"><a class="docs-heading-anchor" href="#Build-the-constrained-problem">Build the constrained problem</a><a id="Build-the-constrained-problem-1"></a><a class="docs-heading-anchor-permalink" href="#Build-the-constrained-problem" title="Permalink"></a></h2><p>A variable annotation at the interior grid point introduces the node unknowns, initialized from the single-shooting trajectory. Finite bounds keep the rate and node trial values in a moderate range. <code>OptimizationProblem</code> adds continuity at the node as equality constraints.</p><pre><code class="language-julia hljs">multiple = ShootingLayer(
     design.problem, Tsit5(), parameters...,
     Tunable(
         1:2; kind = Val(:variable), default = node, lowerbound = 0.0, upperbound = 10.0
@@ -56,7 +56,7 @@ figure</code></pre><p><img src="../inverse_multiple_shooting-figure-1.png" alt="
 ⌅ [336ed68f] CSV v0.10.17
   [13f3f980] CairoMakie v0.15.17
   [b0b7db55] ComponentArrays v0.15.51
-  [2751e0db] Corleone v2.6.0 `../..`
+  [2751e0db] Corleone v2.7.0 `../..`
   [f6133253] CorleoneInverse v0.1.3 `../../lib/CorleoneInverse`
   [6590a4b1] CorleoneOED v2.3.0 `../../lib/CorleoneOED`
   [a93c6f00] DataFrames v1.8.3
@@ -74,10 +74,10 @@ figure</code></pre><p><img src="../inverse_multiple_shooting-figure-1.png" alt="
   [22f7324a] OptimizationLBFGSB v1.6.0
   [fd9f6733] OptimizationMOI v1.6.3
   [36348300] OptimizationOptimJL v0.4.25
-  [6ad6398a] OrdinaryDiffEqBDF v2.4.17
-⌃ [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.10.0
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.7.5
-  [b1df2697] OrdinaryDiffEqTsit5 v2.1.6
+  [6ad6398a] OrdinaryDiffEqBDF v2.5.0
+  [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.12.1
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.8.0
+  [b1df2697] OrdinaryDiffEqTsit5 v2.2.0
   [0bca4576] SciMLBase v3.61.1
   [860ef19b] StableRNGs v1.1.0
   [2efcf032] SymbolicIndexingInterface v0.3.57
@@ -99,15 +99,15 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 112 × AMD EPYC 7663 56-Core Processor
+  CPU: 128 × AMD EPYC 9354 32-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
-  JULIA_CPU_TARGET = x86-64-v3
   JULIA_CPU_THREADS = 4
   JULIA_NUM_PRECOMPILE_TASKS = 4
+  JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
 </code></pre></details><details><summary>A more complete overview of all dependencies and their versions is also provided.</summary><pre><code class="language-julia hljs">        using Pkg
         Pkg.status(; mode = PKGMODE_MANIFEST)</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Manifest.toml`
   [47edcb42] ADTypes v1.25.0
@@ -172,7 +172,7 @@ Environment:
   [187b0558] ConstructionBase v1.6.1
   [d38c429a] Contour v0.6.3
   [b7a15901] CoreMath v0.1.0
-  [2751e0db] Corleone v2.6.0 `../..`
+  [2751e0db] Corleone v2.7.0 `../..`
   [f6133253] CorleoneInverse v0.1.3 `../../lib/CorleoneInverse`
   [6590a4b1] CorleoneOED v2.3.0 `../../lib/CorleoneOED`
   [adafc99b] CpuId v0.3.3
@@ -197,7 +197,7 @@ Environment:
   [5b8099bc] DomainSets v0.8.3
   [7c1d4256] DynamicPolynomials v0.7.1
   [4e289a0a] EnumX v1.0.7
-  [f151be2c] EnzymeCore v0.8.29
+  [f151be2c] EnzymeCore v0.8.30
   [429591f6] ExactPredicates v2.3.0
   [460bff9d] ExceptionUnwrapping v0.1.12
   [e2ba6199] ExprTools v0.1.11
@@ -224,7 +224,7 @@ Environment:
   [77dc65aa] FunctionWrappersWrappers v1.13.0
   [d9f16b24] Functors v0.5.5
   [46192b85] GPUArraysCore v0.2.2
-  [61eb1bfa] GPUCompiler v2.31.0
+  [61eb1bfa] GPUCompiler v2.32.0
   [096a3bc2] GPUToolbox v3.10.0
   [a0844989] Gamma v1.2.2
   [5c1252a2] GeometryBasics v0.5.13
@@ -269,7 +269,7 @@ Environment:
   [4ee993da] KernelInterface v0.4.7
   [ba0b0d4f] Krylov v0.10.13
   [5be7bae1] LBFGSB v0.4.1
-  [2faa5264] LHLFactorization v2.2.3
+  [2faa5264] LHLFactorization v2.2.4
   [929cbde3] LLVM v10.12.0
   [11f193de] LMDB v3.0.2
   [b964fa9f] LaTeXStrings v1.4.1
@@ -312,9 +312,9 @@ Environment:
   [77ba4419] NaNMath v1.2.0
   [f09324ee] Netpbm v1.1.1
   [8913a72c] NonlinearSolve v4.33.0
-  [be0214bd] NonlinearSolveBase v2.56.0
-⌃ [5959db7a] NonlinearSolveFirstOrder v2.10.0
-⌃ [9a2c21bd] NonlinearSolveQuasiNewton v1.16.1
+  [be0214bd] NonlinearSolveBase v2.58.0
+  [5959db7a] NonlinearSolveFirstOrder v2.11.0
+  [9a2c21bd] NonlinearSolveQuasiNewton v1.17.1
   [26075421] NonlinearSolveSpectralMethods v1.9.0
   [510215fc] Observables v0.5.7
   [6fe1bfb0] OffsetArrays v1.18.0
@@ -330,14 +330,14 @@ Environment:
   [36348300] OptimizationOptimJL v0.4.25
   [42dfb2eb] OptimizationOptimisers v0.3.28
   [bac558e1] OrderedCollections v2.0.3
-  [6ad6398a] OrdinaryDiffEqBDF v2.4.17
+  [6ad6398a] OrdinaryDiffEqBDF v2.5.0
   [bbf590c4] OrdinaryDiffEqCore v4.22.0
-  [4302a76b] OrdinaryDiffEqDifferentiation v3.13.1
-⌃ [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.10.0
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.7.5
+  [4302a76b] OrdinaryDiffEqDifferentiation v3.14.0
+  [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.12.1
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.8.0
   [b4bd8bb3] OrdinaryDiffEqRosenbrockTableaus v2.4.2
-  [2d112036] OrdinaryDiffEqSDIRK v2.9.11
-  [b1df2697] OrdinaryDiffEqTsit5 v2.1.6
+  [2d112036] OrdinaryDiffEqSDIRK v2.10.0
+  [b1df2697] OrdinaryDiffEqTsit5 v2.2.0
   [90014a1f] PDMats v0.11.41
   [f57f5aa1] PNGFiles v0.4.5
   [19eb6ba3] Packing v0.5.1
@@ -357,7 +357,7 @@ Environment:
   [33c8b6b6] ProgressLogging v0.1.6
   [92933f4c] ProgressMeter v1.13.0
   [43287f4e] PtrArrays v1.4.0
-  [0c0d3e7f] PureKLU v1.7.0
+  [0c0d3e7f] PureKLU v1.7.1
   [4b34888f] QOI v1.0.3
   [1fd47b50] QuadGK v2.11.3
   [74087812] Random123 v1.7.1
@@ -375,7 +375,7 @@ Environment:
   [ae029012] Requires v1.3.1
   [9fe22ead] RespecializeParams v1.3.0
   [79098fc4] Rmath v0.9.0
-  [f2b01f46] Roots v3.0.17
+  [f2b01f46] Roots v3.0.18
   [5eaf0fd0] RoundingEmulator v0.2.1
   [7e49a35a] RuntimeGeneratedFunctions v0.5.27
   [9dfe8606] SCCNonlinearSolve v1.16.0
@@ -591,4 +591,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_lotka_oed_control/">« Controls from experimental design</a><a class="docs-footer-nextpage" href="../inverse_sir_multicity/">SIR estimation across two regions »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 18 December 2026 15:03">Friday 18 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_lotka_oed_control/">« Controls from experimental design</a><a class="docs-footer-nextpage" href="../inverse_sir_multicity/">SIR estimation across two regions »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

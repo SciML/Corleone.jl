@@ -43,7 +43,7 @@ uopt = solve(
     tol = 1.0e-6, hessian_approximation = &quot;limited-memory&quot;,
     max_iter = 300, print_level = 0
 )
-(; retcode = uopt.retcode, objective = uopt.objective)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, objective = 1.3443410169922076)</code></pre><p>Reconstruct the optimized parameters and plot the trajectory.</p><pre><code class="language-julia hljs">_, reconstruct = pack(default_vectorizer(), dynprob.ps)
+(; retcode = uopt.retcode, objective = uopt.objective)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, objective = 1.3443410154887754)</code></pre><p>Reconstruct the optimized parameters and plot the trajectory.</p><pre><code class="language-julia hljs">_, reconstruct = pack(default_vectorizer(), dynprob.ps)
 optimized_parameters = reconstruct(uopt.u)
 optsol, _ = layer(nothing, optimized_parameters, opt.p)
 trajectoryplot(optsol)</code></pre><p><img src="../the_lotka_volterra_fishing_problem-figure-1.png" alt="Trajectory plot for Lotka–Volterra fishing problem"/></p><h2 id="Sum-Up-Rounding"><a class="docs-heading-anchor" href="#Sum-Up-Rounding">Sum Up Rounding</a><a id="Sum-Up-Rounding-1"></a><a class="docs-heading-anchor-permalink" href="#Sum-Up-Rounding" title="Permalink"></a></h2><p>The relaxed control is not admissible for the underlying mixed-integer problem, in which the fishing intensity is binary. Sum Up Rounding (SUR) reconstructs a binary control from the relaxed one: on each control interval <span>$i$</span> the binary value <span>$p_i$</span> is chosen such that the integral of the deviation <span>$\int_0^{t} (v - w)\,d\tau$</span> stays within <span>$0.5\,\Delta t$</span> at all times (Sager, Bock &amp; Diehl, <em>Solving mixed-integer control problems by Sum Up Rounding</em>). With <span>$q_i$</span> the relaxed value and the accumulator <span>$a_i = \sum_{k&lt;i} (q_k - p_k)\Delta t$</span>, the recursion reads</p><p class="math-container">\[p_i = \begin{cases}
@@ -67,7 +67,7 @@ function sum_up_rounding(v, Δt)
     end
     return binary, max_deviation
 end
-v_binary, max_deviation = sum_up_rounding(v_relaxed, Δt)</code></pre><pre><code class="nohighlight hljs">([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.049846138113138996)</code></pre><p>Simulate with the binary control: keep all constants and replace only the control values.</p><pre><code class="language-julia hljs">binary_parameters = copy(optimized_parameters)
+v_binary, max_deviation = sum_up_rounding(v_relaxed, Δt)</code></pre><pre><code class="nohighlight hljs">([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.04984241714928747)</code></pre><p>Simulate with the binary control: keep all constants and replace only the control values.</p><pre><code class="language-julia hljs">binary_parameters = copy(optimized_parameters)
 binary_parameters.parameter.parameters.p₂.parameter.ps .= v_binary
 binsol, _ = layer(nothing, binary_parameters, opt.p)
 trajectoryplot(binsol)</code></pre><p><img src="../the_lotka_volterra_fishing_problem-figure-2.png" alt="Trajectory plot for Lotka–Volterra fishing problem"/></p><p>The SUR bound guarantees that the binary trajectory stays close to the relaxed one, so the objective increases only moderately.</p><pre><code class="language-julia hljs">(;
@@ -75,7 +75,7 @@ trajectoryplot(binsol)</code></pre><p><img src="../the_lotka_volterra_fishing_pr
     binary_objective = last(binsol.u)[3],
     max_integral_deviation = max_deviation,
     bound = 0.5 * Δt,
-)</code></pre><pre><code class="nohighlight hljs">(relaxed_objective = 1.3443410169922076, binary_objective = 1.3566202394057443, max_integral_deviation = 0.049846138113138996, bound = 0.05)</code></pre><h2 id="Multiple-Shooting"><a class="docs-heading-anchor" href="#Multiple-Shooting">Multiple Shooting</a><a id="Multiple-Shooting-1"></a><a class="docs-heading-anchor-permalink" href="#Multiple-Shooting" title="Permalink"></a></h2><p>Now lift all three states at interior shooting points. Matching constraints enforce continuity, including the accumulated cost, so its final value still covers the whole time horizon. Full-state resets allow independent blocks to be integrated in parallel with <code>EnsembleThreads()</code>.</p><div class="admonition is-success" id="Use-several-threads-5a11adf204817df0"><header class="admonition-header">Use several threads<a class="admonition-anchor" href="#Use-several-threads-5a11adf204817df0" title="Permalink"></a></header><div class="admonition-body"><p>Start Julia with <code>--threads=4</code> (or <code>auto</code>) to integrate the shooting segments in parallel.</p></div></div><p>We use control intervals of length 0.25. The shooting points at 3.4 and 6.1 lie inside control intervals; 9.75 already coincides with a control switch.</p><pre><code class="language-julia hljs">shooting_points = [3.4, 6.1, 9.75]
+)</code></pre><pre><code class="nohighlight hljs">(relaxed_objective = 1.3443410154887754, binary_objective = 1.3566202394057443, max_integral_deviation = 0.04984241714928747, bound = 0.05)</code></pre><h2 id="Multiple-Shooting"><a class="docs-heading-anchor" href="#Multiple-Shooting">Multiple Shooting</a><a id="Multiple-Shooting-1"></a><a class="docs-heading-anchor-permalink" href="#Multiple-Shooting" title="Permalink"></a></h2><p>Now lift all three states at interior shooting points. Matching constraints enforce continuity, including the accumulated cost, so its final value still covers the whole time horizon. Full-state resets allow independent blocks to be integrated in parallel with <code>EnsembleThreads()</code>.</p><div class="admonition is-success" id="Use-several-threads-5a11adf204817df0"><header class="admonition-header">Use several threads<a class="admonition-anchor" href="#Use-several-threads-5a11adf204817df0" title="Permalink"></a></header><div class="admonition-body"><p>Start Julia with <code>--threads=4</code> (or <code>auto</code>) to integrate the shooting segments in parallel.</p></div></div><p>We use control intervals of length 0.25. The shooting points at 3.4 and 6.1 lie inside control intervals; 9.75 already coincides with a control switch.</p><pre><code class="language-julia hljs">shooting_points = [3.4, 6.1, 9.75]
 initial_conditions = (
     Tunable(i; kind = Val(:variable), lowerbound = 0.0, upperbound = 2.0) =&gt; shooting_points
         for i in 1:3
@@ -95,17 +95,17 @@ ms_uopt = solve(
     tol = 1.0e-6, hessian_approximation = &quot;limited-memory&quot;,
     max_iter = 1000, print_level = 0
 )
-(; retcode = ms_uopt.retcode, objective = ms_uopt.objective)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, objective = 1.3456313318335855)</code></pre><p>Reconstruct the optimized parameters and plot the trajectory.</p><pre><code class="language-julia hljs">_, reconstruct_ms = pack(default_vectorizer(), ms_dynprob.ps)
+(; retcode = ms_uopt.retcode, objective = ms_uopt.objective)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, objective = 1.3456329683556651)</code></pre><p>Reconstruct the optimized parameters and plot the trajectory.</p><pre><code class="language-julia hljs">_, reconstruct_ms = pack(default_vectorizer(), ms_dynprob.ps)
 ms_optimized_parameters = reconstruct_ms(ms_uopt.u)
 ms_optsol, _ = mslayer(nothing, ms_optimized_parameters, ms_opt.p)
-trajectoryplot(ms_optsol)</code></pre><p><img src="../the_lotka_volterra_fishing_problem-figure-4.png" alt="Trajectory plot for Lotka–Volterra fishing problem"/></p><p>The matching residuals measure the feasibility of the lifted states and the inserted control intervals. They should be close to zero:</p><pre><code class="language-julia hljs">maximum(abs, shooting_constraints(ms_optsol))</code></pre><pre><code class="nohighlight hljs">1.730615650785694e-12</code></pre><div class="admonition is-info" id="Comparing-the-two-formulations-e28df9ae1b6ca467"><header class="admonition-header">Comparing the two formulations<a class="admonition-anchor" href="#Comparing-the-two-formulations-e28df9ae1b6ca467" title="Permalink"></a></header><div class="admonition-body"><p>The single- and multiple-shooting problems use different control grids, and the multiple-shooting model additionally bounds its lifted states (including the quadrature) by two. Their objective values therefore need not coincide.</p></div></div><h2 id="Appendix"><a class="docs-heading-anchor" href="#Appendix">Appendix</a><a id="Appendix-1"></a><a class="docs-heading-anchor-permalink" href="#Appendix" title="Permalink"></a></h2><details><summary>This example was built using these direct dependencies,</summary><pre><code class="language-julia hljs">        using Pkg
-        Pkg.status()</code></pre><pre><code class="nohighlight hljs">Status `~/work/Corleone.jl/Corleone.jl/docs/examples/Project.toml`
+trajectoryplot(ms_optsol)</code></pre><p><img src="../the_lotka_volterra_fishing_problem-figure-4.png" alt="Trajectory plot for Lotka–Volterra fishing problem"/></p><p>The matching residuals measure the feasibility of the lifted states and the inserted control intervals. They should be close to zero:</p><pre><code class="language-julia hljs">maximum(abs, shooting_constraints(ms_optsol))</code></pre><pre><code class="nohighlight hljs">8.86467121929968e-10</code></pre><div class="admonition is-info" id="Comparing-the-two-formulations-e28df9ae1b6ca467"><header class="admonition-header">Comparing the two formulations<a class="admonition-anchor" href="#Comparing-the-two-formulations-e28df9ae1b6ca467" title="Permalink"></a></header><div class="admonition-body"><p>The single- and multiple-shooting problems use different control grids, and the multiple-shooting model additionally bounds its lifted states (including the quadrature) by two. Their objective values therefore need not coincide.</p></div></div><h2 id="Appendix"><a class="docs-heading-anchor" href="#Appendix">Appendix</a><a id="Appendix-1"></a><a class="docs-heading-anchor-permalink" href="#Appendix" title="Permalink"></a></h2><details><summary>This example was built using these direct dependencies,</summary><pre><code class="language-julia hljs">        using Pkg
+        Pkg.status()</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Project.toml`
 ⌅ [336ed68f] CSV v0.10.17
   [13f3f980] CairoMakie v0.15.17
   [b0b7db55] ComponentArrays v0.15.51
-  [2751e0db] Corleone v2.6.0 `../..`
+  [2751e0db] Corleone v2.7.0 `../..`
   [f6133253] CorleoneInverse v0.1.3 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.2.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.3.0 `../../lib/CorleoneOED`
   [a93c6f00] DataFrames v1.8.3
   [311a05b2] DemoCards v0.5.5
   [31c24e10] Distributions v0.25.136
@@ -121,10 +121,10 @@ trajectoryplot(ms_optsol)</code></pre><p><img src="../the_lotka_volterra_fishing
   [22f7324a] OptimizationLBFGSB v1.6.0
   [fd9f6733] OptimizationMOI v1.6.3
   [36348300] OptimizationOptimJL v0.4.25
-  [6ad6398a] OrdinaryDiffEqBDF v2.4.17
-⌃ [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.10.0
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.7.5
-  [b1df2697] OrdinaryDiffEqTsit5 v2.1.6
+  [6ad6398a] OrdinaryDiffEqBDF v2.5.0
+  [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.12.1
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.8.0
+  [b1df2697] OrdinaryDiffEqTsit5 v2.2.0
   [0bca4576] SciMLBase v3.61.1
   [860ef19b] StableRNGs v1.1.0
   [2efcf032] SymbolicIndexingInterface v0.3.57
@@ -146,15 +146,17 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 4 × AMD EPYC 7763 64-Core Processor
+  CPU: 128 × AMD EPYC 9354 32-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
-  JULIA_CPU_TARGET = x86-64-v3
+  JULIA_CPU_THREADS = 4
+  JULIA_NUM_PRECOMPILE_TASKS = 4
+  JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
 </code></pre></details><details><summary>A more complete overview of all dependencies and their versions is also provided.</summary><pre><code class="language-julia hljs">        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)</code></pre><pre><code class="nohighlight hljs">Status `~/work/Corleone.jl/Corleone.jl/docs/examples/Manifest.toml`
+        Pkg.status(; mode = PKGMODE_MANIFEST)</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Manifest.toml`
   [47edcb42] ADTypes v1.25.0
   [14f7f29c] AMD v0.5.4
   [a4c015fc] ANSIColoredPrinters v0.0.1
@@ -217,9 +219,9 @@ Environment:
   [187b0558] ConstructionBase v1.6.1
   [d38c429a] Contour v0.6.3
   [b7a15901] CoreMath v0.1.0
-  [2751e0db] Corleone v2.6.0 `../..`
+  [2751e0db] Corleone v2.7.0 `../..`
   [f6133253] CorleoneInverse v0.1.3 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.2.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.3.0 `../../lib/CorleoneOED`
   [adafc99b] CpuId v0.3.3
   [a8cc5b0e] Crayons v4.2.0
   [9a962f9c] DataAPI v1.16.0
@@ -242,7 +244,7 @@ Environment:
   [5b8099bc] DomainSets v0.8.3
   [7c1d4256] DynamicPolynomials v0.7.1
   [4e289a0a] EnumX v1.0.7
-  [f151be2c] EnzymeCore v0.8.29
+  [f151be2c] EnzymeCore v0.8.30
   [429591f6] ExactPredicates v2.3.0
   [460bff9d] ExceptionUnwrapping v0.1.12
   [e2ba6199] ExprTools v0.1.11
@@ -269,7 +271,7 @@ Environment:
   [77dc65aa] FunctionWrappersWrappers v1.13.0
   [d9f16b24] Functors v0.5.5
   [46192b85] GPUArraysCore v0.2.2
-  [61eb1bfa] GPUCompiler v2.31.0
+  [61eb1bfa] GPUCompiler v2.32.0
   [096a3bc2] GPUToolbox v3.10.0
   [a0844989] Gamma v1.2.2
   [5c1252a2] GeometryBasics v0.5.13
@@ -314,7 +316,7 @@ Environment:
   [4ee993da] KernelInterface v0.4.7
   [ba0b0d4f] Krylov v0.10.13
   [5be7bae1] LBFGSB v0.4.1
-  [2faa5264] LHLFactorization v2.2.3
+  [2faa5264] LHLFactorization v2.2.4
   [929cbde3] LLVM v10.12.0
   [11f193de] LMDB v3.0.2
   [b964fa9f] LaTeXStrings v1.4.1
@@ -325,7 +327,7 @@ Environment:
   [93acb638] LikelihoodProfiler v1.6.2
   [87fe0de2] LineSearch v0.1.21
   [d3d80556] LineSearches v7.8.2
-  [7ed4a6bd] LinearSolve v5.21.0
+  [7ed4a6bd] LinearSolve v5.21.1
   [98b081ad] Literate v2.21.1
   [2ab3a3ac] LogExpFunctions v1.0.6
   [e6f89c97] LoggingExtras v1.3.0
@@ -344,7 +346,7 @@ Environment:
   [739be429] MbedTLS v1.2.0
   [e1d29d7a] Missings v1.2.1
   [961ee093] ModelingToolkit v11.48.0
-  [7771a370] ModelingToolkitBase v1.84.0
+  [7771a370] ModelingToolkitBase v1.85.0
   [6bb917b9] ModelingToolkitTearing v1.20.10
   [e94cdb99] MosaicViews v0.3.4
   [2e0e35c7] Moshi v0.3.13
@@ -357,9 +359,9 @@ Environment:
   [77ba4419] NaNMath v1.2.0
   [f09324ee] Netpbm v1.1.1
   [8913a72c] NonlinearSolve v4.33.0
-  [be0214bd] NonlinearSolveBase v2.56.0
-⌃ [5959db7a] NonlinearSolveFirstOrder v2.10.0
-⌃ [9a2c21bd] NonlinearSolveQuasiNewton v1.16.1
+  [be0214bd] NonlinearSolveBase v2.58.0
+  [5959db7a] NonlinearSolveFirstOrder v2.11.0
+  [9a2c21bd] NonlinearSolveQuasiNewton v1.17.1
   [26075421] NonlinearSolveSpectralMethods v1.9.0
   [510215fc] Observables v0.5.7
   [6fe1bfb0] OffsetArrays v1.18.0
@@ -375,14 +377,14 @@ Environment:
   [36348300] OptimizationOptimJL v0.4.25
   [42dfb2eb] OptimizationOptimisers v0.3.28
   [bac558e1] OrderedCollections v2.0.3
-  [6ad6398a] OrdinaryDiffEqBDF v2.4.17
+  [6ad6398a] OrdinaryDiffEqBDF v2.5.0
   [bbf590c4] OrdinaryDiffEqCore v4.22.0
-  [4302a76b] OrdinaryDiffEqDifferentiation v3.13.1
-⌃ [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.10.0
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.7.5
+  [4302a76b] OrdinaryDiffEqDifferentiation v3.14.0
+  [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.12.1
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.8.0
   [b4bd8bb3] OrdinaryDiffEqRosenbrockTableaus v2.4.2
-  [2d112036] OrdinaryDiffEqSDIRK v2.9.11
-  [b1df2697] OrdinaryDiffEqTsit5 v2.1.6
+  [2d112036] OrdinaryDiffEqSDIRK v2.10.0
+  [b1df2697] OrdinaryDiffEqTsit5 v2.2.0
   [90014a1f] PDMats v0.11.41
   [f57f5aa1] PNGFiles v0.4.5
   [19eb6ba3] Packing v0.5.1
@@ -402,7 +404,7 @@ Environment:
   [33c8b6b6] ProgressLogging v0.1.6
   [92933f4c] ProgressMeter v1.13.0
   [43287f4e] PtrArrays v1.4.0
-  [0c0d3e7f] PureKLU v1.7.0
+  [0c0d3e7f] PureKLU v1.7.1
   [4b34888f] QOI v1.0.3
   [1fd47b50] QuadGK v2.11.3
   [74087812] Random123 v1.7.1
@@ -420,7 +422,7 @@ Environment:
   [ae029012] Requires v1.3.1
   [9fe22ead] RespecializeParams v1.3.0
   [79098fc4] Rmath v0.9.0
-  [f2b01f46] Roots v3.0.17
+  [f2b01f46] Roots v3.0.18
   [5eaf0fd0] RoundingEmulator v0.2.1
   [7e49a35a] RuntimeGeneratedFunctions v0.5.27
   [9dfe8606] SCCNonlinearSolve v1.16.0
@@ -520,7 +522,7 @@ Environment:
   [905a6f67] Imath_jll v3.2.2+0
   [1d5cc7b8] IntelOpenMP_jll v2025.2.0+0
 ⌅ [9cc047cb] Ipopt_jll v300.1400.2000+1
-  [aacddb02] JpegTurbo_jll v3.2.1+0
+  [aacddb02] JpegTurbo_jll v3.2.2
   [c1c5ebd0] LAME_jll v4.1.0
   [88015f11] LERC_jll v4.3.1
   [dad2f222] LLVMExtra_jll v0.0.62+0
@@ -636,4 +638,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../the_linear_quadratic_regulator/">« Linear quadratic regulator</a><a class="docs-footer-nextpage" href="../lotka_volterra_path_constraints/">Path and terminal constraints »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 18 December 2026 15:03">Friday 18 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../the_linear_quadratic_regulator/">« Linear quadratic regulator</a><a class="docs-footer-nextpage" href="../lotka_volterra_path_constraints/">Path and terminal constraints »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

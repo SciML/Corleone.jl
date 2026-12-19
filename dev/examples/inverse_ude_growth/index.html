@@ -42,12 +42,12 @@ ps_1, st_1 = LuxCore.setup(rng, first_only)
 model_1 = CorleoneDynamicOptProblem(shooting, first_only; ps = ps_1, st = st_1)
 fit_1 = solve(NonlinearLeastSquaresProblem(model_1), LevenbergMarquardt(); maxiters = 100)
 mean_squared(r) = sum(abs2, r) / length(r)
-(; retcode = fit_1.retcode, mean_squared_residual = mean_squared(fit_1.resid))</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.MaxIters, mean_squared_residual = 0.8449208233402667)</code></pre><div class="admonition is-success" id="Reading-the-residuals-ddaae3033ef49b51"><header class="admonition-header">Reading the residuals<a class="admonition-anchor" href="#Reading-the-residuals-ddaae3033ef49b51" title="Permalink"></a></header><div class="admonition-body"><p>Residuals are weighted by the noise level, so a mean squared residual close to one means the model explains the data up to the measurement noise. Reaching the iteration limit is fine for this tutorial-sized training run.</p></div></div><h2 id="Add-a-second-initial-condition"><a class="docs-heading-anchor" href="#Add-a-second-initial-condition">Add a second initial condition</a><a id="Add-a-second-initial-condition-1"></a><a class="docs-heading-anchor-permalink" href="#Add-a-second-initial-condition" title="Permalink"></a></h2><p>The joint problem shares the same weights, so the first fit is a natural warm start. Each experiment keeps its own initial state.</p><pre><code class="language-julia hljs">joint = Experiments(prob, weights, decay; experiments = (first = data_1, second = data_2))
+(; retcode = fit_1.retcode, mean_squared_residual = mean_squared(fit_1.resid))</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.MaxIters, mean_squared_residual = 0.8449208599933948)</code></pre><div class="admonition is-success" id="Reading-the-residuals-ddaae3033ef49b51"><header class="admonition-header">Reading the residuals<a class="admonition-anchor" href="#Reading-the-residuals-ddaae3033ef49b51" title="Permalink"></a></header><div class="admonition-body"><p>Residuals are weighted by the noise level, so a mean squared residual close to one means the model explains the data up to the measurement noise. Reaching the iteration limit is fine for this tutorial-sized training run.</p></div></div><h2 id="Add-a-second-initial-condition"><a class="docs-heading-anchor" href="#Add-a-second-initial-condition">Add a second initial condition</a><a id="Add-a-second-initial-condition-1"></a><a class="docs-heading-anchor-permalink" href="#Add-a-second-initial-condition" title="Permalink"></a></h2><p>The joint problem shares the same weights, so the first fit is a natural warm start. Each experiment keeps its own initial state.</p><pre><code class="language-julia hljs">joint = Experiments(prob, weights, decay; experiments = (first = data_1, second = data_2))
 ps, st = LuxCore.setup(rng, joint)
 _, reconstruct = pack(default_vectorizer(), ps)
 model = CorleoneDynamicOptProblem(shooting, joint; ps = reconstruct(fit_1.u), st)
 fit = solve(NonlinearLeastSquaresProblem(model), LevenbergMarquardt(); maxiters = 100)
-(; retcode = fit.retcode, mean_squared_residual = mean_squared(fit.resid))</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.MaxIters, mean_squared_residual = 1.072444363057793)</code></pre><h2 id="L1-regularization-through-a-prior"><a class="docs-heading-anchor" href="#L1-regularization-through-a-prior">L1 regularization through a prior</a><a id="L1-regularization-through-a-prior-1"></a><a class="docs-heading-anchor-permalink" href="#L1-regularization-through-a-prior" title="Permalink"></a></h2><p>A Laplace prior with scale <span>$1/\lambda$</span> adds <span>$\lambda \lVert\theta\rVert_1$</span> to the negative log-likelihood; its normalization constant does not affect the minimizer. General priors require the scalar <code>OptimizationProblem</code> interface.</p><pre><code class="language-julia hljs">λ = 1.0e-4
+(; retcode = fit.retcode, mean_squared_residual = mean_squared(fit.resid))</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.MaxIters, mean_squared_residual = 0.8966170866382899)</code></pre><h2 id="L1-regularization-through-a-prior"><a class="docs-heading-anchor" href="#L1-regularization-through-a-prior">L1 regularization through a prior</a><a id="L1-regularization-through-a-prior-1"></a><a class="docs-heading-anchor-permalink" href="#L1-regularization-through-a-prior" title="Permalink"></a></h2><p>A Laplace prior with scale <span>$1/\lambda$</span> adds <span>$\lambda \lVert\theta\rVert_1$</span> to the negative log-likelihood; its normalization constant does not affect the minimizer. General priors require the scalar <code>OptimizationProblem</code> interface.</p><pre><code class="language-julia hljs">λ = 1.0e-4
 sparse_weights = Tunable(1:n_weights; prior = Laplace(0.0, 1 / λ)) =&gt; nothing
 regularized = Experiments(
     prob, sparse_weights, decay; experiments = (first = data_1, second = data_2)
@@ -57,7 +57,7 @@ model_l1 = CorleoneDynamicOptProblem(
     shooting, regularized; ps = reconstruct(fit.u), st = st_l1
 )
 fit_l1 = solve(OptimizationProblem(model_l1, AutoForwardDiff()), LBFGSB(); maxiters = 100)
-(; retcode = fit_l1.retcode, objective = fit_l1.objective, weight_norm = norm(fit_l1.u))</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, objective = 208.875889215895, weight_norm = 28.341243801187634)</code></pre><h2 id="Compare-trajectories-and-learned-reaction-terms"><a class="docs-heading-anchor" href="#Compare-trajectories-and-learned-reaction-terms">Compare trajectories and learned reaction terms</a><a id="Compare-trajectories-and-learned-reaction-terms-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-trajectories-and-learned-reaction-terms" title="Permalink"></a></h2><p>Every trajectory carries the parameter values it was simulated with, so we read the learned weights back from it rather than relying on the packed layout.</p><pre><code class="language-julia hljs">function simulate(experiments, template, state, q)
+(; retcode = fit_l1.retcode, objective = fit_l1.objective, weight_norm = norm(fit_l1.u))</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, objective = 208.88252293933994, weight_norm = 39.54134683916627)</code></pre><h2 id="Compare-trajectories-and-learned-reaction-terms"><a class="docs-heading-anchor" href="#Compare-trajectories-and-learned-reaction-terms">Compare trajectories and learned reaction terms</a><a id="Compare-trajectories-and-learned-reaction-terms-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-trajectories-and-learned-reaction-terms" title="Permalink"></a></h2><p>Every trajectory carries the parameter values it was simulated with, so we read the learned weights back from it rather than relying on the packed layout.</p><pre><code class="language-julia hljs">function simulate(experiments, template, state, q)
     _, restore = pack(default_vectorizer(), template)
     trajectories, _ = shooting(experiments, restore(q), state)
     trajectory = first(trajectories)
@@ -94,13 +94,13 @@ for (experiments, template, state, q, label) in fits
 end
 axislegend(reaction_axis, position = :rb)
 figure</code></pre><p><img src="../inverse_ude_growth-figure-1.png" alt="Trajectory plot for Neural reaction term with experiments and priors"/></p><p>The network recovers the reaction well on the range of states visited by the experiments. Adding the second experiment, which explores small states, improves the fit near zero.</p><div class="admonition is-warning" id="Extrapolation-33d5322ce195d748"><header class="admonition-header">Extrapolation<a class="admonition-anchor" href="#Extrapolation-33d5322ce195d748" title="Permalink"></a></header><div class="admonition-body"><p>Outside the observed state range the learned term is not constrained by data and should not be trusted.</p></div></div><h2 id="Acknowledgements"><a class="docs-heading-anchor" href="#Acknowledgements">Acknowledgements</a><a id="Acknowledgements-1"></a><a class="docs-heading-anchor-permalink" href="#Acknowledgements" title="Permalink"></a></h2><p>This example is adapted from Christoph Plate (<a href="https://github.com/chplate">@chplate</a>)&#39;s example in <a href="https://github.com/SciML/Corleone.jl/pull/168">Corleone.jl PR #168</a>.</p><h2 id="Appendix"><a class="docs-heading-anchor" href="#Appendix">Appendix</a><a id="Appendix-1"></a><a class="docs-heading-anchor-permalink" href="#Appendix" title="Permalink"></a></h2><details><summary>This example was built using these direct dependencies,</summary><pre><code class="language-julia hljs">        using Pkg
-        Pkg.status()</code></pre><pre><code class="nohighlight hljs">Status `~/work/Corleone.jl/Corleone.jl/docs/examples/Project.toml`
+        Pkg.status()</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Project.toml`
 ⌅ [336ed68f] CSV v0.10.17
   [13f3f980] CairoMakie v0.15.17
   [b0b7db55] ComponentArrays v0.15.51
-  [2751e0db] Corleone v2.6.0 `../..`
+  [2751e0db] Corleone v2.7.0 `../..`
   [f6133253] CorleoneInverse v0.1.3 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.2.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.3.0 `../../lib/CorleoneOED`
   [a93c6f00] DataFrames v1.8.3
   [311a05b2] DemoCards v0.5.5
   [31c24e10] Distributions v0.25.136
@@ -116,10 +116,10 @@ figure</code></pre><p><img src="../inverse_ude_growth-figure-1.png" alt="Traject
   [22f7324a] OptimizationLBFGSB v1.6.0
   [fd9f6733] OptimizationMOI v1.6.3
   [36348300] OptimizationOptimJL v0.4.25
-  [6ad6398a] OrdinaryDiffEqBDF v2.4.17
-⌃ [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.10.0
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.7.5
-  [b1df2697] OrdinaryDiffEqTsit5 v2.1.6
+  [6ad6398a] OrdinaryDiffEqBDF v2.5.0
+  [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.12.1
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.8.0
+  [b1df2697] OrdinaryDiffEqTsit5 v2.2.0
   [0bca4576] SciMLBase v3.61.1
   [860ef19b] StableRNGs v1.1.0
   [2efcf032] SymbolicIndexingInterface v0.3.57
@@ -141,15 +141,17 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 4 × AMD EPYC 7763 64-Core Processor
+  CPU: 128 × AMD EPYC 9354 32-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver4)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
-  JULIA_CPU_TARGET = x86-64-v3
+  JULIA_CPU_THREADS = 4
+  JULIA_NUM_PRECOMPILE_TASKS = 4
+  JULIA_PKG_SERVER = http://pkg-cache.pkg-cache.svc.cluster.local
 </code></pre></details><details><summary>A more complete overview of all dependencies and their versions is also provided.</summary><pre><code class="language-julia hljs">        using Pkg
-        Pkg.status(; mode = PKGMODE_MANIFEST)</code></pre><pre><code class="nohighlight hljs">Status `~/work/Corleone.jl/Corleone.jl/docs/examples/Manifest.toml`
+        Pkg.status(; mode = PKGMODE_MANIFEST)</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Manifest.toml`
   [47edcb42] ADTypes v1.25.0
   [14f7f29c] AMD v0.5.4
   [a4c015fc] ANSIColoredPrinters v0.0.1
@@ -212,9 +214,9 @@ Environment:
   [187b0558] ConstructionBase v1.6.1
   [d38c429a] Contour v0.6.3
   [b7a15901] CoreMath v0.1.0
-  [2751e0db] Corleone v2.6.0 `../..`
+  [2751e0db] Corleone v2.7.0 `../..`
   [f6133253] CorleoneInverse v0.1.3 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.2.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.3.0 `../../lib/CorleoneOED`
   [adafc99b] CpuId v0.3.3
   [a8cc5b0e] Crayons v4.2.0
   [9a962f9c] DataAPI v1.16.0
@@ -237,7 +239,7 @@ Environment:
   [5b8099bc] DomainSets v0.8.3
   [7c1d4256] DynamicPolynomials v0.7.1
   [4e289a0a] EnumX v1.0.7
-  [f151be2c] EnzymeCore v0.8.29
+  [f151be2c] EnzymeCore v0.8.30
   [429591f6] ExactPredicates v2.3.0
   [460bff9d] ExceptionUnwrapping v0.1.12
   [e2ba6199] ExprTools v0.1.11
@@ -264,7 +266,7 @@ Environment:
   [77dc65aa] FunctionWrappersWrappers v1.13.0
   [d9f16b24] Functors v0.5.5
   [46192b85] GPUArraysCore v0.2.2
-  [61eb1bfa] GPUCompiler v2.31.0
+  [61eb1bfa] GPUCompiler v2.32.0
   [096a3bc2] GPUToolbox v3.10.0
   [a0844989] Gamma v1.2.2
   [5c1252a2] GeometryBasics v0.5.13
@@ -309,7 +311,7 @@ Environment:
   [4ee993da] KernelInterface v0.4.7
   [ba0b0d4f] Krylov v0.10.13
   [5be7bae1] LBFGSB v0.4.1
-  [2faa5264] LHLFactorization v2.2.3
+  [2faa5264] LHLFactorization v2.2.4
   [929cbde3] LLVM v10.12.0
   [11f193de] LMDB v3.0.2
   [b964fa9f] LaTeXStrings v1.4.1
@@ -320,7 +322,7 @@ Environment:
   [93acb638] LikelihoodProfiler v1.6.2
   [87fe0de2] LineSearch v0.1.21
   [d3d80556] LineSearches v7.8.2
-  [7ed4a6bd] LinearSolve v5.21.0
+  [7ed4a6bd] LinearSolve v5.21.1
   [98b081ad] Literate v2.21.1
   [2ab3a3ac] LogExpFunctions v1.0.6
   [e6f89c97] LoggingExtras v1.3.0
@@ -339,7 +341,7 @@ Environment:
   [739be429] MbedTLS v1.2.0
   [e1d29d7a] Missings v1.2.1
   [961ee093] ModelingToolkit v11.48.0
-  [7771a370] ModelingToolkitBase v1.84.0
+  [7771a370] ModelingToolkitBase v1.85.0
   [6bb917b9] ModelingToolkitTearing v1.20.10
   [e94cdb99] MosaicViews v0.3.4
   [2e0e35c7] Moshi v0.3.13
@@ -352,9 +354,9 @@ Environment:
   [77ba4419] NaNMath v1.2.0
   [f09324ee] Netpbm v1.1.1
   [8913a72c] NonlinearSolve v4.33.0
-  [be0214bd] NonlinearSolveBase v2.56.0
-⌃ [5959db7a] NonlinearSolveFirstOrder v2.10.0
-⌃ [9a2c21bd] NonlinearSolveQuasiNewton v1.16.1
+  [be0214bd] NonlinearSolveBase v2.58.0
+  [5959db7a] NonlinearSolveFirstOrder v2.11.0
+  [9a2c21bd] NonlinearSolveQuasiNewton v1.17.1
   [26075421] NonlinearSolveSpectralMethods v1.9.0
   [510215fc] Observables v0.5.7
   [6fe1bfb0] OffsetArrays v1.18.0
@@ -370,14 +372,14 @@ Environment:
   [36348300] OptimizationOptimJL v0.4.25
   [42dfb2eb] OptimizationOptimisers v0.3.28
   [bac558e1] OrderedCollections v2.0.3
-  [6ad6398a] OrdinaryDiffEqBDF v2.4.17
+  [6ad6398a] OrdinaryDiffEqBDF v2.5.0
   [bbf590c4] OrdinaryDiffEqCore v4.22.0
-  [4302a76b] OrdinaryDiffEqDifferentiation v3.13.1
-⌃ [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.10.0
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.7.5
+  [4302a76b] OrdinaryDiffEqDifferentiation v3.14.0
+  [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.12.1
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.8.0
   [b4bd8bb3] OrdinaryDiffEqRosenbrockTableaus v2.4.2
-  [2d112036] OrdinaryDiffEqSDIRK v2.9.11
-  [b1df2697] OrdinaryDiffEqTsit5 v2.1.6
+  [2d112036] OrdinaryDiffEqSDIRK v2.10.0
+  [b1df2697] OrdinaryDiffEqTsit5 v2.2.0
   [90014a1f] PDMats v0.11.41
   [f57f5aa1] PNGFiles v0.4.5
   [19eb6ba3] Packing v0.5.1
@@ -397,7 +399,7 @@ Environment:
   [33c8b6b6] ProgressLogging v0.1.6
   [92933f4c] ProgressMeter v1.13.0
   [43287f4e] PtrArrays v1.4.0
-  [0c0d3e7f] PureKLU v1.7.0
+  [0c0d3e7f] PureKLU v1.7.1
   [4b34888f] QOI v1.0.3
   [1fd47b50] QuadGK v2.11.3
   [74087812] Random123 v1.7.1
@@ -415,7 +417,7 @@ Environment:
   [ae029012] Requires v1.3.1
   [9fe22ead] RespecializeParams v1.3.0
   [79098fc4] Rmath v0.9.0
-  [f2b01f46] Roots v3.0.17
+  [f2b01f46] Roots v3.0.18
   [5eaf0fd0] RoundingEmulator v0.2.1
   [7e49a35a] RuntimeGeneratedFunctions v0.5.27
   [9dfe8606] SCCNonlinearSolve v1.16.0
@@ -515,7 +517,7 @@ Environment:
   [905a6f67] Imath_jll v3.2.2+0
   [1d5cc7b8] IntelOpenMP_jll v2025.2.0+0
 ⌅ [9cc047cb] Ipopt_jll v300.1400.2000+1
-  [aacddb02] JpegTurbo_jll v3.2.1+0
+  [aacddb02] JpegTurbo_jll v3.2.2
   [c1c5ebd0] LAME_jll v4.1.0
   [88015f11] LERC_jll v4.3.1
   [dad2f222] LLVMExtra_jll v0.0.62+0
@@ -631,4 +633,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.70.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../lotka_volterra_universal_differential_equation/">« Learning Lotka–Volterra interactions</a><a class="docs-footer-nextpage" href="../inverse_egf_signaling/">EGF signaling across doses »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 18 December 2026 15:03">Friday 18 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../lotka_volterra_universal_differential_equation/">« Learning Lotka–Volterra interactions</a><a class="docs-footer-nextpage" href="../inverse_egf_signaling/">EGF signaling across doses »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 19 December 2026 00:46">Saturday 19 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
