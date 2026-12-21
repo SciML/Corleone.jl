@@ -100,3 +100,40 @@ end
     @test only(last(y[1].u)) ≈ decay(1.0) rtol = 1.0e-6
     @test only(last(y[2].u)) ≈ decay(2.0) rtol = 1.0e-6
 end
+
+@testset "Automatic fixed block: forward pass is inferred" begin
+    # `Parameter(prob, ...)` assembles its blocks and groups in `Any` collections, so the
+    # constructor itself is not inferred (it depends on runtime values). The layer it
+    # returns has a concrete type, so the forward pass must be inferred, for plain and
+    # dual-valued parameters and independent of the number of fixed parameters.
+    rhs!(du, u, p, t) = (du[1] = -sum(p) * u[1] + p[1]; du[2] = u[1] - p[2] * u[2]; nothing)
+    control = Tunable(1; default = zeros(4), lowerbound = 0.0, upperbound = 1.0) => [0.5, 1.0, 1.5]
+    function build(n, definitions...; fixed)
+        problem = ODEProblem(rhs!, [1.0, 0.5], (0.0, 2.0), fill(0.3, n))
+        return ShootingLayer(problem, Tsit5(), control, definitions...; fixed_parameters = fixed)
+    end
+    # The layer type does not grow with the number of fixed parameters.
+    @test typeof(build(6; fixed = 2:6)) === typeof(build(60; fixed = 2:60))
+
+    cases = (
+        "automatic block" => build(6; fixed = 2:6),
+        "no fixed parameters" => build(6; fixed = Int[]),
+        "one fixed parameter" => build(6; fixed = [6]),
+        "explicit and automatic block" => build(8, ParameterBlock(:w, Tunable([3, 4])); fixed = 5:8),
+    )
+    for (name, layer) in cases
+        @testset "$name" begin
+            @test isconcretetype(typeof(layer))
+            ps, st = LuxCore.setup(MersenneTwister(1), layer)
+            parameters = ComponentArray(ps)
+            dual = ComponentArray(ForwardDiff.Dual.(collect(parameters), 1.0), getaxes(parameters))
+            # The parameter layer alone, as the segment solver calls it ...
+            @inferred layer.parameter(0.0, ps.parameter, st.parameter)
+            @inferred layer.parameter(0.0, dual.parameter, st.parameter)
+            # ... and the whole forward pass.
+            trajectory, _ = @inferred layer(nothing, ps, st)
+            @test trajectory isa Trajectory
+            @inferred layer(nothing, dual, st)
+        end
+    end
+end
