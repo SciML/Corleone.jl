@@ -1,4 +1,4 @@
-using Test, Corleone, LuxCore, Random, ComponentArrays, ForwardDiff, OrdinaryDiffEqTsit5, SciMLBase
+using Test, Corleone, LuxCore, Random, ComponentArrays, ForwardDiff, OrdinaryDiffEqTsit5, SciMLBase, SciMLStructures
 
 # Forward-pass inference of the public entry points. An abstract return type spreads into
 # user losses, so these must stay concrete for plain and AD scalar types.
@@ -86,4 +86,39 @@ end
         # The reset at t = 0.5 restarts from its default value 1, leaving 0.5 time units of decay.
         @test last(trajectory.u)[1] ≈ exp(-0.5)  rtol = 1.0e-4
     end
+end
+
+@testset "Typed empty parameter values" begin
+    # `ArrayRepack` (any `Vector`-like `p`) keeps the element type; other repack types,
+    # such as those of custom SciMLStructures parameter objects, give the generic `Any[]`.
+    for T in (Float64, Float32)
+        empty = Corleone.empty_parameter_values(SciMLStructures.canonicalize(SciMLStructures.Tunable(), T[1, 2])[2])
+        @test empty isa Vector{T} && isempty(empty)
+    end
+    custom = Corleone.empty_parameter_values(:not_an_array_repack)
+    @test custom isa Vector{Any} && isempty(custom)
+end
+
+@testset "Segment problems carry states, derivatives, and parameters" begin
+    # The segment helper puts u0 and p, and du0 when a derivative handoff exists, into the
+    # problem instead of passing them as `solve` keywords. `internal_solve` reaches the du0
+    # method only for a `DAEProblem`, which the shooting layer solves through its own method,
+    # so it is exercised here directly.
+    dae!(res, du, u, p, t) = (res[1] = du[1] + p[1] * u[1]; res[2] = u[1] + u[2] - 1; nothing)
+    problem = DAEProblem(dae!, [-1.0, 0.0], [1.0, 0.0], (0.0, 1.0), [1.0]; differential_vars = [true, false])
+    u0, p, span = [0.5, 0.5], [2.0], (0.25, 0.75)
+
+    plain = Corleone.segment_inputs(problem, nothing, u0, p, span)
+    @test plain.u0 == u0 && plain.p == p && plain.tspan == span
+    @test plain.du0 == problem.du0                      # no handoff: the problem's own du0
+
+    du0 = [-1.0, 0.0]
+    handed = Corleone.segment_inputs(problem, du0, u0, p, span)
+    @test handed.u0 == u0 && handed.p == p && handed.tspan == span
+    @test handed.du0 == du0 && problem.du0 == [-1.0, 0.0] && problem.u0 == [1.0, 0.0]   # the problem itself is unchanged
+
+    # Step options are dropped from the segment problem.
+    options = DAEProblem(dae!, [-1.0, 0.0], [1.0, 0.0], (0.0, 1.0), [1.0]; save_everystep = true, dense = true, abstol = 1.0e-9)
+    segment = Corleone.segment_inputs(options, du0, u0, p, span)
+    @test !haskey(segment.kwargs, :save_everystep) && !haskey(segment.kwargs, :dense) && segment.kwargs[:abstol] == 1.0e-9
 end
