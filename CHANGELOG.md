@@ -1,3 +1,16 @@
+# Unreleased
+
+- Infer segment solves under ForwardDiff: later shooting segments put their states and
+  parameters in the segment problem before `solve`, as the first segment does. On a
+  121-segment problem, Dual-valued forward passes are about 23 % faster and allocate about
+  15 % less memory, and a ForwardDiff gradient is about 14 % faster.
+- Infer `Stages` forward passes, objectives, and constraints for NamedTuple and
+  ComponentArray parameters; the stage keys are now compile-time constants.
+- Infer `residual` for symbol, index, and function selectors, and problems without
+  parameters, whose parameter vector now keeps the element type of the problem's `p`.
+- `CorleoneDynamicOptProblem(::Stages, ...)` rejects unknown keywords, such as `lcons`
+  and `ucons`, instead of ignoring them.
+
 # Corleone 2.4 release
 
 CorleoneInverse 0.1.2 requires Corleone 2.4.

@@ -145,6 +145,11 @@ Return the observation residuals `(y - ŷ) / σ` of `experiment` for its predict
 trajectory, concatenated over its observations. At a reset time, the incoming state
 is observed. For expressions, `eval_module` supplies custom functions and
 constants and `evaluator` selects the compilation strategy.
+
+Symbol, index, and function selectors give an inferred `Vector`. An expression selector
+is compiled on every call (about 15 μs for an observation of ten samples), and its
+result is not inferred; repeated evaluations, such as in a fit, belong in a prepared
+problem (CorleoneInverse), which compiles each expression once.
 """
 function residual(experiment::Experiment, traj; eval_module::Module = @__MODULE__, evaluator = default_evaluator())
     return residual_from_samples(nothing, experiment, traj, (), eval_module, evaluator)
@@ -171,7 +176,8 @@ end
 function observation_sample_indices(traj, observation)
     indices = sample_indices(traj.t, observation.t, assigned_state_times(traj))
     all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its trajectory."))
-    return indices
+    # Narrow `Union{Nothing, Int}` once the search has succeeded, so callers index with `Int`.
+    return Vector{Int}(indices)
 end
 
 sample_selector(selector, traj, layer, eval_module, evaluator) = selector
@@ -251,7 +257,8 @@ observe(selector::Union{Symbol, Integer}, traj, k) = traj.u[k][state_index(traj,
 state_index(traj, selector) = SymbolicIndexingInterface.variable_index(traj, selector)
 # At a reset, observations read the incoming state; after a state assignment, they
 # read the assigned state.
-sample_indices(times, t, assigned = ()) = map(ti -> ti in assigned ? findlast(==(ti), times) : findfirst(==(ti), times), t)
+sample_indices(times, t, assigned = ()) =
+    Union{Nothing, Int}[ti in assigned ? findlast(==(ti), times) : findfirst(==(ti), times) for ti in t]
 assigned_state_times(traj) = state_assignment_times(layer_assignments(traj.layer))
 ChainRulesCore.@non_differentiable assigned_state_times(::Any)
 ChainRulesCore.@non_differentiable state_index(::Any, ::Any)
