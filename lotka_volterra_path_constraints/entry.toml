@@ -1,0 +1,11 @@
+built = "2026-12-21T03:26:16.911"
+commit = "809cfc2c4135e1f0c49e48b42bd2850dfe9ba070"
+julia = "1.13.5"
+key = "db09ca95683ca095e5b600d5f7f7fba2069bc191b9cbf4529a6474267b081e78"
+source_key = "96d0ab8b5f22143e0ffa6dd5b5c9ed99b4417d9fcf8b83b669cc51956fc937b5"
+version = 1
+
+[files]
+"lotka_volterra_path_constraints-figure-1.png" = "a9918feddfca0c16ed2d4fbbce73e23eaa239d0aa8472f9b18c192571f906ea9"
+"lotka_volterra_path_constraints.jl" = "f6ffa43b04f918172e78ed8cf772ddcb96e57c146b768a30e5816ab8a151254a"
+"lotka_volterra_path_constraints.md" = "76f2377713dbaecdd7ba647cc37a47879cdfbedd326198b60eb2055e62c36554"

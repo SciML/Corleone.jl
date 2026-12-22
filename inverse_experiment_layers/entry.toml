@@ -1,0 +1,10 @@
+built = "2026-12-22T02:57:47.542"
+commit = "fe82f24789f228d1849c7db507cb62e9390bfb35"
+julia = "1.13.5"
+key = "345e4f38b9f85cfeb04c51936139938bd25ce5f16bf7ee6446dba9b5272f6c95"
+source_key = "0501c19403c3513ff640bcae4fa1434048ef5eb5381ff152b1e386f3ae22e1cd"
+version = 1
+
+[files]
+"inverse_experiment_layers.jl" = "45924e62f47c8e519f824c73bf4501d7082587da03e6484fdd25ead7fb0d9d48"
+"inverse_experiment_layers.md" = "e1334818de31d79b7ad6f27b8817b447b58df2add72422d27223012edd00bf38"

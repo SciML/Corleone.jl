@@ -1,0 +1,11 @@
+built = "2026-12-21T03:31:27.856"
+commit = "809cfc2c4135e1f0c49e48b42bd2850dfe9ba070"
+julia = "1.13.5"
+key = "92abb181ab25e4702901825baa4a7dc265d26dbc82c011d8507628c807c5cc8f"
+source_key = "bfa658c5e5a17f3a6f59df336981825f8912064fb0b11c6bee7c168b2ea9beef"
+version = 1
+
+[files]
+"multistage_lotka_volterra-figure-1.png" = "024329fc6bcebfba1170361d896a27322fd18364a159d0b47c99789c2e21563f"
+"multistage_lotka_volterra.jl" = "f064b717e2dedb14778d1e00d861eeae93571e04c454e83fe3e9f0603652f8c3"
+"multistage_lotka_volterra.md" = "e246eb3c902af911d82459756b611562bd84d3a9bddb6417c7e6a682a2c26e32"

@@ -1,0 +1,11 @@
+built = "2026-12-22T03:37:52.290"
+commit = "7b7eb655425f4230074c0558a66d98e6fdb28a8e"
+julia = "1.13.5"
+key = "9eee7072f334e5de9dec577313aced2d8476462d4e708759b5b56e33a78d551e"
+source_key = "d1e9f85599d2cb3dc259207470e9959a75af3c95ad20b9f7358b28a9e3473ec4"
+version = 1
+
+[files]
+"compartmental_oed_problem-figure-1.png" = "6040ee874c4bfa6755af4569c22ffa04a4b7ff5efb44c08aeb37aa087e6efaf8"
+"compartmental_oed_problem.jl" = "40adce8b2a78bfae63db734ee2563363a3d63e45a2cedec6485379cb6da3352b"
+"compartmental_oed_problem.md" = "8cf0258df60cb89a2bcfa4872bbbc810967b5917eaeb52a153bd48bc361ba856"

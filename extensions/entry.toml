@@ -1,0 +1,10 @@
+built = "2026-12-22T03:38:05.567"
+commit = "7b7eb655425f4230074c0558a66d98e6fdb28a8e"
+julia = "1.13.5"
+key = "4a19f922fabe92dec1dfc190a544f8c0dd1ad511e8665ee5cd0f7f8c9ee60d80"
+source_key = "bfd7641cbe28327460975f007b64fb63f667b68ab86dd8a18a6294f59dbddd82"
+version = 1
+
+[files]
+"extensions.jl" = "4a6b0d58a13db3b38908fcacc3823963e562a2864fe8a31ce0e48c809486e66c"
+"extensions.md" = "9535e4a26feea3eba546f41b26df0e2745a99fed275fdd5a53df9d46e082eefe"

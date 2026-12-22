@@ -1,0 +1,11 @@
+built = "2026-12-22T03:01:31.994"
+commit = "fe82f24789f228d1849c7db507cb62e9390bfb35"
+julia = "1.13.5"
+key = "129227aff1a4a3c397656944f9ae035ad56d69b8df37976cace4e92a5f403ca7"
+source_key = "4cfc3ba9ec9597ed9691e77196c7b1222bb26a566228982942614d70bd987795"
+version = 1
+
+[files]
+"inverse_rober_dae-figure-1.png" = "a82eefd23f9830004b1edc0e723f359da1ad294593af703cd59e144bfe23375c"
+"inverse_rober_dae.jl" = "c8120eb22b8bf7413e431e6f80b74f711006511e006d1bfd80c689a3e68451c7"
+"inverse_rober_dae.md" = "642ee229874602de69ecfdd40eff465279948e5cf73b1ee2bc1c1526cbbbf931"
