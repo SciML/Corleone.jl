@@ -119,8 +119,8 @@ export ShootingLayer
 include("utilities/parameter_collections.jl")
 
 include("utilities/noise.jl")
-include("utilities/experiments.jl")
-include("layers/experiment.jl")
+include("utilities/experiment.jl")
+include("layers/experiments.jl")
 export Experiments, append_experiment
 export Observation, Experiment, experiment_state, residual, n_observations
 export CorleoneNormal, CorleoneLaplace, negative_log_likelihood
