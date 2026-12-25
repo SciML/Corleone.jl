@@ -620,11 +620,11 @@ function shooting_parameter_bounds(operation, select, layer, ps, st)
     bounds = container_parameter_bounds(operation, layer, ps, st, (:initialcondition, :parameter))
     variable_bounds = symbolic_parameter_bounds(
         bounds.initialcondition.initialconditions,
-        layer.sys, variable_symbols(layer.sys), select, layer.initialcondition.initialconditions
+        layer.sys, variable_symbols(layer.sys), variable_index, select, layer.initialcondition.initialconditions
     )
     parameter_bounds = symbolic_parameter_bounds(
         bounds.parameter.parameters,
-        layer.sys, parameter_symbols(layer.sys), select, layer.parameter.parameters
+        layer.sys, parameter_symbols(layer.sys), parameter_index, select, layer.parameter.parameters
     )
     return merge(
         bounds, (;
@@ -641,7 +641,7 @@ end
 get_bounds(cache::BlockBounds, ::Nothing) = cache.bounds
 is_integer_variable(::BlockBounds, ::Nothing) = false
 
-function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, select, layers)
+function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, indexof, select, layers)
     names = keys(template)
     fields = map(names) do name
         child = layers[name]
@@ -654,13 +654,13 @@ function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, select,
             inner_names = keys(template[name].parameter)
             inner = NamedTuple{inner_names}(
                 map(inner_names) do variable
-                    sym = only(filter(sym -> Symbol(sym) == variable, symbols))
+                    sym = index_symbol(cache, symbols, indexof(cache, variable), indexof)
                     parameter_bound_tree(template[name].parameter[variable], select(child.parameter[variable], cache, sym))
                 end
             )
             return merge(template[name], (; parameter = inner))
         end
-        sym = only(filter(sym -> Symbol(sym) == name, symbols))
+        sym = index_symbol(cache, symbols, indexof(cache, name), indexof)
         parameter_bound_tree(template[name], select(child, cache, sym))
     end
     return NamedTuple{names}(fields)
@@ -820,7 +820,7 @@ function timegrid_parameter_index(sys, key)
     return Int(index)
 end
 
-parameter_name(sys, symbols, index) = Symbol(only(filter(sym -> parameter_index(sys, sym) == index, symbols)))
+parameter_name(sys, symbols, index) = Symbol(index_symbol(sys, symbols, index, parameter_index))
 
 function normalize_timegrid(grid, (t0, tf))
     (isnothing(grid) || isempty(grid)) && return nothing
@@ -861,7 +861,7 @@ end
 function resample_control(sys, symbols, values, plan, collection, member, interpolation)
     resampled = resample_values(values, plan)
     interpolation === :constant && return resampled
-    sym = only(filter(sym -> Symbol(sym) == member, symbols))
+    sym = index_symbol(sys, symbols, parameter_index(sys, member), parameter_index)
     is_integer_variable(sys, sym) && (resampled = round.(resampled))
     transform = collection_transform(collection)
     transform isa BoundedTransform || return resampled
