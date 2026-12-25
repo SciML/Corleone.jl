@@ -33,18 +33,6 @@ run_qa(
         # Established AD and symbolic indexing APIs that are not declared public.
         # `profile_backend` is CorleoneInverse's own hook for the LikelihoodProfiler extension.
         all_qualified_accesses_are_public = (; ignore = (:jacobian, :hessian, :profile_backend)),
-        # Corleone's dynamic optimization and observation preparation hooks.
-        all_explicit_imports_are_public = (;
-            ignore = (
-                :collect_expression_times!, :compile_trajectory_expression, :evaluate_trajectory_objective,
-                :experiment_fields, :expression_sample_grid, :expression_symbol_indices,
-                :get_saveat, :internal_values, :natural_values, :observation_residual, :optimization_matching, :optimization_matching!,
-                :optimization_prediction, :optimization_schedule, :optimization_times, :optimization_trajectory,
-                :parameter_collections, :prepare_constraint_bounds, :prepare_dynamic_opt_problem,
-                :observation_sample_indices, :scalar_objective, :state_index,
-                :noise_scale_map, :observation_negative_log_likelihood, :prepare_noise,
-            ),
-        ),
     ),
     api_docs_kwargs = (; docs_src = joinpath(@__DIR__, "..", "..", "docs", "src")),
     reexports_allow = CORLEONE_REEXPORTS,

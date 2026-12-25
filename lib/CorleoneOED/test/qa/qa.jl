@@ -61,18 +61,14 @@ run_qa(
         # Private hooks used by the augmentation and shooting-layer adapter.
         all_qualified_accesses_are_public = (;
             ignore = (
-                :AbstractDEAlgorithm, :AbstractDEProblem, :AbstractAnnotation,
-                :FixedLayer, :PassThrough, :Tunable, :canonicalize,
+                # Upstream SciMLBase, SciMLStructures, Symbolics, and SII APIs not declared public.
+                :AbstractDEAlgorithm, :AbstractDEProblem,
+                :Tunable, :canonicalize,
                 :getdefaultval, :setdefaultval, :variables, :jacobian,
-                :get_timestops, :is_tunable, :parameter_values_at_time,
-                :optimization_schedule, :optimization_matching, :optimization_matching!,
-                :parameter_bound_tree, :constraint_bound_entries,
+                :parameter_values_at_time,
                 # The static layer pins ForwardDiff's chunk size (needed for inference)
                 # and differentiates inputs with `gradient`; neither is declared public.
                 :Chunk, :JacobianConfig, :gradient,
-                # Optimization-bridge hooks specialized for the static trajectory.
-                :optimization_times, :constraint_buffer,
-                :VectorParameter, :block_indices,
             ),
         ),
     ),
