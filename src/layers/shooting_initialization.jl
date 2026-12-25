@@ -27,7 +27,7 @@ initialization_values(values::Union{Tuple{Vararg{Pair}}, AbstractVector{<:Pair}}
 initialization_values(values) = values
 
 function shooting_initialization_bounds(layer, i)
-    symbol = only(filter(sym -> variable_index(layer.sys, sym) == i, variable_symbols(layer.sys)))
+    symbol = index_symbol(layer.sys, variable_symbols(layer.sys), i, variable_index)
     return get(default_bounds(layer.sys), symbol, (-Inf, Inf))
 end
 

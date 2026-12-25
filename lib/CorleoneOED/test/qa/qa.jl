@@ -62,7 +62,7 @@ run_qa(
         all_qualified_accesses_are_public = (;
             ignore = (
                 :AbstractDEAlgorithm, :AbstractDEProblem, :AbstractAnnotation,
-                :FixedLayer, :PassThrough, :Tunable, :canonicalize,
+                :FixedLayer, :Tunable, :canonicalize,
                 :getdefaultval, :setdefaultval, :variables, :jacobian,
                 :get_timestops, :is_tunable, :parameter_values_at_time,
                 :optimization_schedule, :optimization_matching, :optimization_matching!,
@@ -72,7 +72,7 @@ run_qa(
                 :Chunk, :JacobianConfig, :gradient,
                 # Optimization-bridge hooks specialized for the static trajectory.
                 :optimization_times, :constraint_buffer,
-                :VectorParameter, :block_indices,
+                :block_indices,
             ),
         ),
     ),

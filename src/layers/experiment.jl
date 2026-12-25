@@ -6,8 +6,21 @@
 end
 (layer::ExperimentLayer)(::Any, ps, st) = ps, st
 
-# Split grouped layers by semantic index before grouping each ownership domain.
-# This is construction only; forward calls merge disjoint NamedTuple branches.
+"""
+    experiment_entries(layer, sys, variable)
+
+Walk a built [`InitialConditions`](@ref) layer when `variable` is `true`, or a
+built [`Parameter`](@ref) layer otherwise, and return one entry per semantic
+index, sorted by index. `FixedLayer` wrappers are unwrapped, grouped collections
+are split, pass-through states are kept, and each scalar index is mapped back to
+its symbol in `sys`.
+
+Each entry is a `NamedTuple` with `index`, `sym`, `name`, `grid`, `parameter`,
+and `fixed`. Pass-through states have `parameter === nothing`. Parameter blocks
+also carry `indices` and `block = true`, with `sym === nothing`. This is
+construction-time code used by experiment assembly and by sublibraries that
+rebuild annotations from an existing shooting layer.
+"""
 function experiment_entries(layer, sys, variable)
     children = variable ? layer.initialconditions : layer.parameters
     symbols = variable ? variable_symbols(sys) : parameter_symbols(sys)
@@ -28,7 +41,7 @@ function experiment_entries(layer, sys, variable)
         end
         if child isa PassThrough
             index = only(indices)
-            sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
+            sym = index_symbol(sys, symbols, index, indexof)
             push!(entries, (; index, sym, name = child.name, grid = nothing, parameter = nothing, fixed = false))
             continue
         end
@@ -36,7 +49,7 @@ function experiment_entries(layer, sys, variable)
         for (index, collection) in zip(indices, collections)
             leaf_fixed = fixed || collection isa FixedLayer
             collection = collection isa FixedLayer ? collection.layer : collection
-            sym = only(filter(sym -> indexof(sys, sym) == index, symbols))
+            sym = index_symbol(sys, symbols, index, indexof)
             transform = collection.transform isa BoundedTransform ? BoundedTransform(get_bounds(sys, sym)...) : collection.transform
             collection = ParameterCollection(collection.init_parameters, collection.out_dims, transform, collection.prior)
             push!(entries, (; index, sym, name = Symbol(sym), grid = child.lookup.collection, parameter = collection, fixed = leaf_fixed))

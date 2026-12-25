@@ -654,12 +654,14 @@ function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, select,
             inner_names = keys(template[name].parameter)
             inner = NamedTuple{inner_names}(
                 map(inner_names) do variable
+                    # Layer keys are Symbols; MTK stores the original symbolic names.
                     sym = only(filter(sym -> Symbol(sym) == variable, symbols))
                     parameter_bound_tree(template[name].parameter[variable], select(child.parameter[variable], cache, sym))
                 end
             )
             return merge(template[name], (; parameter = inner))
         end
+        # Layer keys are Symbols; MTK stores the original symbolic names.
         sym = only(filter(sym -> Symbol(sym) == name, symbols))
         parameter_bound_tree(template[name], select(child, cache, sym))
     end
@@ -820,7 +822,7 @@ function timegrid_parameter_index(sys, key)
     return Int(index)
 end
 
-parameter_name(sys, symbols, index) = Symbol(only(filter(sym -> parameter_index(sys, sym) == index, symbols)))
+parameter_name(sys, symbols, index) = Symbol(index_symbol(sys, symbols, index, parameter_index))
 
 function normalize_timegrid(grid, (t0, tf))
     (isnothing(grid) || isempty(grid)) && return nothing
@@ -861,6 +863,7 @@ end
 function resample_control(sys, symbols, values, plan, collection, member, interpolation)
     resampled = resample_values(values, plan)
     interpolation === :constant && return resampled
+    # Member names are Symbols; MTK stores the original symbolic names.
     sym = only(filter(sym -> Symbol(sym) == member, symbols))
     is_integer_variable(sys, sym) && (resampled = round.(resampled))
     transform = collection_transform(collection)

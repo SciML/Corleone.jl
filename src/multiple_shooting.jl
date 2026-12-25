@@ -57,7 +57,7 @@ function legacy_lift_states(layer, times, ensemblealg)
                 child = ic.parameter[name]
                 check_unlifted_prior(child)
                 i = selected[j]
-                sym = only(filter(sym -> variable_index(layer.sys, sym) == i, variable_symbols(layer.sys)))
+                sym = index_symbol(layer.sys, variable_symbols(layer.sys), i, variable_index)
                 fallback = clamp(values[i], get_bounds(layer.sys, sym)...)
                 initialize = function (rng, n)
                     existing = child.init_parameters(rng, child.out_dims)
@@ -68,7 +68,7 @@ function legacy_lift_states(layer, times, ensemblealg)
             return InitialCondition(grid, parameter; name = ic.name)
         end
         index = only(selected)
-        sym = only(filter(sym -> variable_index(layer.sys, sym) == index, variable_symbols(layer.sys)))
+        sym = index_symbol(layer.sys, variable_symbols(layer.sys), index, variable_index)
         bounds = get_bounds(layer.sys, sym)
         fallback = clamp(values[index], bounds...)
         if ic isa PassThrough
