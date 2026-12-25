@@ -18,6 +18,11 @@
 /docs/src/democards/
 
 /docs/.cache/
+# CorleoneGame generated run artifacts. Reference CSVs and report.txt stay tracked.
+lib/CorleoneGame/**/output*/run.log
+lib/CorleoneGame/**/output*/run_*.log
+lib/CorleoneGame/**/output*/iterations/
+lib/CorleoneGame/**/output*/*.png
 # Manual pages generated from docs/manual (see docs/tutorials.toml).
 /docs/src/modelingtoolkit.md
 /docs/src/modelingtoolkit.jl

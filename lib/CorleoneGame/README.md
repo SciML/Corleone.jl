@@ -16,7 +16,7 @@ biological dynamic games described in the preprint
 | --- | --- |
 | [`src/`](src) | `CorleoneGame.jl` (game definition and solver), `utils.jl` (CSV output, plots, replotting, synthetic data, logging), and [`CorleoneGame.md`](src/CorleoneGame.md), the description of the interface |
 | [`library/`](library) | The 25 cases of the benchmark library, one directory per case with the case file and the saved results in `output/`; see [`library/README.md`](library/README.md) |
-| [`examples/`](examples) | Further games that are not part of the library: retired candidate cases and the co-evolution study; see [`examples/README.md`](examples/README.md) |
+| [`examples/`](examples) | Further games that are not part of the library: retired candidate cases; see [`examples/README.md`](examples/README.md) |
 | [`scripts/`](scripts) | `run_library.jl` (batch solve of library cases) and `plot_library.jl` (redraw plots from saved CSVs) |
 | [`test/`](test) | Package tests, started from `test/runtests.jl` |
 
@@ -70,7 +70,8 @@ julia --project=. library/CASE/CASE.jl synthetic   # synthetic observations from
 
 A single-shooting run writes `library/CASE/output/` (multiple shooting:
 `output_multiple/`), including `run.log`, which receives the same stdout, stderr,
-and warnings as the console. Each run replaces its previous log.
+and warnings as the console. Each run replaces its previous log. The repository
+keeps the reference CSVs and `report.txt`; logs and plots are generated locally.
 
 From Julia, load the package and include a case file:
 
