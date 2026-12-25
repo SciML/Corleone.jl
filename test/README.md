@@ -6,13 +6,19 @@ Run from the repository root. Each named group uses its own dependency environme
 GROUP=Core julia --project=. -e 'using Pkg; Pkg.test()'
 GROUP=Examples julia --project=. -e 'using Pkg; Pkg.test()'
 GROUP=DataFrames julia --project=. -e 'using Pkg; Pkg.test()'
+GROUP=Tables julia --project=. -e 'using Pkg; Pkg.test()'
+GROUP=PEtab julia --project=. -e 'using Pkg; Pkg.test()'
+GROUP=PEtabSuite julia --project=. -e 'using Pkg; Pkg.test()'
+GROUP=PEtabSciML julia --project=. -e 'using Pkg; Pkg.test()'
 GROUP=Plotting julia --project=. -e 'using Pkg; Pkg.test()'
 GROUP=QA julia --project=. -e 'using Pkg; Pkg.test()'
 GROUP=Differentiation julia --project=. -e 'using Pkg; Pkg.test()'
 GROUP=Distributed julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-The default `All` selection runs Core. The other groups have separate CI jobs.
+The default `All` selection runs Core. The other groups have separate CI jobs;
+the `Core 32-bit` entry in `test/test_groups.toml` runs `GROUP=Core` on 32-bit
+Linux (`x86`).
 Set `JULIA_NUM_THREADS=2` or higher to exercise threaded execution with multiple
 threads.
 
@@ -42,6 +48,12 @@ support.
 
 DataFrames checks PEtab-style measurement import, replicate residuals, observable
 mappings, experiment batches, and trajectory export including reset samples.
+
+Tables checks PEtab-style measurement import and trajectory export using generic
+Tables.jl sources and CSV files.
+
+PEtab checks reading PEtab problem files, priors, and measurements, as well as
+importing and assembling SBML models through SBMLImporter and ModelingToolkit.
 
 PEtabSuite runs the SBML cases of the PEtab v2 test suite, pinned to one commit in
 `test/petabsuite/Artifacts.toml` and downloaded on first use. Cases that need
