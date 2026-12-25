@@ -110,7 +110,7 @@ export experiments_from_table, trajectories_table, experiments_from_dataframe, t
 # Extensions
 is_extension_loaded(::Val) = false
 
-include("optimization.jl")
+include("bounds.jl")
 include("utilities/Utilities.jl")
 
 include("layers/Layers.jl")
