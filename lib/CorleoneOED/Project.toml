@@ -30,7 +30,7 @@ OrdinaryDiffEqCore = "bbf590c4-e513-4bbe-9b18-05decba2e5d8"
 [compat]
 ADTypes = "1.22"
 ChainRulesCore = "1.26"
-Corleone = "2.2"
+Corleone = "2.7"
 ComponentArrays = "0.15"
 DocStringExtensions = "0.9.3"
 ForwardDiff = "1.4"

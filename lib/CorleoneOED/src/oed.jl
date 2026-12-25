@@ -142,41 +142,36 @@ function OEDLayer(
     return OEDLayer(shooting, augmented, (; observed, discrete, continuous), selected, basis)
 end
 
+# Initial-condition lookups store a time-to-slot dictionary; constructors want times.
+shooting_entry_grid(grid::AbstractDict) = sort!(collect(keys(grid)); by = time -> grid[time])
+shooting_entry_grid(grid) = grid
+
 function shooting_definitions(layer::ShootingLayer)
     definitions = Pair[]
-    for (kind, collection, indices) in (
-            (Val(:parameter), layer.parameter.parameters, layer.parameter.indices),
-            (Val(:variable), layer.initialcondition.initialconditions, layer.initialcondition.indices),
+    for (kind, collection, variable) in (
+            (Val(:parameter), layer.parameter, false),
+            (Val(:variable), layer.initialcondition, true),
         )
-        for (group, entry) in enumerate(values(collection))
-            fixed = entry isa Corleone.FixedLayer
-            child = fixed ? entry.layer : entry
-            child isa Corleone.PassThrough && continue
-            if child isa Corleone.VectorParameter
-                parameter = child.parameter
-                constructor = fixed ? Constant : Tunable
+        for entry in Corleone.experiment_entries(collection, layer.sys, variable)
+            parameter = entry.parameter
+            if get(entry, :block, false)
+                constructor = entry.fixed ? Constant : Tunable
                 annotation = constructor(
-                    indices[group]; kind, default = parameter.init_parameters,
+                    entry.indices; kind, default = parameter.init_parameters,
                     transform = parameter.transform, prior = parameter.prior,
                 )
-                push!(definitions, Corleone.ParameterBlock(child.name, annotation) => nothing)
+                push!(definitions, Corleone.ParameterBlock(entry.name, annotation) => nothing)
                 continue
             end
-            grid = child.lookup.collection
-            grid = grid isa AbstractDict ? sort!(collect(keys(grid)); by = time -> grid[time]) : grid
-            members = child.parameter isa NamedTuple ? values(child.parameter) : (child.parameter,)
-            for (index, member) in zip(indices[group], members)
-                held = fixed || member isa Corleone.FixedLayer
-                parameter = member isa Corleone.FixedLayer ? member.layer : member
-                symbols = kind === Val(:variable) ? variable_symbols(layer.sys) : parameter_symbols(layer.sys)
-                indexof = kind === Val(:variable) ? variable_index : parameter_index
-                sym = Corleone.index_symbol(layer.sys, symbols, index, indexof)
-                # Identity collections keep live symbolic bounds; other transforms own their domain.
-                transform = parameter.transform isa BoundedTransform ?
-                    BoundedTransform(get_bounds(layer.sys, sym)...) : parameter.transform
-                constructor = held ? Constant : Tunable
-                push!(definitions, constructor(index; kind, default = parameter.init_parameters, transform, prior = parameter.prior) => grid)
-            end
+            isnothing(parameter) && continue
+            constructor = entry.fixed ? Constant : Tunable
+            push!(
+                definitions,
+                constructor(
+                    entry.index; kind, default = parameter.init_parameters,
+                    transform = parameter.transform, prior = parameter.prior,
+                ) => shooting_entry_grid(entry.grid),
+            )
         end
     end
     return definitions
