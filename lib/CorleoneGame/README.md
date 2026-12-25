@@ -129,7 +129,7 @@ grids, solvers and fallbacks, warm starts, point costs, duration parameters,
 periodic-return constraints), the utilities (CSV output, plots and display labels,
 replotting, synthetic observations, logging), and that every library case
 constructs a valid game. Individual cases are not solved. A subset is selected
-with the environment variable `GROUP` (`Core`, `Utils`, or `Library`), e.g.,
+with the environment variable `GROUP` (`Core`, `Utils`, `Library`, or `QA`), e.g.,
 `GROUP=Core julia --project=. -e 'using Pkg; Pkg.test()'`. The tests do not
 establish global equilibria or biological calibration.
 
