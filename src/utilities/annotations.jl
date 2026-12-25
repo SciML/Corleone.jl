@@ -42,16 +42,13 @@ set_variable(x::AbstractAnnotation) = remake(x, kind = Val{:variable}())
 is_variable(x::AbstractAnnotation) = has_kind(x) && get_kind(x) == Val{:variable}()
 
 is_integer_variable(x::AbstractAnnotation) = something(get_integer(x), false)
-relax_integer_variable(x::AbstractAnnotation) = set_integer(x, false)
 
 get_bounds(x::AbstractAnnotation) = annotation_bounds(get_transform(x))
 get_lowerbound(x::AbstractAnnotation) = first(get_bounds(x))
 get_upperbound(x::AbstractAnnotation) = last(get_bounds(x))
 has_lowerbound(x::AbstractAnnotation) = !isnothing(get_lowerbound(x))
 has_upperbound(x::AbstractAnnotation) = !isnothing(get_upperbound(x))
-set_lowerbound(x::AbstractAnnotation, value) = remake(x; lowerbound = value)
-set_upperbound(x::AbstractAnnotation, value) = remake(x; upperbound = value)
-has_bounds(x::AbstractAnnotation) = has_lowerbound(x) &&  has_upperbound(x)
+has_bounds(x::AbstractAnnotation) = has_lowerbound(x) && has_upperbound(x)
 
 function is_fully_specified(x::AbstractAnnotation)
     return is_minimum_specified(x) && has_index(x) && has_sym(x) && has_default(x) &&
