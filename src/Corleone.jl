@@ -148,7 +148,7 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 
 include("deprecation/controls.jl")
 include("deprecation/single_shooting.jl")
-include("multiple_shooting.jl")
+include("deprecation/multiple_shooting.jl")
 export ControlParameter, SingleShootingLayer, MultipleShootingLayer
 
 include("multistage.jl")
