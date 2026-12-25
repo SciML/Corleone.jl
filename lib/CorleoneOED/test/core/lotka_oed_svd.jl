@@ -12,10 +12,10 @@ sol, _ = oed(nothing, p, st)
 @test collect(ub) == ones(length(cgrid) + length(tgrid1) + length(tgrid2))
 
 res = zeros(3)
-@test_nowarn CorleoneOED.get_sampling_sums!(res, oed, nothing, ps, st)
+@test_nowarn sampling_sums!(res, oed, nothing, ps, st)
 @test [12.0, 12.0, 0.0] == res
-@test CorleoneOED.get_sampling_sums(oed, nothing, ps, st) == res[1:2]
-@test_nowarn @inferred CorleoneOED.get_sampling_sums(oed, nothing, ps, st)
+@test sampling_sums(oed, nothing, ps, st) == res[1:2]
+@test_nowarn @inferred sampling_sums(oed, nothing, ps, st)
 
 
 optprob = OptimizationProblem(oed, ACriterion(), M = [4.0, 4.0])

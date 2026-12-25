@@ -105,27 +105,49 @@ function sampling_sums(multi::MultiExperimentLayer, x, ps, st)
         )
     )
 end
-function sampling_sums!(res, multi::MultiExperimentLayer, args...)
-    length(res) >= n_observed(multi) || throw(DimensionMismatch("Incorrect sampling budget buffer length."))
-    copyto!(res, sampling_sums(multi, args...))
+n_observed(multi::MultiExperimentLayer) = sum(n_observed, values(multi.experiments))
+"""
+$(SIGNATURES)
+
+Write `sampling_sums(layer, args...)` into the prefix of `res` and return `res`.
+The buffer must have at least one entry per measurement; its remaining entries
+are unchanged. Throw `DimensionMismatch` for a shorter buffer. The buffer element
+type must accommodate the current numerical/AD values; the function does not solve
+when using the direct parameter/state form.
+"""
+function sampling_sums!(res, layer::Union{OEDLayer, MultiExperimentLayer}, args...)
+    length(res) >= n_observed(layer) || throw(DimensionMismatch("Expected $(n_observed(layer)) sampling budgets."))
+    copyto!(res, sampling_sums(layer, args...))
     return res
 end
-n_observed(multi::MultiExperimentLayer) = sum(n_observed, values(multi.experiments))
 Corleone.get_number_of_shooting_constraints(multi::MultiExperimentLayer, ps, st) = sum(map_experiments(get_number_of_shooting_constraints, multi, ps, st))
 Corleone.shooting_constraints(multi::MultiExperimentLayer, trajectories::NamedTuple) = reduce(vcat, values(map(shooting_constraints, trajectories)))
 function Corleone.shooting_constraints!(res, multi::MultiExperimentLayer, trajectories::NamedTuple)
     copyto!(res, shooting_constraints(multi, trajectories))
     return res
 end
-function update_fim(multi::MultiExperimentLayer, experiments, st)
+"""
+$(SIGNATURES)
+
+Return state with the information from completed experiments added to `F_init`.
+Each experiment supplies `ps` and may supply its own `st` (otherwise use `st`).
+Existing priors are excluded from each experiment's contribution to avoid counting
+them repeatedly. The two-argument form starts from freshly initialized state.
+An empty collection returns the original state. Otherwise return a merged state
+without mutating the destination prior. Every supplied record is re-evaluated;
+keep the parameters and state used by that completed experiment. Single-experiment
+priors use its direction coordinates; multi-experiment priors use the sorted union
+of physical coordinates. Numerical records are not detached from AD.
+"""
+function update_fim(layer::Union{OEDLayer, MultiExperimentLayer}, experiments, st)
     isempty(experiments) && return st
     added = sum(experiments) do experiment
         local_st = hasproperty(experiment, :st) ? experiment.st : st
-        first(fisher_information(multi, nothing, experiment.ps, local_st; add_initial = false))
+        first(fisher_information(layer, nothing, experiment.ps, local_st; add_initial = false))
     end
     return merge(st, (; F_init = st.F_init + added))
 end
-update_fim(multi::MultiExperimentLayer, experiments) = update_fim(multi, experiments, LuxCore.initialstates(Random.default_rng(), multi))
+update_fim(layer::Union{OEDLayer, MultiExperimentLayer}, experiments) = update_fim(layer, experiments, LuxCore.initialstates(Random.default_rng(), layer))
 
 Corleone.optimization_schedule(::MultiExperimentLayer, st) = map(state -> state.timestops, st.experiments)
 Corleone.optimization_matching(layer::MultiExperimentLayer, trajectories::NamedTuple) = shooting_constraints(layer, trajectories)
