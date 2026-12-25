@@ -10,4 +10,3 @@ versions = ["1", "pre"]
 
 [QA]
 versions = ["1"]
-
