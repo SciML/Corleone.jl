@@ -1,31 +1,32 @@
 name = "OptimalControlBenchmarks"
 uuid = "d147904a-1eb9-11f1-01e7-bdf88e0f9445"
 authors = ["Robert Lampel", "Julius Martensen", "Christoph Plate", "Reinhold Wittmann"]
-version = "0.1.0"
+version = "0.2.0"
 
 [deps]
-CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 ComponentArrays = "b0b7db55-cfe3-40fc-9ded-d10e2dbeff66"
 Corleone = "2751e0db-33e9-4374-b36d-b7219e1e6b40"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
-LuxCore = "bb33d45b-7691-41d6-9220-0943567d0623"
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 ModelingToolkitBase = "7771a370-6774-4173-bd38-47e70ca0b839"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationMOI = "fd9f6733-72f4-499f-8506-86b2bdd0dea1"
 OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
-Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 
 [sources]
 Corleone = {path = "../.."}
 
 [weakdeps]
+Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 # Match Corleone's optional Hessian interface when Optimization loads it.
 OptimizationBase = "bca83a33-5cc9-4baa-983d-23429ab6bcbb"
 # ImplicitDiscreteSolve 2.1.1 uses the two-parameter controller options from 4.4.
 OrdinaryDiffEqCore = "bbf590c4-e513-4bbe-9b18-05decba2e5d8"
+
+[extensions]
+OptimalControlBenchmarksMakieExt = "Makie"
 
 [compat]
 LinearAlgebra = "1"
@@ -35,7 +36,7 @@ Corleone = "2.2"
 DocStringExtensions = "0.9.3"
 ForwardDiff = "1.3"
 Ipopt = "1"
-LuxCore = "1.4"
+Makie = "0.24.11"
 ModelingToolkit = "11.22.0"
 ModelingToolkitBase = "1.32.0"
 Optimization = "5"
@@ -44,7 +45,6 @@ OptimizationMOI = "1.4"
 OrdinaryDiffEqCore = "4.4"
 OrdinaryDiffEqTsit5 = "2"
 Pkg = "1"
-Random = "1"
 SafeTestsets = "0.1"
 SciMLTesting = "2.6"
 Symbolics = "7.2.0"
@@ -52,6 +52,7 @@ Test = "1"
 julia = "1.10"
 
 [extras]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Ipopt = "b6b21f68-93f8-5de0-b562-5493be1d77c9"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
@@ -60,4 +61,4 @@ SciMLTesting = "09d9d899-5365-40a9-917a-5f67fddea283"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["LinearAlgebra", "Ipopt", "Pkg", "SafeTestsets", "SciMLTesting", "Test"]
+test = ["CairoMakie", "LinearAlgebra", "Ipopt", "Pkg", "SafeTestsets", "SciMLTesting", "Test"]

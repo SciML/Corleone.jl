@@ -27,8 +27,9 @@ end
 $(SIGNATURES)
 
 Prepare and solve a benchmark with Corleone's SciMLBase optimization bridge.
-`plot_res=true` displays the resulting states, controls, and quadratures. Reconstruct
-optimizer values with the selected vectorizer and reuse the prepared model's state.
+`plot_res = true` displays the resulting states, controls, and quadratures (requires
+a Makie backend such as `CairoMakie` to be loaded). Reconstruct optimizer values
+with the selected vectorizer and reuse the prepared model's state.
 
 `AD` defaults to `AutoForwardDiff()`. `vectorize` defaults to Corleone's loaded
 vectorizer. `model_kwargs` configure `prepare_benchmark`; remaining keywords
@@ -37,10 +38,17 @@ tolerance, or limited-memory Hessian approximation. Return the optimization solu
 including its actual solver status; convergence is not assumed.
 """
 function solve_with_corleone(
-        benchmark, optimizer, grids::BenchmarkGrids, plot_res::Bool = true;
-        algorithm = Tsit5(), AD = AutoForwardDiff(), vectorize = default_vectorizer(),
-        model_kwargs = (;), kwargs...
+        benchmark, optimizer, grids::BenchmarkGrids;
+        plot_res::Bool = false, algorithm = Tsit5(), AD = AutoForwardDiff(),
+        vectorize = default_vectorizer(), model_kwargs = (;), kwargs...
     )
+    if plot_res && isnothing(Base.get_extension(@__MODULE__, :OptimalControlBenchmarksMakieExt))
+        throw(
+            ArgumentError(
+                lazy"solve_with_corleone with plot_res = true requires a Makie backend to be loaded (e.g. `using CairoMakie`)."
+            )
+        )
+    end
     model = prepare_benchmark(benchmark, grids; algorithm, model_kwargs...)
     optprob = OptimizationProblem(model, AD; vectorize)
     options = (; max_iter = 100, tol = 5.0e-6, hessian_approximation = "limited-memory", kwargs...)

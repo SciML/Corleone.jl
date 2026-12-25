@@ -1,5 +1,5 @@
 using OptimalControlBenchmarks, Corleone, Test, ComponentArrays, ForwardDiff, Ipopt
-using Optimization, LuxCore, Random, LinearAlgebra
+using Optimization, LinearAlgebra
 const OCB = OptimalControlBenchmarks
 
 # Exact integral of the piecewise-constant LQR trajectory x'=-x+u, x(0)=1.
@@ -25,19 +25,38 @@ end
         @test length(control_symbols(model.layer.sys)) == 1
         @test get_number_of_shooting_constraints(model.layer, model.ps, model.st) == (isempty(shooting) ? 0 : 2)
         solution = solve_with_corleone(
-            OCB.lqr, Ipopt.Optimizer(), grids, false;
+            OCB.lqr, Ipopt.Optimizer(), grids;
             model_kwargs = (; problem_kwargs = (; abstol = 1.0e-10, reltol = 1.0e-10)),
             print_level = 0, tol = 1.0e-9, max_iter = 200
         )
-        @test OCB.Optimization.SciMLBase.successful_retcode(solution)
+        @test Optimization.SciMLBase.successful_retcode(solution)
         @test solution.objective ≈ optimum rtol = 1.0e-7
         _, reconstruct = pack(default_vectorizer(), model.ps)
         current = reconstruct(solution.u)
         trajectory, _ = model.layer((model.layer.problem, model.evaluation_grid), current, model.st)
         @test norm(shooting_constraints(trajectory)) < 1.0e-6
-        @test OCB.plot_oc_problem(trajectory) isa OCB.CairoMakie.Figure
+        @test_throws ArgumentError OCB.plot_oc_problem(trajectory)
+        @test_throws ArgumentError solve_with_corleone(OCB.lqr, Ipopt.Optimizer(), grids; plot_res = true)
         @test grids.control_grid == [0.0, 0.25, 0.5, 0.75, 1.0]
     end
+end
+
+using CairoMakie
+
+@testset "Plotting extension loads with CairoMakie" begin
+    grids = BenchmarkGrids(; control_grid = [0.0, 0.25, 0.5, 0.75, 1.0], constraint_grid = [0.0, 0.5, 1.0])
+    model = prepare_benchmark(OCB.lqr, grids; problem_kwargs = (; abstol = 1.0e-10, reltol = 1.0e-10))
+    solution = solve_with_corleone(
+        OCB.lqr, Ipopt.Optimizer(), grids;
+        model_kwargs = (; problem_kwargs = (; abstol = 1.0e-10, reltol = 1.0e-10)),
+        print_level = 0, tol = 1.0e-9, max_iter = 200
+    )
+    _, reconstruct = pack(default_vectorizer(), model.ps)
+    trajectory, _ = model.layer(
+        (model.layer.problem, model.evaluation_grid), reconstruct(solution.u), model.st
+    )
+    @test OCB.plot_oc_problem(trajectory) isa CairoMakie.Figure
+    @test_throws MethodError OCB.plot_oc_problem(trajectory, 1, 1)
 end
 
 @testset "Symbolic constraints, metadata, and returned timings" begin
@@ -54,7 +73,7 @@ end
     @test only(records).name == :lqr
     @test only(records).time > 0
     @test isfinite(only(records).objective)
-    @test OCB.Optimization.SciMLBase.successful_retcode(only(records).retcode)
+    @test Optimization.SciMLBase.successful_retcode(only(records).retcode)
     @test grids.control_grid == [0.0, 0.5]
 end
 
