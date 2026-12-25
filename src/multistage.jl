@@ -589,15 +589,39 @@ $(SIGNATURES)
 
 Construct a `CorleoneDynamicOptProblem` and its `OptimizationProblem` facade for a
 `Stages` container, accepting the multistage `loss` and per-stage `constraints`.
+The `vectorize` keyword selects the packing implementation and defaults to
+[`default_vectorizer`](@ref). Supply `ps` and `st` together to retain initialized
+parameters and state; otherwise setup runs once. Remaining keywords are forwarded
+to the prepared-problem constructor.
+"""
+function SciMLBase.OptimizationProblem(
+        stages::Stages,
+        ad::SciMLBase.ADTypes.AbstractADType;
+        vectorize = default_vectorizer(),
+        loss, constraints = (), parameter_constraints = nothing,
+        ps = nothing, st = nothing,
+        rng::Random.AbstractRNG = Random.default_rng(), kwargs...
+    )
+    problem = CorleoneDynamicOptProblem(
+        stages, loss, constraints...; rng, ps, st, parameter_constraints
+    )
+    return SciMLBase.OptimizationProblem(problem, ad; vectorize, kwargs...)
+end
+
+"""
+$(SIGNATURES)
+
+Deprecated positional-vectorizer form of `OptimizationProblem` for a `Stages`
+container. Use `OptimizationProblem(stages, ad; vectorize, ps, st, ...)` instead.
 """
 function SciMLBase.OptimizationProblem(
         stages::Stages,
         ad::SciMLBase.ADTypes.AbstractADType, vectorizer;
-        loss, constraints = (), parameter_constraints = nothing,
-        rng::Random.AbstractRNG = Random.default_rng(), kwargs...
+        kwargs...
     )
-    problem = CorleoneDynamicOptProblem(
-        stages, loss, constraints...; rng, parameter_constraints
+    Base.depwarn(
+        "OptimizationProblem(stages, ad, vectorizer; ...) is deprecated; use OptimizationProblem(stages, ad; vectorize, ...).",
+        :OptimizationProblem,
     )
-    return SciMLBase.OptimizationProblem(problem, ad; vectorize = vectorizer, kwargs...)
+    return SciMLBase.OptimizationProblem(stages, ad; vectorize = vectorizer, kwargs...)
 end
