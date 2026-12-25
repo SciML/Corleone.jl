@@ -28,8 +28,21 @@ validate_transform(::BoundedTransform) = nothing
 validate_transform(t) = throw(ArgumentError("Unsupported parameter transform $(typeof(t)); load TransformVariables for scalar transforms."))
 
 # Preserve identity buffers by reference, without mapping or allocating.
+"""
+$(SIGNATURES)
+
+Map stored internal coordinate values `x` to natural values under transform `t`.
+For [`BoundedTransform`](@ref), `x` is returned unchanged by reference.
+"""
 natural_values(::BoundedTransform, x) = x
 natural_values(t, x) = x isa Number ? natural_value(t, x) : map(xi -> natural_value(t, xi), x)
+
+"""
+$(SIGNATURES)
+
+Map natural values `x` to stored internal coordinates under transform `t`.
+For [`BoundedTransform`](@ref), `x` is returned unchanged by reference.
+"""
 internal_values(::BoundedTransform, x) = x
 internal_values(t, x) = map(xi -> internal_value(t, xi), x)
 

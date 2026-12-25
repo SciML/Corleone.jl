@@ -154,6 +154,12 @@ function trajectory_objective(layer, loss)
     end
     return loss
 end
+"""
+$(SIGNATURES)
+
+Validate that an objective value is a real scalar and return it. Rejects `Bool`
+values and non-real types with an `ArgumentError`.
+"""
 scalar_objective(x::Bool) = throw(ArgumentError("An objective must return a numerical scalar, not a comparison."))
 scalar_objective(x::Real) = x
 scalar_objective(x) = throw(ArgumentError("The objective must return a real scalar, got $(typeof(x))."))
@@ -185,6 +191,14 @@ function constraint_eltype(traj)
     P = eltype(parameter_values(traj))
     return P <: Real ? promote_type(T, P) : T
 end
+"""
+$(SIGNATURES)
+
+Allocate an output buffer of length `n` for in-place constraints evaluated on
+`traj` (a trajectory, `Tuple`, or `NamedTuple` of trajectories), matching the
+promoted element type of its states and parameters so AD values are supported.
+Custom layer types with non-standard trajectory types specialize this hook.
+"""
 constraint_buffer(traj, n) = similar(first(state_values(traj)), constraint_eltype(traj), n)
 function constraint_buffer(trajectories::Union{Tuple, NamedTuple}, n)
     T = promote_type(map(constraint_eltype, values(trajectories))...)
@@ -243,6 +257,14 @@ function constraint_bound_entries(bounds, n)
         throw(DimensionMismatch("Supply one top-level lcons/ucons entry per constraint ($n entries)."))
     return Tuple(bounds)
 end
+"""
+$(SIGNATURES)
+
+Validate and flatten lower and upper constraint bound structures `lcons` and
+`ucons` for `n` user constraints, returning a tuple of `(lb, ub)` `Vector{Float64}`
+pairs in declaration order. Throws `ArgumentError` or `DimensionMismatch` on
+missing bounds, mismatched shapes, or reversed/NaN bounds.
+"""
 function prepare_constraint_bounds(lcons, ucons, n)
     if n == 0
         all(x -> isnothing(x) || isempty(x), (lcons, ucons)) || throw(DimensionMismatch("No user constraints were supplied."))
@@ -284,6 +306,15 @@ function CorleoneDynamicOptProblem(
     return prepare_dynamic_opt_problem(layer, loss, constraints, bounds, ps, st, timepoints, grid, trajectory, indices, eval_module, evaluator)
 end
 
+"""
+$(SIGNATURES)
+
+Assemble a prepared [`CorleoneDynamicOptProblem`](@ref) from an already evaluated
+initial `trajectory`, validated constraint `bounds`, and resolved `indices`.
+Compiles expression objectives and constraints, checks output shapes, queries
+the shooting-constraint count, and retains a copy of the schedule returned by
+[`optimization_schedule`](@ref Corleone.optimization_schedule).
+"""
 function prepare_dynamic_opt_problem(layer, loss, constraints, bounds, ps, st, timepoints, grid, trajectory, indices, eval_module, evaluator)
     objective = loss isa Expr || is_evaluation_parameter(layer, loss) ? compile_trajectory_expression(loss, indices, optimization_times(trajectory), eval_module, evaluator) : trajectory_objective(layer, loss)
     evaluation = evaluation_parameters(layer, ps, st)
@@ -319,6 +350,14 @@ function check_optimization_schedule(expected, actual)
 end
 @non_differentiable check_optimization_schedule(::Any, ::Any)
 
+"""
+$(SIGNATURES)
+
+Check that the schedule in `st` matches `prob.source_timestops`, run
+[`optimization_prediction`](@ref Corleone.optimization_prediction) on
+`prob.evaluation_grid`, and verify that the returned times and shooting-constraint
+count still match `prob`. Returns the predicted trajectory or trajectory collection.
+"""
 function optimization_trajectory(prob, ps, st)
     check_optimization_schedule(prob.source_timestops, optimization_schedule(prob.layer, st))
     traj = optimization_prediction(prob.layer, ps, st, prob.evaluation_grid)
@@ -397,6 +436,13 @@ end
 
 # Callback-based layers can specialize these hooks without duplicating optimizer
 # construction. Shooting-specific grid handling lives alongside ShootingLayer.
+"""
+$(SIGNATURES)
+
+Return the prepared evaluation grid for `layer` given Lux state `st` and the
+collected expression `timepoints` dictionary, or `nothing` (the default) when
+the layer owns its grid.
+"""
 optimization_grid(layer, st, timepoints) = nothing
 
 """
@@ -411,8 +457,33 @@ Layers wrapping several shooting layers should specialize this to return all of
 their schedules.
 """
 optimization_schedule(layer, st) = nothing
+
+"""
+$(SIGNATURES)
+
+Return the Lux state `st` updated to reflect the prepared evaluation `grid`
+(defaults to `st`). Shooting layers store `grid` in `st.timestops` so constraint
+counting and structural derivative setup observe the expanded grid.
+"""
 optimization_state(layer, st, grid) = st
+
+"""
+$(SIGNATURES)
+
+Evaluate `layer` with parameters `ps` and state `st` on the prepared evaluation
+`grid` and return the predicted trajectory (or `Tuple`/`NamedTuple` of
+trajectories). Defaults to `first(layer(nothing, ps, st))`.
+"""
 optimization_prediction(layer, ps, st, grid) = first(layer(nothing, ps, st))
+
+"""
+$(SIGNATURES)
+
+Return the saved time grid of `trajectory` (or a matching tree of time grids
+for a `Tuple`/`NamedTuple` of trajectories), used to compile timed expressions
+and detect layout changes across evaluations. Custom trajectory types without a
+time grid may return `nothing`. The call is not differentiated.
+"""
 optimization_times(trajectory) = current_time(trajectory)
 optimization_times(trajectories::Union{Tuple, NamedTuple}) = map(optimization_times, trajectories)
 
@@ -443,6 +514,15 @@ optimization_matching!(res, layer, trajectory) = shooting_constraints!(res, traj
 
 # The optional state argument supports objectives such as information criteria
 # with a prior supplied by OptimizationProblem.p rather than captured at setup.
+"""
+    evaluate_trajectory_objective(f, trajectory, st)
+    evaluate_trajectory_objective(f, trajectory, ps, st)
+
+Evaluate objective `f` on `trajectory` (with optional `ps` and `st`). Plain
+callables are invoked as `f(trajectory)` when applicable, otherwise
+`f(trajectory, st)`. Sublibraries add methods for custom objective types such
+as measurement objectives.
+"""
 evaluate_trajectory_objective(f, trajectory, st) = applicable(f, trajectory) ? f(trajectory) : f(trajectory, st)
 evaluate_trajectory_objective(f, trajectory, ps, st) = evaluate_trajectory_objective(f, trajectory, st)
 evaluate_optimization_objective(f, trajectory, ps, st, evaluation) = evaluate_trajectory_objective(f, trajectory, ps, st)

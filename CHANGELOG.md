@@ -1,3 +1,18 @@
+# Corleone 2.x (Unreleased)
+
+- Declare the dynamic-optimization layer extension hooks (`optimization_grid`,
+  `optimization_state`, `optimization_prediction`, `optimization_times`,
+  `optimization_trajectory`, `constraint_buffer`), problem-preparation and
+  callback hooks (`evaluate_trajectory_objective`, `prepare_constraint_bounds`,
+  `prepare_dynamic_opt_problem`, `scalar_objective`), expression/grid/observation
+  helpers (`collect_expression_times!`, `compile_trajectory_expression`,
+  `expression_sample_grid`, `expression_symbol_indices`, `get_saveat`,
+  `observation_residual`, `observation_sample_indices`,
+  `observation_negative_log_likelihood`, `prepare_noise`), transform/annotation
+  helpers (`internal_values`, `natural_values`, `parameter_collections`,
+  `is_tunable`, `block_indices`), and scheduling/layer APIs (`get_timestops`,
+  `AbstractAnnotation`, `FixedLayer`, `PassThrough`, `VectorParameter`) public.
+
 # Corleone 2.4 release
 
 CorleoneInverse 0.1.2 requires Corleone 2.4.

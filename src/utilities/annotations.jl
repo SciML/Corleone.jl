@@ -211,6 +211,11 @@ $(FIELDS)
     prior
 end
 
+"""
+$(SIGNATURES)
+
+Return `true` if the annotation is tunable and `false` if it is fixed.
+"""
 is_tunable(::DynamicVariable{T}) where {T} = T
 
 # Preserve the tunability type parameter while allowing field types to change.
@@ -424,6 +429,13 @@ function block_definition(x::Pair{<:ParameterBlock})
 end
 block_definition(::Any) = nothing
 
+"""
+$(SIGNATURES)
+
+Resolve the integer parameter indices selected by [`ParameterBlock`](@ref) `x`
+against symbolic index provider `sys`. Validates that the indices are non-empty
+and unique, returning a `Vector{Int}`.
+"""
 function block_indices(sys, x::ParameterBlock)
     annotation = x.annotation
     index, sym = get_index(annotation), get_sym(annotation)
