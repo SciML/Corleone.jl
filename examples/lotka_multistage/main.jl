@@ -127,7 +127,7 @@ stages = Stages(stage1, transition, stage2);
 
 # Minimize the terminal accumulated cost of the final stage.
 optprob = OptimizationProblem(
-    stages, AutoForwardDiff(), Val(:ComponentArrays);
+    stages, AutoForwardDiff();
     loss = :u₄,
 )
 
