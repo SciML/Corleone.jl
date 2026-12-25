@@ -28,6 +28,9 @@ withenv("GROUP" => GROUP) do
             @safetestset "Generic criterion interface" begin
                 include("core/interface_contracts.jl")
             end
+            @safetestset "I-optimal design" begin
+                include("core/i_optimal.jl")
+            end
             @safetestset "Lotka Volterra SVD" begin
                 include("core/lotka_oed_svd.jl")
             end

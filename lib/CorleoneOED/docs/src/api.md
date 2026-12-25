@@ -67,6 +67,7 @@ AbstractCriterion
 ACriterion
 DCriterion
 ECriterion
+ICriterion
 FisherACriterion
 FisherDCriterion
 FisherECriterion
