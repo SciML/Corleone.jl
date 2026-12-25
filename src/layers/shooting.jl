@@ -620,11 +620,11 @@ function shooting_parameter_bounds(operation, select, layer, ps, st)
     bounds = container_parameter_bounds(operation, layer, ps, st, (:initialcondition, :parameter))
     variable_bounds = symbolic_parameter_bounds(
         bounds.initialcondition.initialconditions,
-        layer.sys, variable_symbols(layer.sys), variable_index, select, layer.initialcondition.initialconditions
+        layer.sys, variable_symbols(layer.sys), select, layer.initialcondition.initialconditions
     )
     parameter_bounds = symbolic_parameter_bounds(
         bounds.parameter.parameters,
-        layer.sys, parameter_symbols(layer.sys), parameter_index, select, layer.parameter.parameters
+        layer.sys, parameter_symbols(layer.sys), select, layer.parameter.parameters
     )
     return merge(
         bounds, (;
@@ -641,7 +641,7 @@ end
 get_bounds(cache::BlockBounds, ::Nothing) = cache.bounds
 is_integer_variable(::BlockBounds, ::Nothing) = false
 
-function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, indexof, select, layers)
+function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, select, layers)
     names = keys(template)
     fields = map(names) do name
         child = layers[name]
@@ -654,13 +654,15 @@ function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, indexof
             inner_names = keys(template[name].parameter)
             inner = NamedTuple{inner_names}(
                 map(inner_names) do variable
-                    sym = index_symbol(cache, symbols, indexof(cache, variable), indexof)
+                    # Layer keys are Symbols; MTK stores the original symbolic names.
+                    sym = only(filter(sym -> Symbol(sym) == variable, symbols))
                     parameter_bound_tree(template[name].parameter[variable], select(child.parameter[variable], cache, sym))
                 end
             )
             return merge(template[name], (; parameter = inner))
         end
-        sym = index_symbol(cache, symbols, indexof(cache, name), indexof)
+        # Layer keys are Symbols; MTK stores the original symbolic names.
+        sym = only(filter(sym -> Symbol(sym) == name, symbols))
         parameter_bound_tree(template[name], select(child, cache, sym))
     end
     return NamedTuple{names}(fields)
@@ -861,7 +863,8 @@ end
 function resample_control(sys, symbols, values, plan, collection, member, interpolation)
     resampled = resample_values(values, plan)
     interpolation === :constant && return resampled
-    sym = index_symbol(sys, symbols, parameter_index(sys, member), parameter_index)
+    # Member names are Symbols; MTK stores the original symbolic names.
+    sym = only(filter(sym -> Symbol(sym) == member, symbols))
     is_integer_variable(sys, sym) && (resampled = round.(resampled))
     transform = collection_transform(collection)
     transform isa BoundedTransform || return resampled
