@@ -4,7 +4,10 @@ $(TYPEDEF)
 Measurements `y` of one observed quantity at the sorted, unique times `t`. The
 `selector` is a state symbol or index, a map `(u, p, t) -> y` returning a scalar,
 or a scalar Julia expression such as `:(p₁ * u₁)`. Expressions use state and
-parameter values at each observation time. Prepared fits compile them once.
+parameter values at each observation time. An unprepared residual compiles an
+expression on every call and is not inferred. Prepared fits compile each
+expression once and keep the compiled selector, so those residuals infer.
+Repeated expression residuals belong in that prepared path.
 The noise `σ` is `nothing` (unweighted residuals), a standard deviation of
 additive normal noise as a scalar or a vector matching `y`, or a noise map that
 returns the density of each measurement: a map `(ŷ, u, p, t) -> d` of the
@@ -144,7 +147,9 @@ $(SIGNATURES)
 Return the observation residuals `(y - ŷ) / σ` of `experiment` for its predicted
 trajectory, concatenated over its observations. At a reset time, the incoming state
 is observed. For expressions, `eval_module` supplies custom functions and
-constants and `evaluator` selects the compilation strategy.
+constants and `evaluator` selects the compilation strategy. An `Expr` selector is
+compiled on every unprepared call. Prepared fits compile each expression once
+and keep the compiled selector, so the residual infers.
 """
 function residual(experiment::Experiment, traj; eval_module::Module = @__MODULE__, evaluator = default_evaluator())
     return residual_from_samples(nothing, experiment, traj, (), eval_module, evaluator)
@@ -171,7 +176,9 @@ end
 function observation_sample_indices(traj, observation)
     indices = sample_indices(traj.t, observation.t, assigned_state_times(traj))
     all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its trajectory."))
-    return indices
+    # Narrow `Union{Nothing, Int}` once the search has succeeded, keeping the
+    # observation-time shape so row measurements still residualize as a matrix.
+    return map(Int, indices)
 end
 
 sample_selector(selector, traj, layer, eval_module, evaluator) = selector
