@@ -1,6 +1,5 @@
 benchmark_name(benchmark) = nameof(typeof(benchmark))
 benchmark_name(benchmark::Function) = nameof(benchmark)
-benchmark_name(benchmark::OptimalControlBenchmark) = benchmark.name
 
 """
 $(SIGNATURES)
@@ -16,7 +15,7 @@ unchanged throughout the run.
 """
 function run_all(benchmarks, optimizer, grids::BenchmarkGrids; plot_res::Bool = false, kwargs...)
     return map(collect(benchmarks)) do benchmark
-        measured = @timed solve_with_corleone(benchmark, optimizer, grids, plot_res; kwargs...)
+        measured = @timed solve_with_corleone(benchmark, optimizer, grids; plot_res, kwargs...)
         solution = measured.value
         (;
             name = benchmark_name(benchmark), time = measured.time,

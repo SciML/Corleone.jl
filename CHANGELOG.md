@@ -1,3 +1,16 @@
+## OptimalControlBenchmarks 0.2.0
+
+- Move plotting (`plot_oc_problem`) to a `Makie` package extension; load a Makie
+  backend such as `CairoMakie` to plot trajectories. Calling `plot_oc_problem` or
+  `solve_with_corleone(...; plot_res = true)` without Makie now throws an
+  `ArgumentError`.
+- Change `plot_res` in `solve_with_corleone` from a positional Boolean defaulting
+  to `true` to a keyword argument defaulting to `false`.
+- Remove the unused `OptimalControlBenchmark` struct, the three-argument
+  `plot_oc_problem` method, and the duplicate `main.jl` script.
+- Replace dynamic problem discovery with an explicit include list and explicit
+  imports so QA (ExplicitImports) checks the entire module.
+
 # Corleone 2.4 release
 
 CorleoneInverse 0.1.2 requires Corleone 2.4.

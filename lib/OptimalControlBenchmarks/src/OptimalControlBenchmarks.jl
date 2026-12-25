@@ -1,18 +1,15 @@
 module OptimalControlBenchmarks
 
-using ModelingToolkit
-using DocStringExtensions
-using ModelingToolkitBase: t_nounits as t, D_nounits as D
-using ModelingToolkitBase: inputs
-using CairoMakie
-using Corleone
-using OrdinaryDiffEqTsit5
-using Optimization
-using OptimizationMOI
-using ForwardDiff
-using ComponentArrays
-using LuxCore, Random
-using Symbolics
+using ComponentArrays: ComponentArrays
+using Corleone: CorleoneDynamicOptProblem, default_vectorizer, pack
+using DocStringExtensions: FIELDS, SIGNATURES, TYPEDEF
+using ForwardDiff: ForwardDiff
+using ModelingToolkit: @constants, @named, @parameters, @variables, System
+using ModelingToolkitBase: D_nounits as D, inputs, t_nounits as t
+using Optimization: AutoForwardDiff, OptimizationProblem, solve
+using OptimizationMOI: OptimizationMOI
+using OrdinaryDiffEqTsit5: Tsit5
+using Symbolics: Symbolics, ≲, ≳
 
 include("types.jl")
 include("plot_solution.jl")

@@ -1,4 +1,5 @@
 using OptimalControlBenchmarks, Test
+using ModelingToolkitBase: equations, inputs
 const OCB = OptimalControlBenchmarks
 
 @testset "Grid scaling preserves reusable configurations" begin
@@ -41,13 +42,11 @@ end
         @test first(data.tspan) < last(data.tspan)
         @test data.grids.control_grid == first(data.tspan) .+ (last(data.tspan) - first(data.tspan)) .* [0.0, 0.5]
         @test data.grids.shooting_grid == collect(range(data.tspan...; length = 3))
-        @test data.dims[1] == length(OCB.ModelingToolkit.equations(data.system))
-        @test data.dims[2] == length(OCB.inputs(data.system))
+        @test data.dims[1] == length(equations(data.system))
+        @test data.dims[2] == length(inputs(data.system))
         @test !isempty(data.name)
         @test grids.control_grid == [0.0, 0.5]
         @test grids.shooting_grid == [0.0, 0.5, 1.0]
         @test grids.constraint_grid == [0.0, 0.5, 1.0]
     end
-    wrapped = OCB.OptimalControlBenchmark(:wrapped_lqr, "LQR wrapper", OCB.lqr)
-    @test wrapped(grids).tspan == OCB.lqr(grids).tspan
 end

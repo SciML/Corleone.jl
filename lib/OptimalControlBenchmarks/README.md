@@ -16,7 +16,7 @@ grids = BenchmarkGrids(;
 catalog = load_benchmarks()
 lqr = only(filter(problem -> nameof(problem) == :lqr, catalog))
 model_kwargs = (; problem_kwargs = (; abstol=1e-10, reltol=1e-10))
-solution = solve_with_corleone(lqr, Ipopt.Optimizer(), grids, false; model_kwargs, print_level=0)
+solution = solve_with_corleone(lqr, Ipopt.Optimizer(), grids; model_kwargs, print_level=0)
 ```
 
 Grids are normalized to `[0, 1]`. Every constructor returns independently scaled
@@ -66,18 +66,19 @@ not warmed statistical benchmarks. Inspect solver statuses before comparing
 objectives. Nonlinear problems can fail to converge or encounter invalid trial
 states; exceptions propagate rather than being recorded as successful runs.
 
-`solve_with_corleone` accepts `AD`, `vectorize`, `algorithm`, and `model_kwargs`.
+`solve_with_corleone` accepts `plot_res` (default `false`), `AD`, `vectorize`,
+`algorithm`, and `model_kwargs`.
 Remaining keywords override solver defaults (`max_iter=100`, `tol=5e-6`, and
 `hessian_approximation="limited-memory"`). The keyword set must suit the chosen
 optimizer. Set integration tolerances through `problem_kwargs` to resolve the
 requested optimization accuracy; the driver otherwise inherits the ODE solver
-defaults. Plotting is controlled by its fourth positional Boolean argument.
+defaults. Plotting requires a Makie backend such as `CairoMakie` to be loaded.
 
 ## Catalog and development
 
-`load_benchmarks()` returns constructors in alphabetical filename order. Problem
-files are discovered and included once at package load time. Repeated registry
-queries return independent lists without redefining methods.
+`load_benchmarks()` returns constructors in alphabetical order. Problem files are
+explicitly included once at package load time. Repeated registry queries return
+independent lists without redefining methods.
 
 A constructor accepts `BenchmarkGrids` and returns `(; system, grids, dims, tspan,
 name)`. `dims` counts declared state equations and control signals; automatically

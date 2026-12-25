@@ -29,7 +29,7 @@ catalog = load_benchmarks()
 lqr = only(filter(problem -> nameof(problem) == :lqr, catalog))
 model_kwargs = (; problem_kwargs = (; abstol = 1e-10, reltol = 1e-10))
 solution = solve_with_corleone(
-    lqr, Ipopt.Optimizer(), grids, false; model_kwargs, print_level = 0
+    lqr, Ipopt.Optimizer(), grids; model_kwargs, print_level = 0
 )
 (; objective = solution.objective, retcode = solution.retcode)
 ```
@@ -73,17 +73,18 @@ Pass `catalog` instead of `[lqr]` to run all problems.
     establish feasibility between samples. Nonlinear problems may encounter
     invalid trial states; exceptions propagate from the driver.
 
-`solve_with_corleone` accepts `AD`, `vectorize`, `algorithm`, and `model_kwargs`.
+`solve_with_corleone` accepts `plot_res` (default `false`), `AD`, `vectorize`,
+`algorithm`, and `model_kwargs`.
 Remaining keywords override the optimizer defaults (`max_iter = 100`,
 `tol = 5e-6`, and `hessian_approximation = "limited-memory"`); they must suit the
-chosen optimizer. Its fourth positional Boolean controls plotting.
+chosen optimizer. Plotting requires a Makie backend such as `CairoMakie` to be
+loaded.
 
 ## Grids and registry
 
 ```@docs
 BenchmarkGrids
 load_benchmarks
-OptimalControlBenchmarks.OptimalControlBenchmark
 OptimalControlBenchmarks.scale_grids
 OptimalControlBenchmarks.scale_grids!
 ```

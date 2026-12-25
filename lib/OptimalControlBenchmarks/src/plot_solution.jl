@@ -2,8 +2,16 @@
 $(SIGNATURES)
 
 Plot states, controls, and quadratures using the trajectory's symbolic metadata.
-Controls are parameter histories, not appended state indices. The legacy
-three-argument form accepts dimension counts but derives selections from metadata.
+Controls are parameter histories, not appended state indices. Requires a Makie
+backend, such as `CairoMakie`, to be loaded.
 """
-plot_oc_problem(trajectory) = trajectoryplot(trajectory)
-plot_oc_problem(trajectory, num_states, num_controls) = plot_oc_problem(trajectory)
+function plot_oc_problem(trajectory)
+    if !isnothing(Base.get_extension(@__MODULE__, :OptimalControlBenchmarksMakieExt))
+        throw(MethodError(plot_oc_problem, (trajectory,)))
+    end
+    throw(
+        ArgumentError(
+            lazy"plot_oc_problem requires a Makie backend to be loaded (e.g. `using CairoMakie`)."
+        )
+    )
+end

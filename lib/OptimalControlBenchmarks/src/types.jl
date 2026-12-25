@@ -1,27 +1,6 @@
 """
 $(TYPEDEF)
 
-Description of one benchmark problem registered by `load_benchmarks`.
-
-# Fields
-$(FIELDS)
-
-This is a developer type. Benchmark packages should provide a constructor with the
-same callable contract as `make_problem` rather than depending on implementation
-details of the benchmark registry.
-"""
-struct OptimalControlBenchmark{F}
-    "Stable identifier used in benchmark output."
-    name::Symbol
-    "Human-readable description of the problem."
-    description::String
-    "Callable accepting `BenchmarkGrids` and returning benchmark problem data."
-    make_problem::F
-end
-
-"""
-$(TYPEDEF)
-
 The grids used by an optimal-control benchmark constructor.
 
 # Fields
@@ -44,5 +23,3 @@ end
 
 BenchmarkGrids(; control_grid, shooting_grid = Float64[], constraint_grid = [0.0, 1.0]) =
     BenchmarkGrids(collect(Float64, control_grid), collect(Float64, shooting_grid), collect(Float64, constraint_grid))
-
-(benchmark::OptimalControlBenchmark)(grids::BenchmarkGrids) = benchmark.make_problem(grids)
