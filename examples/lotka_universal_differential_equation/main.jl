@@ -25,8 +25,10 @@
 # makes the ODE parameters tunable, and [ComponentArrays](https://docs.sciml.ai/ComponentArrays/stable/) connects the two layouts.
 #
 # !!! tip "Running the script locally"
-#     Run `julia examples/install_deps.jl` once, then execute
-#     `julia --project=examples examples/lotka_universal_differential_equation/main.jl`.
+#     Instantiate `docs/examples` once with
+#     `julia --project=docs/examples -e 'using Pkg; Pkg.instantiate()'`,
+#     then execute
+#     `julia --project=docs/examples examples/lotka_universal_differential_equation/main.jl`.
 using Corleone
 using Lux, Random
 using OrdinaryDiffEqTsit5
