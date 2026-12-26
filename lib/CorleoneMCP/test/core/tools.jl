@@ -237,6 +237,12 @@ end
     clock = Dict("states" => Dict("x" => 0.0), "parameters" => Dict("k" => 1000.0), "equations" => Dict("x" => "k"), "tspan" => [t0, t0 + 2])
     result = call("simulate", (; model = clock, output_times = times))
     @test result["states"]["x"] ≈ 1000 .* (times .- t0) atol = 1.0e-3
+    model = CorleoneMCP.parse_model(clock)
+    annotations = CorleoneMCP.fixed_annotations(model, Set{Symbol}())
+    layer = CorleoneMCP.ShootingLayer(CorleoneMCP.ode_problem(model), CorleoneMCP.solver(model), annotations...)
+    ps, st = CorleoneMCP.LuxCore.setup(CorleoneMCP.Xoshiro(0), layer)
+    states, _, _ = CorleoneMCP.sample_trajectory(layer, ps, st, times, 1)
+    @test states[:, 1] ≈ 1000 .* (times .- t0) atol = 1.0e-3
 end
 
 @testset "optimal control endpoint and initial bounds" begin
