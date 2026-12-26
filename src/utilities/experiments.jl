@@ -85,6 +85,13 @@ function experiment_sample_times(problem::SciMLBase.AbstractSciMLProblem, experi
     return experiment.t
 end
 
+"""
+    get_saveat(problem, samples, schedules, existing = nothing)
+    get_saveat(layer::ShootingLayer, experiment, st)
+
+Return the sorted, unique save grid combining observation `samples`, any
+`existing` saved times, and solver-configured `saveat` values across `schedules`.
+"""
 function get_saveat(problem::SciMLBase.AbstractSciMLProblem, samples, schedules, existing = nothing)
     times = isnothing(existing) ? copy(samples) : vcat(samples, existing)
     configured = get(problem.kwargs, :saveat, ())
@@ -168,6 +175,14 @@ function residual_from_samples(layer, observation::Observation, traj, values, ev
     return observation_residual(observation, traj, indices, values, selector)
 end
 
+"""
+$(SIGNATURES)
+
+Return the saved sample indices in `traj.t` corresponding to `observation.t`.
+At reset times the incoming state is selected; at state-assignment times the
+post-assignment state is selected. Throws `ArgumentError` if any observation
+time is missing from `traj.t`. Not differentiated.
+"""
 function observation_sample_indices(traj, observation)
     indices = sample_indices(traj.t, observation.t, assigned_state_times(traj))
     all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its trajectory."))
@@ -178,6 +193,13 @@ sample_selector(selector, traj, layer, eval_module, evaluator) = selector
 sample_selector(selector::Expr, traj, layer, eval_module, evaluator) =
     compile_observation_expression(selector, SymbolicIndexingInterface.symbolic_container(traj), traj.t, layer, eval_module, evaluator)
 
+"""
+$(SIGNATURES)
+
+Evaluate the residual vector `(y - ŷ) / σ` (or `y - ŷ` when `σ === nothing`) of
+`observation` on `traj` at precomputed saved sample `indices`, using optional
+`values` for evaluation parameters and optional precompiled `selector`.
+"""
 function observation_residual(observation, traj, indices, values = (), selector = observation.selector)
     prediction = map(k -> observe(selector, traj, k, values), indices)
     return weighted(observation.σ, observation.y, prediction)
@@ -233,6 +255,14 @@ function likelihood_from_samples(layer, observation::Observation, traj, values, 
     return observation_negative_log_likelihood(observation, traj, indices, values, selector, noise)
 end
 
+"""
+$(SIGNATURES)
+
+Evaluate the negative log-likelihood contribution of `observation` on `traj` at
+precomputed saved sample `indices`, using optional `values` for evaluation
+parameters and optional precompiled `selector` and `noise`. Throws
+`ArgumentError` if `noise === nothing`.
+"""
 function observation_negative_log_likelihood(
         observation, traj, indices, values = (), selector = observation.selector, noise = observation.σ
     )

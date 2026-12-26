@@ -65,6 +65,9 @@ else
             @safetestset "Optimization contracts" begin
                 include("core/optimization_contracts.jl")
             end
+            @safetestset "Public hooks" begin
+                include("core/public_hooks.jl")
+            end
             @safetestset "Optimization contract differentiation" begin
                 include("core/optimization_contracts_ad.jl")
             end

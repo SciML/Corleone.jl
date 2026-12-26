@@ -144,6 +144,12 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 @public optimization_dependency_rows, dependency_column_ids, shooting_dependency_context
 @public trajectory_constraint_dependencies, expression_signals, dependency_pattern
 @public optimization_schedule, optimization_matching, optimization_matching!
+@public optimization_grid, optimization_state, optimization_prediction, optimization_times, optimization_trajectory
+@public constraint_buffer, evaluate_trajectory_objective, prepare_constraint_bounds, prepare_dynamic_opt_problem, scalar_objective
+@public collect_expression_times!, compile_trajectory_expression, expression_sample_grid, expression_symbol_indices
+@public get_saveat, internal_values, natural_values, observation_residual, observation_sample_indices
+@public observation_negative_log_likelihood, prepare_noise, parameter_collections
+@public get_timestops, AbstractAnnotation, FixedLayer, PassThrough, VectorParameter, is_tunable, block_indices
 @public least_squares_noise, closed_formula, Assignments, ParameterFunction, parameter_dependencies
 
 include("deprecation/controls.jl")

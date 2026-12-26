@@ -90,6 +90,13 @@ Base.getindex(samples::ExpressionSamples, j::Int) =
 expression_symbol_name(sym::Symbol) = sym
 expression_symbol_name(sym) = throw(ArgumentError("Expression parsing is not implemented for $(typeof(sym))."))
 
+"""
+$(SIGNATURES)
+
+Return a `Dict{Symbol, Tuple{Symbol, Int}}` mapping each state, parameter, and
+(for [`EvaluationLayer`](@ref)) evaluation-parameter symbol of `layer` to its
+`(kind, index)` pair. Throws `ArgumentError` on duplicate signal names.
+"""
 expression_symbol_indices(layer) = signal_symbol_indices(layer.sys)
 
 function signal_symbol_indices(sys)
@@ -121,6 +128,14 @@ function expression_time(x)
     throw(ArgumentError("Signal times must be finite real literals; interpolate computed times into the Expr. Got $x."))
 end
 
+"""
+    collect_expression_times!(timepoints, expr, indices)
+
+Walk `expr` and record finite real literal times of timed signal calls (such as
+`:(u₁(1.5))`) into `timepoints::Dict{Symbol, Vector{Real}}`, keyed by signal
+symbol as resolved through `indices`. Bare signal symbols ensure an entry
+exists with no extra times. Returns `timepoints`.
+"""
 function collect_expression_times!(timepoints, expr::Expr, indices)
     if expr.head === :call
         op = first(expr.args)
@@ -144,6 +159,13 @@ collect_expression_times!(timepoints, x, indices) = timepoints
 
 expression_evaluation_grid(layer, st, timepoints) = expression_sample_grid(layer.problem.tspan, st.timestops, values(timepoints))
 
+"""
+    expression_sample_grid((lo, hi), grid, timepoints)
+
+Merge the extra literal times in `timepoints` into `grid`, returning a sorted,
+unique vector (or `grid` itself when there are no extra times). Throws
+`DomainError` if any requested time falls outside `[lo, hi]`.
+"""
 function expression_sample_grid((lo, hi), grid, timepoints)
     extra = Real[t for times in timepoints for t in times]
     all(t -> lo <= t <= hi, extra) || throw(DomainError(extra, "Expression times must lie within the problem time span."))
@@ -356,6 +378,15 @@ end
 contains_parameter_function(x) = x isa ParameterFunction
 contains_parameter_function(expr::Expr) = any(contains_parameter_function, expr.args)
 
+"""
+$(SIGNATURES)
+
+Compile a trajectory objective or constraint expression `expr` (an `Expr` or
+`Symbol`) against signal `indices` and saved `times` using `eval_module` and
+`evaluator`. Rejects `ParameterFunction` calls. Returns a callable parsed
+expression with dependency metadata exposed through
+[`expression_signals`](@ref Corleone.expression_signals).
+"""
 function compile_trajectory_expression(expr::Union{Expr, Symbol}, indices, times, eval_module, evaluator)
     contains_parameter_function(expr) &&
         throw(ArgumentError("Trajectory expressions cannot call a ParameterFunction; use it in observations or assignments."))
