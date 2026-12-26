@@ -79,3 +79,42 @@ end
         end
     end
 end
+
+@testset "Mixed experiment trajectories and ShootingLayer unions print" begin
+    problem = ODEProblem((u, p, t) -> [-p[1] * u[1] + p[2]], [1.0], (0.0, 1.0), [0.7, 0.2])
+    shooting = ShootingLayer(problem, Tsit5())
+    free = (annotations = (Tunable(1; kind = Val(:variable)) => [0.0], Tunable(2) => nothing),)
+    fixed = (
+        annotations = (
+            Tunable(1; kind = Val(:variable), default = [2.0, 1.0]) => [0.0, 0.5],
+            Constant(2; default = 0.3) => nothing,
+        ),
+    )
+    experiments = Experiments(problem; controls = [2], experiments = (a = free, b = fixed))
+    ps, st = LuxCore.setup(Xoshiro(1), experiments)
+    trajectories, _ = shooting(experiments, ps, st)
+    @test eltype(trajectories) isa Union
+    @test string(typeof(trajectories[1])) == "Trajectory{}"
+    @test string(Trajectory) == "Trajectory"
+    printed_union = sprint(show, eltype(trajectories))
+    @test startswith(printed_union, "Union{")
+    @test occursin("Trajectory", printed_union)
+    printed_union_plain = sprint(show, MIME("text/plain"), eltype(trajectories))
+    @test occursin("Trajectory", printed_union_plain)
+    printed_vector = sprint(show, trajectories)
+    @test occursin("Vector{", printed_vector)
+    printed_vector_plain = sprint(show, MIME("text/plain"), trajectories)
+    @test occursin("Trajectory", printed_vector_plain)
+
+    problem32 = ODEProblem((u, p, t) -> [-p[1] * u[1] + p[2]], [1.0f0], (0.0f0, 1.0f0), [0.7f0, 0.2f0])
+    shooting32 = ShootingLayer(problem32, Tsit5())
+    @test string(typeof(shooting)) == "ShootingLayer{}"
+    @test string(ShootingLayer) == "ShootingLayer"
+    layer_union = Union{typeof(shooting), typeof(shooting32)}
+    @test layer_union isa Union
+    printed_layers = sprint(show, layer_union)
+    @test startswith(printed_layers, "Union{")
+    @test occursin("ShootingLayer", printed_layers)
+    printed_layers_plain = sprint(show, MIME("text/plain"), layer_union)
+    @test occursin("ShootingLayer", printed_layers_plain)
+end
