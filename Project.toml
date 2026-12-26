@@ -109,7 +109,7 @@ StableRNGs = "1"
 StaticArrays = "1.9.8"
 SymbolicIndexingInterface = "0.3.48"
 Test = "1"
-Zygote = "0.7.13"
+Zygote = "0.7.13 - 0.7.24" # 0.7.25 makes type inference of local-closure gradients effectively hang
 julia = "1.10"
 
 [extras]
