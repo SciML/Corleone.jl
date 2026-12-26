@@ -36,7 +36,7 @@ function parse_constraints(model::ModelSpec, request::AbstractDict, schedules::V
         times = haskey(spec, "times") && !isnothing(spec["times"]) ?
             to_times(spec["times"], "$(what) times", model.tspan) : default_times
         isempty(times) && input_error("$(what) needs at least one time.")
-        push!(expressions, Expr(:vect, (at_time(ex, time, model_scope) for time in times)...))
+        push!(expressions, at_times(ex, times, model_scope, what))
         push!(lower, fill(lo, length(times)))
         push!(upper, fill(up, length(times)))
         push!(descriptions, (; constraint = string(source), lower = lo, upper = up, times))
@@ -154,10 +154,14 @@ function run_optimal_control(request::AbstractDict)
     sampling_times = sort!(unique!([model.tspan[1]; times; model.tspan[2]]))
     sampled, violation, trajectory = sample_trajectory(layer, ps_opt, st, sampling_times, length(problem.u0))
     states = sampled[searchsortedfirst.(Ref(sampling_times), times), :]
-    optimal = [
-        Schedule(s.name, s.index, s.switch_times, clamp.(collect(Float64, trajectory[s.name]), s.lower, s.upper), s.lower, s.upper)
-            for s in schedules
-    ]
+    optimal = map(schedules) do s
+        index = parameter_index(trajectory, s.name)
+        values = [
+            clamp(Float64(parameter_values_at_time(trajectory, trajectory, t)[index]), s.lower, s.upper)
+                for t in [model.tspan[1]; s.switch_times]
+        ]
+        Schedule(s.name, s.index, s.switch_times, values, s.lower, s.upper)
+    end
     constraint_values = isempty(expressions) ? Float64[] : optimization_constraints(dynamic, ps_opt, st)
     report = with_values(model; initial = sampled[1, 1:length(model.states)])
     return (;

@@ -112,6 +112,33 @@ function definition(scope::ExpressionScope, sym::Symbol)
     return nothing
 end
 
+struct PointExpressionFunction{F, I}
+    f::F
+    inputs::I
+end
+
+function (point::PointExpressionFunction)(args...)
+    length(args) == length(point.inputs) || throw(ArgumentError("A point expression received the wrong number of samples."))
+    return point.f(args...)
+end
+
+struct PointExpressionBuilder
+    scope::ExpressionScope
+    what::String
+    names::Set{Symbol}
+    inputs::Vector{Tuple{Symbol, Float64}}
+    input_symbols::Dict{Tuple{Symbol, Float64}, Symbol}
+    definitions::Dict{Tuple{Symbol, Float64}, Symbol}
+    setup::Vector{Any}
+end
+
+function PointExpressionBuilder(scope::ExpressionScope, what::AbstractString)
+    return PointExpressionBuilder(
+        scope, String(what), defined_names(scope), Tuple{Symbol, Float64}[],
+        Dict{Tuple{Symbol, Float64}, Symbol}(), Dict{Tuple{Symbol, Float64}, Symbol}(), Any[]
+    )
+end
+
 """
     check_dynamic(ex, scope, what; allow_time = true, local_names = ())
 
@@ -188,18 +215,108 @@ function expand_definitions(ex, scope::ExpressionScope)
     return substitute(ex, replacements)
 end
 
+function point_input!(builder::PointExpressionBuilder, name::Symbol, time::Float64)
+    key = (name, time)
+    return get!(builder.input_symbols, key) do
+        push!(builder.inputs, key)
+        Symbol("##point_input", length(builder.inputs))
+    end
+end
+
+function rewrite_timed!(builder::PointExpressionBuilder, ex, time::Float64)
+    scope = builder.scope
+    if ex isa Symbol
+        haskey(CONSTANTS, ex) && return CONSTANTS[ex]
+        ex === :t && return time
+        ex === :t0 && return scope.tspan[1]
+        ex === :tf && return scope.tspan[2]
+        (ex in scope.states || ex in scope.parameters) && return point_input!(builder, ex, time)
+        !isnothing(definition(scope, ex)) && return point_definition!(builder, ex, time)
+        return input_error(unknown_name_message(ex, scope, builder.what))
+    elseif ex isa Real && !(ex isa Bool)
+        isfinite(ex) || input_error("$(builder.what) contains the non-finite number $(ex).")
+        return ex
+    elseif ex isa Expr && ex.head === :call
+        f = first(ex.args)
+        walk_check(_ -> nothing, Expr(:call, f), builder.what)
+        return Expr(:call, f, map(arg -> rewrite_timed!(builder, arg, time), ex.args[2:end])...)
+    end
+    return input_error("$(builder.what) contains unsupported syntax: \"$(ex)\".")
+end
+
+function point_definition!(builder::PointExpressionBuilder, name::Symbol, time::Float64)
+    key = (name, time)
+    haskey(builder.definitions, key) && return builder.definitions[key]
+    source = definition(builder.scope, name)
+    isnothing(source) && input_error(unknown_name_message(name, builder.scope, builder.what))
+    body = rewrite_timed!(builder, source, time)
+    var = Symbol("##definition", length(builder.setup) + 1)
+    push!(builder.setup, Expr(:(=), var, body))
+    builder.definitions[key] = var
+    return var
+end
+
+function rewrite_point!(builder::PointExpressionBuilder, ex)
+    scope = builder.scope
+    if ex isa Symbol
+        haskey(CONSTANTS, ex) && return CONSTANTS[ex]
+        ex === :t0 && return scope.tspan[1]
+        ex === :tf && return scope.tspan[2]
+        ex in builder.names && input_error(
+            "$(builder.what) uses \"$(ex)\" without a time. Write $(ex)(tf) for its final value or $(ex)(2.5) for its value at t = 2.5."
+        )
+        ex === :t && input_error("$(builder.what) cannot use the time t directly; read values at fixed times instead, as in x(tf).")
+        return input_error(unknown_name_message(ex, scope, builder.what))
+    elseif ex isa Real && !(ex isa Bool)
+        isfinite(ex) || input_error("$(builder.what) contains the invalid number $(ex).")
+        return ex isa Integer && typemin(Int) <= ex <= typemax(Int) ? Int(ex) : Float64(ex)
+    elseif ex isa Expr && ex.head === :call
+        f = first(ex.args)
+        if f isa Symbol && f in builder.names
+            length(ex.args) == 2 || input_error("$(builder.what): $(f)(time) takes exactly one time argument.")
+            time = time_value(ex.args[2], scope, builder.what)
+            (f in scope.states || f in scope.parameters) && return point_input!(builder, f, time)
+            return point_definition!(builder, f, time)
+        end
+        walk_check(_ -> nothing, Expr(:call, f), builder.what)
+        return Expr(:call, f, map(arg -> rewrite_point!(builder, arg), ex.args[2:end])...)
+    end
+    return input_error("$(builder.what) contains unsupported syntax: \"$(ex)\".")
+end
+
+function finish_point_expression(builder::PointExpressionBuilder, body)
+    arguments = [Symbol("##point_input", i) for i in eachindex(builder.inputs)]
+    function_expression = Expr(
+        :function, Expr(:tuple, arguments...),
+        Expr(:block, builder.setup..., body)
+    )
+    callable = RuntimeGeneratedFunction(@__MODULE__, @__MODULE__, function_expression)
+    evaluator = PointExpressionFunction(callable, Tuple(builder.inputs))
+    samples = [Expr(:call, name, time) for (name, time) in builder.inputs]
+    return Expr(:call, evaluator, samples...)
+end
+
 """
     at_time(ex, time, scope)
 
-Turn a dynamic expression into a point expression evaluated at `time`: every state
-and parameter `x` becomes `x(time)` and `t` becomes `time`.
+Compile a dynamic expression evaluated at `time`, keeping shared definitions as
+shared intermediate assignments.
 """
 function at_time(ex, time::Float64, scope::ExpressionScope)
-    replacements = Dict{Symbol, Any}(:t => time)
-    for sym in [scope.states; scope.parameters]
-        replacements[sym] = Expr(:call, sym, time)
-    end
-    return substitute(expand_definitions(ex, scope), replacements)
+    builder = PointExpressionBuilder(scope, "The point expression")
+    return finish_point_expression(builder, rewrite_timed!(builder, ex, time))
+end
+
+"""
+    at_times(ex, times, scope)
+
+Compile one vector-valued point expression for a dynamic expression evaluated at
+each time in `times`.
+"""
+function at_times(ex, times, scope::ExpressionScope, what::AbstractString)
+    builder = PointExpressionBuilder(scope, what)
+    values = [rewrite_timed!(builder, ex, time) for time in times]
+    return finish_point_expression(builder, Expr(:vect, values...))
 end
 
 """
@@ -211,40 +328,9 @@ Definitions can be read at a time too, as in `rate(5.0)`.
 """
 function point_expression(source, scope::ExpressionScope, what::AbstractString)
     ex = parse_expression(source, what)
-    return to_point(ex, scope, what)
+    builder = PointExpressionBuilder(scope, what)
+    return finish_point_expression(builder, rewrite_point!(builder, ex))
 end
-
-function to_point(ex::Symbol, scope::ExpressionScope, what::AbstractString)
-    haskey(CONSTANTS, ex) && return CONSTANTS[ex]
-    ex === :t0 && return scope.tspan[1]
-    ex === :tf && return scope.tspan[2]
-    ex in defined_names(scope) && input_error(
-        "$(what) uses \"$(ex)\" without a time. Write $(ex)(tf) for its final value or $(ex)(2.5) for its value at t = 2.5."
-    )
-    ex === :t && input_error("$(what) cannot use the time t directly; read values at fixed times instead, as in x(tf).")
-    return input_error(unknown_name_message(ex, scope, what))
-end
-
-function to_point(ex::Real, ::ExpressionScope, what::AbstractString)
-    (ex isa Bool || !isfinite(ex)) && input_error("$(what) contains the invalid number $(ex).")
-    # Keep machine integers, so that x^2 stays an integer power as in dynamic expressions.
-    return ex isa Integer && typemin(Int) <= ex <= typemax(Int) ? Int(ex) : Float64(ex)
-end
-
-function to_point(ex::Expr, scope::ExpressionScope, what::AbstractString)
-    ex.head === :call || walk_check(_ -> nothing, ex, what)
-    f = first(ex.args)
-    if f isa Symbol && f in defined_names(scope)
-        length(ex.args) == 2 || input_error("$(what): $(f)(time) takes exactly one time argument.")
-        time = time_value(ex.args[2], scope, what)
-        f in scope.states || f in scope.parameters || return at_time(f, time, scope)
-        return Expr(:call, f, time)
-    end
-    walk_check(_ -> nothing, Expr(:call, f), what)
-    return Expr(:call, f, map(arg -> to_point(arg, scope, what), ex.args[2:end])...)
-end
-
-to_point(ex, ::ExpressionScope, what::AbstractString) = input_error("$(what) contains unsupported syntax: \"$(ex)\".")
 
 function time_value(ex, scope::ExpressionScope, what::AbstractString)
     walk_check(ex, what) do sym

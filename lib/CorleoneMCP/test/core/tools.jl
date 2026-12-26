@@ -100,6 +100,26 @@ end
     @test result["objective"] > 0.6
     @test haskey(result["outputs"], "k1")
 
+    definitions = JSON.Object()
+    definitions["d1"] = "x+x"
+    for i in 2:12
+        definitions["d$(i)"] = "d$(i - 1)+d$(i - 1)"
+    end
+    nested = Dict(
+        "states" => Dict("x" => 0.0), "parameters" => Dict("u" => 0.5),
+        "definitions" => definitions, "equations" => Dict("x" => "u"), "tspan" => [0, 1],
+    )
+    result = call(
+        "optimal_control", (;
+            model = nested, controls = (; u = (; intervals = 1, lower = 0, upper = 1)),
+            objective = "(d12(tf)/4096 - 1)^2", outputs = (; doubled = "d12"), tolerance = 1.0e-9,
+        )
+    )
+    @test result["success"]
+    @test result["objective"] ≈ 0 atol = 1.0e-7
+    @test result["controls"]["u"]["values"][1] ≈ 1 atol = 1.0e-4
+    @test result["outputs"]["doubled"][end] ≈ 4096 * result["states"]["x"][end] rtol = 1.0e-6
+
     @test occursin("nothing to optimize", call_error("optimal_control", (; model = feed, objective = "x(tf)")))
     @test occursin("without a time", call_error("optimal_control", (; model = feed, controls = (; u = (;)), objective = "x")))
 end
@@ -260,4 +280,34 @@ end
     result = call("optimal_control", (; model, free_initial_states = (; x = (; lower = 0.0, upper = 0.25, initial = 0.0)), objective = "x(tf)", sense = "maximize", shooting_intervals = 2, output_times = [0.0, 1.0, 2.0]))
     @test result["success"]
     @test result["states"]["x"] ≈ [0.25, 0.75, 1.25] atol = 1.0e-5
+end
+
+@testset "unaligned control grids" begin
+    feed = Dict(
+        "states" => Dict("x" => 0.0), "parameters" => Dict("u1" => 0.0, "u2" => 0.0),
+        "equations" => Dict("x" => "u1 + u2"), "tspan" => [0, 4],
+    )
+    controls = (;
+        u1 = (; switch_times = [2.0], lower = 0, upper = 1),
+        u2 = (; switch_times = [1.0, 3.0], lower = 0, upper = 2),
+    )
+    times = collect(0.0:1.0:4.0)
+    result = call(
+        "optimal_control", (;
+            model = feed, controls, objective = "(x(tf) - 3)^2", outputs = (; u1 = "u1", u2 = "u2"),
+            output_times = times, tolerance = 1.0e-8,
+        )
+    )
+    @test result["success"]
+    @test length(result["controls"]["u1"]["values"]) == 2
+    @test length(result["controls"]["u2"]["values"]) == 3
+    simulation = call(
+        "simulate", (;
+            model = feed, controls = result["controls"], output_times = times,
+            outputs = (; u1 = "u1", u2 = "u2"),
+        )
+    )
+    @test simulation["states"]["x"] ≈ result["states"]["x"] rtol = 1.0e-6
+    @test simulation["outputs"]["u1"] ≈ result["outputs"]["u1"] rtol = 1.0e-6
+    @test simulation["outputs"]["u2"] ≈ result["outputs"]["u2"] rtol = 1.0e-6
 end

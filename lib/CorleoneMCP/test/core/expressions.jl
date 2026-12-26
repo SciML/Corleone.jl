@@ -1,11 +1,26 @@
 using CorleoneMCP
 using CorleoneMCP: ExpressionError, ExpressionScope, at_time, check_dynamic, check_name,
-    parse_expression, parse_model, point_expression
+    count_nodes, parse_expression, parse_model, point_expression
 using Test
 
 scope = ExpressionScope([:x, :y], [:k], [:r => :(k * x)], (0.0, 10.0))
 dynamic(source) = check_dynamic(parse_expression(source, "test"), scope, "test")
 point(source) = point_expression(source, scope, "test")
+
+function evaluate_point(expression, values)
+    evaluator = first(expression.args)
+    arguments = [values[name] for (name, time) in evaluator.inputs]
+    return evaluator(arguments...)
+end
+
+function nested_scope(depth)
+    definitions = Pair{Symbol, Any}[:d1 => :(x + x)]
+    for i in 2:depth
+        previous = Symbol("d", i - 1)
+        push!(definitions, Symbol("d", i) => :($(previous) + $(previous)))
+    end
+    return ExpressionScope([:x], Symbol[], definitions, (0.0, 1.0))
+end
 
 @testset "Dynamic expressions" begin
     @test isnothing(dynamic("k*x*exp(-y/(2*pi)) + ifelse(x > 1, r, 0.0) + t + tf"))
@@ -25,12 +40,15 @@ point(source) = point_expression(source, scope, "test")
 end
 
 @testset "Point expressions" begin
-    @test point("(x(tf) - 1)^2") == :((x(10.0) - 1)^2)
-    @test point("10^-1 * x(tf)") == :(10^-1 * x(10.0))
-    @test point("x(tf/2) + k(0)") == :(x(5.0) + k(0.0))
-    # Definitions are read at a time by substituting the time into each name.
-    @test point("r(2.5)") == :(k(2.5) * x(2.5))
-    @test point("pi * y(t0)") == :(3.141592653589793 * y(0.0))
+    values = Dict(:x => 3.0, :y => 2.0, :k => 4.0)
+    @test evaluate_point(point("(x(tf) - 1)^2"), values) == 4.0
+    @test evaluate_point(point("10^-1 * x(tf)"), values) ≈ 0.3
+    xy = point("x(tf/2) + k(0)")
+    @test evaluate_point(xy, values) == 7.0
+    @test (:x, 5.0) in first(xy.args).inputs
+    @test (:k, 0.0) in first(xy.args).inputs
+    @test evaluate_point(point("r(2.5)"), values) == 12.0
+    @test evaluate_point(point("pi * y(t0)"), values) ≈ 2π
     @test_throws ExpressionError point("x")
     @test_throws ExpressionError point("x(11)")
     @test_throws ExpressionError point("x(k)")
@@ -40,7 +58,24 @@ end
 end
 
 @testset "Path expressions" begin
-    @test at_time(:(r + y * t), 2.0, scope) == :(k(2.0) * x(2.0) + y(2.0) * 2.0)
+    values = Dict(:x => 3.0, :y => 2.0, :k => 4.0)
+    @test evaluate_point(at_time(:(r + y * t), 2.0, scope), values) == 16.0
+end
+
+@testset "Nested definitions stay shared" begin
+    shallow = point_expression("d4(tf)", nested_scope(4), "test")
+    deep = point_expression("d12(tf)", nested_scope(12), "test")
+    @test evaluate_point(deep, Dict(:x => 1.5)) == 2^12 * 1.5
+    @test count_nodes(deep) < 4 * count_nodes(shallow)
+    shallow_evaluator = first(shallow.args)
+    deep_evaluator = first(deep.args)
+    shallow_arguments = fill(1.5, length(shallow_evaluator.inputs))
+    deep_arguments = fill(1.5, length(deep_evaluator.inputs))
+    shallow_evaluator(shallow_arguments...)
+    deep_evaluator(deep_arguments...)
+    shallow_allocations = @allocated shallow_evaluator(shallow_arguments...)
+    deep_allocations = @allocated deep_evaluator(deep_arguments...)
+    @test deep_allocations <= max(4 * shallow_allocations, 256)
 end
 
 @testset "Names" begin
