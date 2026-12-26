@@ -74,3 +74,38 @@ end
     @test_throws ArgumentError experiment_state(layer, Experiment(1 => ([3.0], [1.0])), st)
     @test_throws DimensionMismatch experiment_state(layer, Experiment(1 => ([0.0], [1.0]); u0 = [1.0, 2.0]), st)
 end
+
+@testset "Residuals infer integer sample indices" begin
+    experiment = Experiment(:u₁ => ([0.0, 1.0], [1.5, 3.5], 0.5))
+    traj, _ = layer(experiment, ps, experiment_state(layer, experiment, st))
+    observation = first(experiment.observations)
+    indices = Corleone.observation_sample_indices(traj, observation)
+    @test indices isa Vector{Int}
+    @test (@inferred residual(observation, traj)) ≈ [1.0, 1.0]
+    @test (@inferred residual(experiment, traj)) ≈ [1.0, 1.0]
+    row = Observation(1 => ([0.25 0.75], [0.0 0.0]))
+    row_experiment = Experiment(1 => ([0.25, 0.75], [0.0, 0.0]))
+    row_traj, _ = layer(row_experiment, ps, experiment_state(layer, row_experiment, st))
+    row_residual = residual(row, row_traj)
+    # u' = 2, u(0) = 1, so u(0.25) = 1.5 and u(0.75) = 2.5.
+    @test size(row_residual) == (1, 2)
+    @test row_residual ≈ [-1.5 -2.5]
+    missing = Observation(1 => ([0.3], [0.0]))
+    @test_throws ArgumentError residual(missing, traj)
+end
+
+@testset "Expression selectors match symbol residuals" begin
+    times = [0.0, 0.5, 1.0, 1.5, 2.0]
+    # u' = 2, u(0) = 1, so u(t) = 1 + 2t and p₁ * u₁ = 2u(t).
+    states = [1.0, 2.0, 3.0, 4.0, 5.0]
+    expression_values = [2.0, 4.0, 6.0, 8.0, 10.0]
+    symbol_observation = Observation(:u₁ => (times, states))
+    expression_observation = Observation(:(p₁ * u₁) => (times, expression_values))
+    experiment = Experiment(:u₁ => (times, states))
+    traj, _ = layer(experiment, ps, experiment_state(layer, experiment, st))
+    @test expression_observation.selector isa Expr
+    @test residual(symbol_observation, traj) ≈ zeros(5) atol = 1.0e-12
+    @test residual(expression_observation, traj) ≈ zeros(5) atol = 1.0e-12
+    @test residual(expression_observation, traj) ≈ residual(expression_observation, traj)
+    @test (@inferred residual(symbol_observation, traj)) ≈ zeros(5) atol = 1.0e-12
+end

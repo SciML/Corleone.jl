@@ -58,7 +58,7 @@ function experiment_collection(template, entries, constructor; separate)
     )
     indices = Tuple(map(group_indices, groups))
     return constructor === InitialCondition ? InitialConditions(template.name, template.repack, children, indices) :
-        Parameter(template.name, template.repack, children, indices)
+        Parameter(template.name, template.repack, children, indices, template.empty_values)
 end
 
 
@@ -127,7 +127,7 @@ function merge_experiment_collection(global_layer, local_layer, variable)
     end
     indices = values(merge(NamedTuple{global_names}(global_layer.indices), NamedTuple{local_names}(local_layer.indices)))
     return variable ? InitialConditions(global_layer.name, global_layer.repack, children, indices) :
-        Parameter(global_layer.name, global_layer.repack, children, indices)
+        Parameter(global_layer.name, global_layer.repack, children, indices, global_layer.empty_values)
 end
 
 # A heap-allocated container with constant, concretely typed fields: passing or

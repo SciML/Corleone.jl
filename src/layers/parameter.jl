@@ -76,9 +76,14 @@ $(FIELDS)
     parameters
     "Original parameter indices represented by each shared-grid layer."
     indices
+    "Empty canonical parameter vector with the problem parameter element type."
+    empty_values
 end
 
-Parameter(name, repack, parameters) = Parameter(name, repack, parameters, Tuple([i] for i in 1:length(parameters)))
+Parameter(name, repack, parameters) =
+    Parameter(name, repack, parameters, Tuple([i] for i in 1:length(parameters)), Float64[])
+Parameter(name, repack, parameters, indices) =
+    Parameter(name, repack, parameters, indices, Float64[])
 
 function LuxCore.initialstates(rng::Random.AbstractRNG, layer::Parameter)
     return (;
@@ -148,7 +153,7 @@ function Parameter(
     end
     names = map(first, parameters)
     allunique(names) || throw(ArgumentError("Parameter block names must differ from each other and from parameter names."))
-    return Parameter(name, repack, NamedTuple(parameters), Tuple(map(group_indices, groups)))
+    return Parameter(name, repack, NamedTuple(parameters), Tuple(map(group_indices, groups)), similar(vals, 0))
 end
 
 
@@ -164,12 +169,12 @@ function get_timestops(pc::Parameter, ps, st, ::Type{T} = Float64) where {T}
 end
 
 function (layer::Parameter)(t, ps, st)
-    (; repack, parameters) = layer
-    out, new_st = apply_parameters(parameters, t, ps.parameters, st.parameters, st.permutation)
+    (; repack, parameters, empty_values) = layer
+    out, new_st = apply_parameters(parameters, t, ps.parameters, st.parameters, st.permutation, empty_values)
     return repack(out), merge(st, (; parameters = new_st))
 end
 
-@generated function apply_parameters(params::NamedTuple{names}, t, ps, st::NamedTuple{names}, permutation) where {names}
+@generated function apply_parameters(params::NamedTuple{names}, t, ps, st::NamedTuple{names}, permutation, empty_values) where {names}
     outs = Symbol[]
     sts = Symbol[]
     exprs = Expr[]
@@ -187,9 +192,12 @@ end
     )
     # Children return scalars. A vector literal preserves scalar tracking;
     # ReverseDiff's vcat overload would instead track the array as a whole.
+    # An empty collection keeps the problem parameter element type.
+    empty_output = isempty(names) ? :(copy(empty_values)) :
+        canonical_output_expression(fieldtypes(params), outs)
     push!(
         exprs,
-        :(vals = $(canonical_output_expression(fieldtypes(params), outs)))
+        :(vals = $empty_output)
     )
     push!(exprs, :(return vals, new_st))
     return Expr(:block, exprs...)

@@ -14,6 +14,7 @@ end
         ps, st = LuxCore.setup(MersenneTwister(1), layer)
         parameters, _ = @inferred layer.parameter(0.0, ps.parameter, st.parameter)
         @test isempty(parameters)
+        @test parameters isa Vector{Float64}
         for time in (0.0, 1.0)
             ((initial, _), _) = @inferred layer.initialcondition((prob.u0, time), ps.initialcondition, st.initialcondition)
             @test initial == zeros(2)
@@ -22,6 +23,12 @@ end
         @test last(trajectory.u) ≈ ones(2)
         @test shooting_constraints(trajectory) ≈ -ones(2)
     end
+    prob32 = ODEProblem((u, p, t) -> ones(Float32, 2), zeros(Float32, 2), (0.0f0, 2.0f0), Float32[])
+    layer32 = ShootingLayer(prob32, Tsit5(), Tunable([1, 2]; kind = Val(:variable)) => [1.0f0])
+    ps32, st32 = LuxCore.setup(MersenneTwister(1), layer32)
+    parameters32, _ = @inferred layer32.parameter(0.0f0, ps32.parameter, st32.parameter)
+    @test parameters32 isa Vector{Float32}
+    @test isempty(parameters32)
 end
 
 @testset "Scalar buffers share lookups across equal grids" begin
