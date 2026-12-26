@@ -29,10 +29,9 @@ const Endpoint{T} = @NamedTuple{left::Union{Nothing, T}, right::Union{Nothing, T
 # on whether each crossing was found.
 function profile_results(solution)
     T = mapreduce(c -> eltype(c.x), promote_type, solution.profiles)
-    intervals = Endpoint{T}[]
-    for e in endpoints(solution)
-        push!(intervals, (; left = e.left, right = e.right))
-    end
+    # Construct via typed comprehension: `Endpoint{T}[]` followed by `push!`
+    # hangs Julia 1.14.0-rc1 type inference in `collect_slot_refinements`.
+    intervals = Endpoint{T}[(; left = e.left, right = e.right) for e in endpoints(solution)]
     curves = [(; x = c.x, objective = c.obj, parameters = c.pars) for c in solution.profiles]
     return intervals, curves, solution
 end
