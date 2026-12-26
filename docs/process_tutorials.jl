@@ -406,7 +406,7 @@ function prepare_tutorials(; draft)
     return tutorials
 end
 
-# Keep the OED guide/API authoritative in the sublibrary; generate root-site pages
+# Keep the OED, Inverse and MCP pages authoritative in their sublibraries; generate root-site pages
 # with local cross-references and edit links pointing back to those source files.
 function copy_sublibrary_pages()
     oed_output = joinpath(@__DIR__, "src", "oed")
@@ -438,6 +438,15 @@ function copy_sublibrary_pages()
             joinpath(inverse_output, "$page.md"),
             "```@meta\nCurrentModule = CorleoneInverse\nEditURL = \"$edit_url\"\n```\n\n" * read(source, String)
         )
+    end
+
+    mcp_output = joinpath(@__DIR__, "src", "mcp")
+    isdir(mcp_output) && rm(mcp_output; recursive = true)
+    mkpath(mcp_output)
+    for page in ("index", "lotka_volterra")
+        source = joinpath(REPOSITORY_ROOT, "lib", "CorleoneMCP", "docs", "src", "$page.md")
+        edit_url = replace(relpath(source, mcp_output), '\\' => '/')
+        write(joinpath(mcp_output, "$page.md"), "```@meta\nEditURL = \"$edit_url\"\n```\n\n" * read(source, String))
     end
     return nothing
 end

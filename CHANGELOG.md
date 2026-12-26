@@ -1,3 +1,13 @@
+# CorleoneMCP 0.1 release
+
+## CorleoneMCP 0.1.0 (initial release)
+
+- Add CorleoneMCP, a Model Context Protocol server for AI assistants. Its tools
+  validate and simulate ODE models given as JSON equations, solve optimal control
+  problems, estimate parameters from data with confidence intervals, and design
+  experiments with CorleoneOED. Start it with
+  `julia --project=lib/CorleoneMCP -e 'using CorleoneMCP; CorleoneMCP.serve()'`.
+
 # Corleone 2.4 release
 
 CorleoneInverse 0.1.2 requires Corleone 2.4.

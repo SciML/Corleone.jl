@@ -104,6 +104,10 @@ makedocs(
                 "API reference" => "oed/api.md",
                 "References and attribution" => "oed/references.md",
             ],
+            "CorleoneMCP" => [
+                "Overview" => "mcp/index.md",
+                "Example: Lotka–Volterra" => "mcp/lotka_volterra.md",
+            ],
         ],
         "References" => "references.md",
         "API reference" => [
