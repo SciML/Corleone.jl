@@ -129,13 +129,13 @@ struct PointExpressionBuilder
     inputs::Vector{Tuple{Symbol, Float64}}
     input_symbols::Dict{Tuple{Symbol, Float64}, Symbol}
     definitions::Dict{Tuple{Symbol, Float64}, Symbol}
-    setup::Vector{Any}
+    setup::Vector{Expr}
 end
 
 function PointExpressionBuilder(scope::ExpressionScope, what::AbstractString)
     return PointExpressionBuilder(
         scope, String(what), defined_names(scope), Tuple{Symbol, Float64}[],
-        Dict{Tuple{Symbol, Float64}, Symbol}(), Dict{Tuple{Symbol, Float64}, Symbol}(), Any[]
+        Dict{Tuple{Symbol, Float64}, Symbol}(), Dict{Tuple{Symbol, Float64}, Symbol}(), Expr[]
     )
 end
 
@@ -267,8 +267,8 @@ function rewrite_point!(builder::PointExpressionBuilder, ex)
         )
         ex === :t && input_error("$(builder.what) cannot use the time t directly; read values at fixed times instead, as in x(tf).")
         return input_error(unknown_name_message(ex, scope, builder.what))
-    elseif ex isa Real && !(ex isa Bool)
-        isfinite(ex) || input_error("$(builder.what) contains the invalid number $(ex).")
+    elseif ex isa Real
+        (ex isa Bool || !isfinite(ex)) && input_error("$(builder.what) contains the invalid number $(ex).")
         return ex isa Integer && typemin(Int) <= ex <= typemax(Int) ? Int(ex) : Float64(ex)
     elseif ex isa Expr && ex.head === :call
         f = first(ex.args)
