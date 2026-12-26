@@ -287,6 +287,7 @@ compile_evaluator
 Corleone.SciMLBase.OptimizationFunction(::CorleoneDynamicOptProblem, ::Corleone.SciMLBase.ADTypes.AbstractADType)
 Corleone.SciMLBase.OptimizationProblem(::CorleoneDynamicOptProblem, ::Corleone.SciMLBase.ADTypes.AbstractADType)
 Corleone.SciMLBase.OptimizationProblem(::ShootingLayer, ::Corleone.SciMLBase.ADTypes.AbstractADType)
+Corleone.SciMLBase.OptimizationProblem(::Stages, ::Corleone.SciMLBase.ADTypes.AbstractADType)
 ```
 
 ## Sublibrary integration hooks

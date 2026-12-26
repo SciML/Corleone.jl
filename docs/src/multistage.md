@@ -32,7 +32,7 @@ stage2 = ShootingLayer(
 transition = StageTransition((trajectory, _) -> [last(trajectory.u)[1], 0.0])
 stages = Stages(stage1, transition, stage2)
 
-optprob = OptimizationProblem(stages, AutoForwardDiff(), Val(:ComponentArrays);
+optprob = OptimizationProblem(stages, AutoForwardDiff();
     loss = ((:((u₁ - 1)^2), 1), (:u₂, 2)),
     constraints = ((:u₁, 2) => (t = [1.0], bounds = (0.5, Inf)),))
 result = solve(optprob, Ipopt.Optimizer(); tol = 1e-12, print_level = 0)
@@ -54,8 +54,15 @@ stage's trajectory.
 
 ## Objectives and constraints
 
-The keywords of `OptimizationProblem(stages, adtype, vectorizer; ...)` are passed
-to `CorleoneDynamicOptProblem(stages, loss, constraints...)`:
+The keywords of `OptimizationProblem(stages, adtype; vectorize, ps, st, ...)` are
+passed to `CorleoneDynamicOptProblem(stages, loss, constraints...)`. The
+`vectorize` keyword defaults to [`default_vectorizer`](@ref). Passing the
+vectorizer as a positional argument is deprecated.
+
+`sparse_constraints = true` and `sparse_hessian = true` currently require a
+shooting layer. For a constrained `Stages` problem both flags throw an
+`ArgumentError`. An unconstrained `Stages` problem accepts `sparse_constraints`
+because there is no Jacobian to prepare; `sparse_hessian` still throws.
 
 - `loss` is a single term or a tuple of terms that are summed. A term is a bare
   `Symbol` or expression, evaluated at the end of the **last** stage, or a pair

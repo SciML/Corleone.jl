@@ -220,6 +220,9 @@ else
                     @safetestset "Multistage linkage" begin
                         include("examples/multistage_linkage.jl")
                     end
+                    @safetestset "Multistage sparse derivative flags" begin
+                        include("examples/multistage_sparse.jl")
+                    end
                     @safetestset "Two-stage reactor" begin
                         include("examples/two_stage_reactor.jl")
                     end
