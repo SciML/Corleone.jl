@@ -47,6 +47,12 @@ else
             @safetestset "Shared-grid collections" begin
                 include("core/shared_grid_collections.jl")
             end
+            @safetestset "Parameter blocks" begin
+                include("core/parameter_blocks.jl")
+            end
+            @safetestset "Parameter functions" begin
+                include("core/parameter_functions.jl")
+            end
             @safetestset "Symbolic bookkeeping" begin
                 include("core/symbolic_metadata.jl")
             end
@@ -101,6 +107,21 @@ else
             @safetestset "Experiments" begin
                 include("core/experiments.jl")
             end
+            @safetestset "Assignments" begin
+                include("core/assignments.jl")
+            end
+            @safetestset "Noise models" begin
+                include("core/noise_models.jl")
+            end
+            @safetestset "PEtab format" begin
+                include("core/petab_format.jl")
+            end
+            @safetestset "PEtab tables" begin
+                include("core/petab_tables.jl")
+            end
+            @safetestset "PEtab assembly" begin
+                include("core/petab_assemble.jl")
+            end
             @safetestset "Trajectory" begin
                 include("core/trajectory.jl")
             end
@@ -128,6 +149,32 @@ else
                     return @safetestset "PEtab-style DataFrames" include("dataframes/dataframes.jl")
                 end,
             ),
+            "Tables" => (;
+                env = joinpath(@__DIR__, "tables"),
+                body = function ()
+                    return @safetestset "PEtab-style Tables" include("tables/tables.jl")
+                end,
+            ),
+            "PEtab" => (;
+                env = joinpath(@__DIR__, "petab"),
+                body = function ()
+                    @safetestset "PEtab problem files" include("petab/petab.jl")
+                    return @safetestset "PEtab SBML models" include("petab/sbml.jl")
+                end,
+            ),
+            "PEtabSuite" => (;
+                env = joinpath(@__DIR__, "petabsuite"),
+                body = function ()
+                    return @safetestset "PEtab test suite" include("petabsuite/suite.jl")
+                end,
+            ),
+            "PEtabSciML" => (;
+                env = joinpath(@__DIR__, "petabsciml"),
+                body = function ()
+                    @safetestset "PEtab SciML networks" include("petabsciml/networks.jl")
+                    return @safetestset "PEtab SciML problems" include("petabsciml/problems.jl")
+                end,
+            ),
             "Distributed" => (;
                 env = joinpath(@__DIR__, "distributed"),
                 body = function ()
@@ -138,7 +185,9 @@ else
                 env = joinpath(@__DIR__, "differentiation"),
                 body = function ()
                     @safetestset "Full-solver AD backends" include("differentiation/backends.jl")
-                    return @safetestset "Failed-segment pad differentiation" include("differentiation/pad.jl")
+                    @safetestset "Assignment differentiation" include("differentiation/assignments.jl")
+                    @safetestset "Failed-segment pad differentiation" include("differentiation/pad.jl")
+                    return @safetestset "Adjoint sensealgs through shooting" include("differentiation/adjoint_saveat.jl")
                 end,
             ),
             "Plotting" => (;

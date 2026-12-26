@@ -59,6 +59,27 @@ for example after optimization, use
 State annotations work the same way, but they schedule [resets](@ref shooting_formulation)
 of the state instead of parameter switches.
 
+## Parameter blocks
+
+Every scheduled parameter is stored on its own, which suits a few dozen parameters
+but not the weights of a neural network. A [`ParameterBlock`](@ref) stores the
+parameters selected by one annotation as a single vector instead. Its values are
+constant in time, shared by all experiments, and never split at shooting nodes.
+All entries share the annotation's transform and bounds, and its prior applies to
+each entry:
+
+```julia
+using Corleone
+using Distributions: Normal
+
+# Parameters 3 to 102 hold network weights.
+weights = ParameterBlock(:weights, Tunable(3:102; default = (rng, n) -> 0.1 .* randn(rng, n), prior = Normal(0.0, 1.0)))
+```
+
+Pass the block to a `ShootingLayer` or `Experiments` alone or paired with `nothing`.
+The values appear in `ps` under the block's name, for example
+`ps.parameter.parameters.weights.ps`. Wrap a `Constant` annotation to keep the block fixed.
+
 ## Initial values and bounds
 
 Set initial guesses through the annotation's `default`, as described in

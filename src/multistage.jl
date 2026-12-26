@@ -396,14 +396,23 @@ function CorleoneDynamicOptProblem(
     # `Symbol`/`Expr` (applied to the final stage) or a tuple `(expr, k)`.
     loss_terms = loss isa Union{Tuple, AbstractVector} ? collect(loss) : Any[loss]
 
-    # A timed expression samples its stage trajectory at explicit normalized times. Extend
+    # A timed expression samples its stage trajectory at explicit times. Extend
     # each stage's saved grid so the trajectory stores those samples, exactly as the
     # single-stage path does through `expression_evaluation_grid`. Extra boundaries only
     # subdivide the integration; they introduce no binding shooting constraints.
     requested = Dict{Int, Vector{Real}}()
     for term in loss_terms
         expr, k = term isa Tuple ? term : (term, n_stages)
-        expr isa Expr && push!(get!(requested, k, Real[]), 1.0)
+        if expr isa Expr
+            1 <= k <= n_stages || throw(ArgumentError("Objective stage index $k out of range (container has $n_stages shooting stages)."))
+            stage = stage_list[k]
+            timepoints = collect_expression_times!(Dict{Symbol, Vector{Real}}(), expr, expression_symbol_indices(stage))
+            times = get!(requested, k, Real[])
+            push!(times, last(stage.problem.tspan))
+            for ts in values(timepoints)
+                append!(times, ts)
+            end
+        end
     end
     for constraint in constraints
         key, specs = constraint
@@ -430,7 +439,8 @@ function CorleoneDynamicOptProblem(
         stage = stage_list[k]
         traj = trajs[k]
         if expr isa Expr
-            f = _compile_at_times(expr, (1.0,), expression_symbol_indices(stage), optimization_times(traj), eval_module, evaluator)
+            tf = last(stage.problem.tspan)
+            f = _compile_at_times(expr, (tf,), expression_symbol_indices(stage), optimization_times(traj), eval_module, evaluator)
             push!(getters, (traj_ -> last(f(traj_)), k))
         elseif expr isa Union{Symbol, Integer}
             getter = getsym(stage.sys, expr) ∘ terminal_optimization_sample

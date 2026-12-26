@@ -17,8 +17,9 @@ const CORLEONE_REEXPORTS = (
     :forward_initialization, :linear_initialization, :random_initialization,
     :constant_initialization, :custom_initialization, :hybrid_initialization,
     :trajectoryplot, :trajectoryplot!, :log_prior,
-    :experiments_from_dataframe, :trajectories_dataframe,
+    :experiments_from_table, :trajectories_table, :experiments_from_dataframe, :trajectories_dataframe,
     :BoundedTransform, :Experiments, :append_experiment, :Observation, :Experiment, :experiment_state, :residual, :n_observations,
+    :CorleoneNormal, :CorleoneLaplace, :negative_log_likelihood, :ParameterBlock,
     :StageLinkage, :StageTransition, :Stages, :get_number_of_linkage_constraints, :linkage_residual,
 )
 const SYMBOLICS_REEXPORTS = (
@@ -66,6 +67,12 @@ run_qa(
                 :get_timestops, :is_tunable, :parameter_values_at_time,
                 :optimization_schedule, :optimization_matching, :optimization_matching!,
                 :parameter_bound_tree, :constraint_bound_entries,
+                # The static layer pins ForwardDiff's chunk size (needed for inference)
+                # and differentiates inputs with `gradient`; neither is declared public.
+                :Chunk, :JacobianConfig, :gradient,
+                # Optimization-bridge hooks specialized for the static trajectory.
+                :optimization_times, :constraint_buffer,
+                :VectorParameter, :block_indices,
             ),
         ),
     ),

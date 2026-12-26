@@ -28,3 +28,19 @@ os = ["ubuntu-latest"]
 [DataFrames]
 versions = ["lts", "1"]
 os = ["ubuntu-latest"]
+
+[Tables]
+versions = ["lts", "1"]
+os = ["ubuntu-latest"]
+
+[PEtab]
+versions = ["lts", "1"]
+os = ["ubuntu-latest"]
+
+[PEtabSuite]
+versions = ["1"]
+os = ["ubuntu-latest"]
+
+[PEtabSciML]
+versions = ["1"]
+os = ["ubuntu-latest"]

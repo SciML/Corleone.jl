@@ -43,7 +43,7 @@ copy_shooting_cache(x) = copy(x)
 copy_shooting_cache(::Nothing) = nothing
 @non_differentiable copy_shooting_cache(::Any)
 
-private_shooting_state(::Union{PassThrough, ParameterCollection}, st) = st
+private_shooting_state(::Union{PassThrough, ParameterCollection, VectorParameter}, st) = st
 private_shooting_state(layers::NamedTuple, st) = map(private_shooting_state, layers, st)
 private_shooting_state(::LookUp, st) = merge(
     st, (;

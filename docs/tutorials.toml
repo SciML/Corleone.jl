@@ -42,6 +42,10 @@ source = "examples/lotka_dae/main.jl"
 name = "lotka_volterra_fishing_dae"
 
 [[tutorials]]
+source = "examples/reactor_dae/main.jl"
+name = "batch_reactor_dae"
+
+[[tutorials]]
 source = "examples/lotka_multistage/main.jl"
 name = "multistage_lotka_volterra"
 
@@ -105,6 +109,10 @@ name = "the_lotka_volterra_multiexperiment_problem"
 [[tutorials]]
 source = "lib/CorleoneOED/examples/compartmental_oed/main.jl"
 name = "compartmental_oed_problem"
+
+[[tutorials]]
+source = "lib/CorleoneOED/examples/static_oed/main.jl"
+name = "static_oed_problem"
 
 # Manual pages executed like tutorials, so the documentation environment does not
 # need their packages. `page = true` renders docs/src/<name>.md outside the gallery.

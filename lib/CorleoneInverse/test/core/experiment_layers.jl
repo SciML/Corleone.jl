@@ -173,3 +173,14 @@ end
     @test length(trajectories) == 2
     @test last(trajectories[1].u) != last(trajectories[2].u)
 end
+
+@testset "ParameterEstimate with a parameter block" begin
+    problem = ODEProblem((u, p, t) -> [p[1] * t + p[2] + p[3] * t^2], [0.0], (0.0, 2.0), [1.0, 0.5, 0.2]; abstol = 1.0e-11, reltol = 1.0e-11)
+    shooting = ShootingLayer(problem, Tsit5(), Tunable(1) => nothing, ParameterBlock(:w, Tunable([2, 3])) => nothing; controls = [1])
+    times = collect(0.2:0.2:2.0)
+    y = 0.75 .* times .^ 2 .+ 0.9 .* times .+ 0.01 .* sin.(1:length(times))
+    model = CorleoneDynamicOptProblem(shooting, Experiment(1 => (times, y, 0.1)))
+    estimate = ParameterEstimate(model, solve(OptimizationProblem(model, Optimization.AutoForwardDiff()), Ipopt.Optimizer(); print_level = 0).u)
+    @test estimate.control_indices == [1]
+    @test_nowarn @inferred CorleoneInverse.fitted_control_indices(model, pack(default_vectorizer(), model.ps)[2], 3, model.st)
+end

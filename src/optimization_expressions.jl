@@ -22,6 +22,8 @@ RuntimeGeneratedFunctions.init(@__MODULE__)
 # modified while Corleone is being precompiled. The parser supplies one generated
 # argument and a numerical expression body.
 function expression_globals(expr::Expr, argument, context)
+    # Keyword argument names, as in `f(x; log = true)`, are not globals.
+    expr.head === :kw && return Expr(:kw, first(expr.args), expression_globals(last(expr.args), argument, context))
     return Expr(expr.head, map(x -> expression_globals(x, argument, context), expr.args)...)
 end
 expression_globals(sym::Symbol, argument, context) = sym === argument ? sym : GlobalRef(context, sym)
@@ -150,13 +152,51 @@ function expression_sample_grid((lo, hi), grid, timepoints)
     return sort!(unique!(vcat(collect(T, grid), collect(T, extra))))
 end
 
+"""
+    closed_formula(x)
+
+Mark a formula parsed from text, such as a PEtab table cell. Every name in a
+closed formula must be a signal of the model: a state, parameter, observation
+parameter, or independent variable. Functions must be qualified, as in
+`GlobalRef(Base, :log)`. Compiling rejects any other name, so formulas read from
+files cannot reach globals of the evaluation module. At run time `closed_formula`
+is the identity.
+"""
+closed_formula(x) = x
+const CLOSED_FORMULA = GlobalRef(@__MODULE__, :closed_formula)
+
+function check_closed_formula(expr::Expr, input)
+    expr.head === :kw && return check_closed_formula(last(expr.args), input)
+    if expr.head === :call && first(expr.args) isa Symbol
+        throw(ArgumentError("Function `$(first(expr.args))` in a parsed formula is not qualified; formula parsers must emit qualified functions such as `GlobalRef(Base, :log)`."))
+    end
+    foreach(arg -> check_closed_formula(arg, input), expr.args)
+    return nothing
+end
+function check_closed_formula(sym::Symbol, input)
+    sym === input && return nothing
+    throw(ArgumentError("Unknown name `$sym` in a parsed formula; names must be states, parameters, observation parameters, or the independent variable."))
+end
+check_closed_formula(x, input) = nothing
+
 function replace_expression_samples(expr::Expr, indices, times, input)
+    if expr.head === :call && length(expr.args) == 2 && first(expr.args) == CLOSED_FORMULA
+        body = replace_expression_samples(last(expr.args), indices, times, input)
+        check_closed_formula(body, input)
+        return body
+    end
     if expr.head === :call && first(expr.args) isa Symbol && haskey(indices, first(expr.args))
         symbol = first(expr.args)
         t = convert(eltype(times), expression_time(expr.args[2]))
         i = searchsortedlast(times, t) # Select the outgoing state at resets.
         i > 0 && times[i] == t || throw(ArgumentError("Expression time $t was not saved by the solver."))
         return expression_sample_lookup(input, indices[symbol], i)
+    end
+    # Keyword argument names are not signal values either.
+    expr.head === :kw && return Expr(:kw, first(expr.args), replace_expression_samples(last(expr.args), indices, times, input))
+    if expr.head === :call && first(expr.args) isa ParameterFunction
+        args = map(x -> replace_expression_samples(x, indices, times, input), expr.args[2:end])
+        return parameter_function_call(first(expr.args), Expr(:., input, QuoteNode(:parameters)), args)
     end
     # Function names are not signal values. Preserve ordinary Julia calls, while
     # replacing their arguments; other expression heads retain their Julia meaning.
@@ -211,6 +251,9 @@ function collect_expression_dependencies!(dependencies, expr, indices, times)
         if expr.head === :call && first(expr.args) isa Symbol && haskey(indices, first(expr.args))
             push!(dependencies, (indices[first(expr.args)]..., convert(eltype(times), expression_time(expr.args[2]))))
         else
+            if expr.head === :call && first(expr.args) isa ParameterFunction
+                foreach(i -> push!(dependencies, (:parameters, i, nothing)), parameter_dependencies(first(expr.args)))
+            end
             args = expr.head === :call ? expr.args[2:end] : expr.args
             foreach(arg -> collect_expression_dependencies!(dependencies, arg, indices, times), args)
         end
@@ -241,6 +284,39 @@ function observe(expression::ObservationExpression, traj, k, evaluation)
     parameters = SymbolicIndexingInterface.parameter_values_at_time(traj, traj, t)
     return expression(traj.u[k], parameters, t, evaluation)
 end
+
+# A noise expression `ŷ -> d` reads the prediction as one more sample.
+struct DistributionExpression{F, D}
+    f::F
+    dependencies::D
+end
+
+(expression::DistributionExpression)(prediction, u, p, t, evaluation = ()) =
+    expression.f((; states = u, parameters = p, time = (t,), evaluation, prediction = (prediction,)))
+
+function sample_density(expression::DistributionExpression, prediction, traj, k, i, values)
+    t = traj.t[k]
+    parameters = SymbolicIndexingInterface.parameter_values_at_time(traj, traj, t)
+    return expression(prediction, traj.u[k], parameters, t, values)
+end
+
+# The prediction's own dependencies belong to the observation selector.
+function compile_distribution_expression(expression, sys, times, layer, eval_module, evaluator)
+    name, body = expression.args
+    indices = observation_symbol_indices(sys, layer)
+    haskey(indices, name) &&
+        throw(ArgumentError("The prediction name $name must differ from state, parameter, time, and observation parameter names."))
+    timepoints = Dict{Symbol, Vector{Real}}()
+    collect_expression_times!(timepoints, body, indices)
+    all(isempty, values(timepoints)) ||
+        throw(ArgumentError("Distribution expressions use current-time signal names; sampling times belong in the observation grid."))
+    dependencies = expression_dependencies(body, indices, times)
+    indices[name] = (:prediction, 1)
+    input = EXPRESSION_SAMPLES_ARGUMENT
+    body = Base.remove_linenums!(replace_expression_samples(body, indices, times, input))
+    return DistributionExpression(compile_evaluator(evaluator, Expr(:->, input, body), eval_module), dependencies)
+end
+@non_differentiable compile_distribution_expression(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
 function observation_symbol_indices(sys, layer)
     indices = signal_symbol_indices(sys)
@@ -277,7 +353,12 @@ function compile_observation_expression(expression, sys, times, layer, eval_modu
 end
 @non_differentiable compile_observation_expression(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
+contains_parameter_function(x) = x isa ParameterFunction
+contains_parameter_function(expr::Expr) = any(contains_parameter_function, expr.args)
+
 function compile_trajectory_expression(expr::Union{Expr, Symbol}, indices, times, eval_module, evaluator)
+    contains_parameter_function(expr) &&
+        throw(ArgumentError("Trajectory expressions cannot call a ParameterFunction; use it in observations or assignments."))
     input = EXPRESSION_SAMPLES_ARGUMENT
     # Source locations would otherwise distinguish identical expressions.
     body = Base.remove_linenums!(replace_expression_samples(expr, indices, times, input))
@@ -362,7 +443,7 @@ expression, or `nothing` for an opaque callback. `kind` is `:states`, `:paramete
 `resolve` function of [`shooting_dependency_context`](@ref).
 """
 expression_signals(@nospecialize(f)) = nothing
-expression_signals(f::Union{ParsedTrajectoryExpression, ObservationExpression}) = f.dependencies
+expression_signals(f::Union{ParsedTrajectoryExpression, ObservationExpression, DistributionExpression}) = f.dependencies
 
 # Opaque callbacks may read any trajectory value. Parsed expressions expose the
 # signals they read; unknown vector output structure shares their union per row.

@@ -4,12 +4,14 @@ using Test
 
 # Load the numerical extensions so ExplicitImports checks their methods too.
 # Plotting and ModelingToolkit have separate test environments.
-using ComponentArrays, DataFrames, Distributions, TransformVariables, Zygote
+using ComponentArrays, CSV, DataFrames, Distributions, ForwardDiff, HDF5, Lux, NNlib, TransformVariables, YAML, Zygote
 
 @testset "Extensions loaded" begin
     for ext in (
             :CorleoneComponentArraysExtension, :CorleoneDataFramesExtension, :CorleoneDistributionsExtension,
-            :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension,
+            :CorleoneTablesExtension, :CorleonePEtabFilesExtension, :CorleoneForwardDiffExtension,
+            :CorleoneTransformVariablesExtension, :CorleoneZygoteExtension, :CorleoneLuxExtension,
+            :CorleoneLuxYAMLExtension, :CorleoneHDF5Extension,
         )
         @test Base.get_extension(Corleone, ext) !== nothing
     end
@@ -21,9 +23,10 @@ run_qa(
         # `ADTypes` is reached through `SciMLBase.ADTypes.AbstractADType`; ADTypes
         # is not a direct Corleone dependency, so the access goes via SciMLBase.
         all_qualified_accesses_via_owners = (; ignore = (:ADTypes,)),
-        # The Zygote extension implements these private parent-package hooks.
+        # The Zygote extension implements these private parent-package hooks, and
+        # the Tables extension shares the measurement grouping helpers.
         all_explicit_imports_are_public = (;
-            ignore = (:is_extension_loaded, :unwrapbuffer, :wrapbuffer),
+            ignore = (:is_extension_loaded, :unwrapbuffer, :wrapbuffer, :grouped_rows, :replicate_lanes),
         ),
         # Names still not declared public in their owning modules: Base internals
         # (`AbstractVecOrTuple`, `Splat`), SciMLBase internals (`ADTypes`,
@@ -39,6 +42,14 @@ run_qa(
                 :eval,
                 # SII timeseries dispatch hook, not declared public upstream.
                 :parameter_values_at_time,
+                # Tables' documented table check is not declared public.
+                :istable,
+                # Julia's documented error-hint hook is not declared public.
+                :Experimental, :register_error_hint,
+                # CSV's and YAML's documented readers are not declared public.
+                :File, :load_file,
+                # HDF5's documented group and dataset types are not declared public.
+                :Group, :Dataset,
                 # Zygote's documented mutation buffer is not declared public.
                 :Buffer,
                 # Corleone's own internals. The extensions exist to add methods to
@@ -61,6 +72,11 @@ run_qa(
                 # Makie's recipe hooks, which every plot recipe must implement even
                 # though they are not declared `public`.
                 :plotsym, :plottype,
+                # Corleone's DAE pullback hooks, which the ForwardDiff extension specializes
+                # (dispatch on a `Val` trait); internal, like the hooks above.
+                :DENSE_SEGMENT_JACOBIAN_MAX, :dense_segment_jacobian, :segment_pullback,
+                # ForwardDiff's documented entry point, not declared `public` upstream.
+                :jacobian,
             ),
         ),
     ),

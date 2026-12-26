@@ -227,3 +227,48 @@ end
     @test all(==(upper.layers.dense), hi)
     @test calls[] == 2
 end
+
+# A wrapper returning a named collection, implementing only the public hooks.
+struct NamedShootingLayer{L} <: LuxCore.AbstractLuxWrapperLayer{:layer}
+    layer::L
+end
+function (wrapper::NamedShootingLayer)(x, ps, st)
+    trajectory, st = wrapper.layer(x, ps, st)
+    return (; only = trajectory), st
+end
+Corleone.get_number_of_shooting_constraints(wrapper::NamedShootingLayer, ps, st) =
+    get_number_of_shooting_constraints(wrapper.layer, ps, st)
+Corleone.optimization_schedule(::NamedShootingLayer, st) = st.timestops
+Corleone.optimization_matching(::NamedShootingLayer, trajectories) = 2 .* shooting_constraints(trajectories.only)
+function Corleone.optimization_matching!(res, wrapper::NamedShootingLayer, trajectories)
+    res .= Corleone.optimization_matching(wrapper, trajectories)
+    return res
+end
+
+@testset "Wrapper layers join the optimization facade through public hooks" begin
+    @static if VERSION >= v"1.11"
+        for name in (:optimization_schedule, :optimization_matching, :optimization_matching!)
+            @test Base.ispublic(Corleone, name)
+        end
+    end
+    prob = ODEProblem((u, p, t) -> zero(u), [1.0], (0.0, 1.0), Float64[])
+    shooting = ShootingLayer(prob, Tsit5(), Tunable(1; kind = Val(:variable), default = 3.0) => [0.5])
+    wrapper = NamedShootingLayer(shooting)
+    ps, st = LuxCore.setup(MersenneTwister(1), wrapper)
+    model = CorleoneDynamicOptProblem(
+        wrapper, trajectories -> last(trajectories.only.u)[1], trajectories -> first(trajectories.only.u)[1];
+        ps, st, lcons = 0.0, ucons = 2.0
+    )
+    # The state is constant, so the jump from 1 to 3 at t = 0.5 has size 2.
+    constraints = optimization_constraints(model)
+    @test constraints[1] == 1.0
+    @test abs.(constraints[2:end]) == [4.0]
+    @test model.lcons == [0.0, 0.0]
+    @test model.ucons == [2.0, 0.0]
+    @test optimization_constraints!(similar(constraints), model) == constraints
+    changed = merge(st, (; timestops = [0.0, 0.25, 1.0]))
+    @test_throws ArgumentError optimization_objective(model, ps, changed)
+    mask = get_integrality(nothing, ps)
+    @test keys(mask) == keys(ps)
+    @test mask.initialcondition.initialconditions.u₁.parameter.ps == [false]
+end

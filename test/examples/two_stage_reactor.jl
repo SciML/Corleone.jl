@@ -88,8 +88,15 @@ const c_d_w = 150.0 # minimum final concentration of D [mol/m^3]
 T1_init = 5.0 * 15.0
 T2_init = 15.0
 
-prob1 = ODEProblem(stage1!, u0, (0.0, 1.0), [T1_init, 350.0], sensealg = SciMLBase.NoAD())
-prob2 = ODEProblem(stage2!, u0, (0.0, 1.0), [T2_init], sensealg = SciMLBase.NoAD())
+# Tight integration tolerances keep the gradients accurate enough for Ipopt to converge.
+prob1 = ODEProblem(
+    stage1!, u0, (0.0, 1.0), [T1_init, 350.0];
+    sensealg = SciMLBase.NoAD(), abstol = 1.0e-10, reltol = 1.0e-10
+)
+prob2 = ODEProblem(
+    stage2!, u0, (0.0, 1.0), [T2_init];
+    sensealg = SciMLBase.NoAD(), abstol = 1.0e-10, reltol = 1.0e-10
+)
 
 # Piecewise-constant temperature on 5 uniform intervals of the first stage (normalized
 # time). Bounds of the control are the reactor temperature limits.
@@ -192,9 +199,8 @@ sol = solve(
     hessian_approximation = "limited-memory", nlp_scaling_method = "none", print_level = 0,
 )
 
-# The ODEs use default integration tolerances, so the gradients are inexact. Depending on
-# the platform's rounding, Ipopt may stop near (not at) the optimum on Julia 1.10; the
-# checks below therefore use relative tolerances of one to a few percent.
+# Depending on the platform's rounding, Ipopt may stop near (not at) the optimum on
+# Julia 1.10; the checks below therefore use relative tolerances of one to a few percent.
 @test SciMLBase.successful_retcode(sol) skip = VERSION < v"1.11"
 # J0 = V2 * c_D(t_P) = 25.51 mol, matching the paper's 25.5365 for P = 6.
 @test isapprox(-sol.objective, 25.5148, rtol = 2.0e-2)
@@ -257,7 +263,7 @@ end
 
 @testset "AD compatibility: $AD" for AD in (AutoForwardDiff(), AutoZygote())
     optprob_ad = make_reactor_op(AD)
-    @test isapprox(optprob_ad.f(optprob_ad.u0, optprob_ad.p), -19.670789920209636, atol = 1.0e-6)
+    @test isapprox(optprob_ad.f(optprob_ad.u0, optprob_ad.p), -19.67079167, atol = 1.0e-6)
     sol_ad = solve(
         optprob_ad, Ipopt.Optimizer(); max_iter = 5,
         hessian_approximation = "limited-memory", print_level = 0,

@@ -1,5 +1,8 @@
 # Only expression names are lowered; controls remain parameters.
 Corleone.expression_symbol_name(sym::Union{Symbolics.Num, SymbolicUtils.BasicSymbolic}) = Symbol(sym)
+# PEtab names `x(t)` as `x`; generated symbols such as `Initial(x(t))` have no name.
+Corleone.PEtabFormat.model_identifier(sym::Union{Symbolics.Num, SymbolicUtils.BasicSymbolic}) =
+    Symbolics.hasname(sym) ? Symbol(ModelingToolkit.getname(sym)) : nothing
 
 # MTK's non-split problem constructor needs scalar parameter entries. Keep the
 # indexed symbols and their metadata, but make the numerical ordering explicit.

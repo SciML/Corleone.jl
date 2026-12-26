@@ -30,7 +30,8 @@ $(SIGNATURES)
 Return a Boolean integrality tree with the parameter layout and array shapes of
 `ps`, following the same recursion as [`get_lower_bound`](@ref). An entry is
 `true` when its optimization value must be integral. Generic leaves are
-continuous (`false`).
+continuous (`false`). Pass `nothing` as the layer to obtain an all-`false` tree for
+`ps`, for example as the starting point of a custom mask.
 
 `ShootingLayer` marks every scheduled value of a state or parameter whose
 annotation sets `integer = true`, or whose symbol is integral in its
