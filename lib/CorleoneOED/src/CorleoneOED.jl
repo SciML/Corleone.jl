@@ -42,7 +42,7 @@ export StaticProblem, StaticOEDLayer, StaticTrajectory
 const DesignLayer = Union{OEDLayer, MultiExperimentLayer, StaticOEDLayer}
 include("criteria.jl")
 include("optimization.jl")
-export AbstractCriterion, ACriterion, DCriterion, ECriterion
+export AbstractCriterion, ACriterion, DCriterion, ECriterion, ICriterion
 export FisherACriterion, FisherECriterion, FisherDCriterion
 
 end

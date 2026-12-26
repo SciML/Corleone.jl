@@ -141,6 +141,7 @@ All criteria are minimized. Their exact definitions are:
 | `ACriterion()` | ``\operatorname{tr}(F^{-1})`` |
 | `DCriterion()` | ``1/\det(F)`` |
 | `ECriterion()` | ``\lambda_{\max}(F^{-1})`` |
+| `ICriterion(M)` | ``\operatorname{tr}(M F^{-1})`` |
 | `FisherACriterion()` | ``-\operatorname{tr}(F)`` |
 | `FisherDCriterion()` | ``-\det(F)`` |
 | `FisherECriterion()` | ``-\lambda_{\min}(F)`` |
@@ -153,6 +154,9 @@ julia> F = diagm([2.0, 4.0]);
 julia> (ACriterion()(F), DCriterion()(F), ECriterion()(F))
 (0.75, 0.125, 0.5)
 
+julia> ICriterion(diagm([1.0, 1.0]))(F)
+0.75
+
 julia> (FisherACriterion()(F), FisherDCriterion()(F), FisherECriterion()(F))
 (-6.0, -8.0, -2.0)
 ```
@@ -160,6 +164,27 @@ julia> (FisherACriterion()(F), FisherDCriterion()(F), FisherECriterion()(F))
 These are not log-determinant or dimension-normalized criteria. Matrix inputs are
 wrapped in `Symmetric`; supply symmetric information. No diagonal regularization
 or positive-definiteness check is added by the criteria themselves.
+
+### I-optimal prediction variance
+
+Given target outputs ``y_i`` with sensitivities ``J_i=\partial y_i/\partial\theta``
+and nonnegative weights ``w_i``, the weighted sum of linearized prediction variances is
+
+```math
+\sum_i w_i \operatorname{tr}\!\left(J_i F^{-1} J_i^\top\right)
+= \operatorname{tr}\!\left(M F^{-1}\right),
+\qquad M = \sum_i w_i J_i^\top J_i,
+```
+
+and similarly for time integrals ``\int_{t_0}^{t_f} w(t) J(t)^\top J(t)\,dt``.
+Construct `ICriterion(M)` from a square prediction matrix ``M`` directly, or build
+it once from separate predefined target experiment(s) with `ICriterion(target, target_ps, target_st)`
+(any `OEDLayer`, `MultiExperimentLayer`, or `StaticOEDLayer`, with target priors
+excluded via `add_initial = false`). The target experiments are evaluated once when
+constructing the criterion and are not re-solved during design optimization.
+Target weights in `target_ps` may be any nonnegative values. For a static target
+with fewer candidate points than identifiable for `StaticOEDLayer`, construct
+``M=\sum_i w_i J_i^\top J_i`` directly and pass `ICriterion(M)`.
 
 !!! note "Information conditioning"
     Inverse-based criteria require invertible information. Positive-definite
