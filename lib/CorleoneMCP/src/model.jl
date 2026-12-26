@@ -226,7 +226,7 @@ struct DynamicFunction
 end
 
 function (d::DynamicFunction)(u::AbstractVector{T}, p::AbstractVector{S}, t::R) where {T, S, R}
-    V = promote_type(T, S, R)
+    V = isempty(p) ? promote_type(T, R) : promote_type(T, S, R)
     return convert(Vector{V}, d.f(u, p, t))::Vector{V}
 end
 

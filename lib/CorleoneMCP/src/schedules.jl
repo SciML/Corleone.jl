@@ -141,7 +141,7 @@ function sample_trajectory(layer, ps, st, times::Vector{Float64}, n_states::Inte
     trajectory, _ = layer(nothing, ps, merge(st, (; saveat = times)))
     states = Matrix{Float64}(undef, length(times), n_states)
     for (row, time) in enumerate(times)
-        index = findlast(t -> isapprox(t, time; atol = 1.0e-12, rtol = 1.0e-12), trajectory.t)
+        index = findlast(==(time), trajectory.t)
         isnothing(index) && input_error("The solver did not reach t = $(time). The model may be unstable or stiff; try \"solver\": \"stiff\".")
         states[row, :] .= view(trajectory.u[index], 1:n_states)
     end

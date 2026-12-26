@@ -1,6 +1,7 @@
 using CorleoneMCP
 using CorleoneMCP: Server, handle_line
 using JSON
+using ForwardDiff
 using Test
 
 function call(name, arguments)
@@ -203,4 +204,54 @@ end
             "design_experiment", (; model = chain, estimate = ["k1"], measurements = [(; name = "B", observable = "B", candidate_times = candidates)])
         )
     )
+end
+
+@testset "integration and sampling regressions" begin
+    divergent = Dict(
+        "states" => Dict("x" => 1.0), "parameters" => Dict("k" => 1.0),
+        "equations" => Dict("x" => "k*x^2"), "tspan" => [0, 2],
+    )
+    call_error("validate_model", (; model = divergent))
+    call_error("simulate", (; model = divergent, output_times = [0.0, 0.5, 1.5, 2.0]))
+    parsed = CorleoneMCP.parse_model(divergent)
+    experiment = only(CorleoneMCP.parse_experiments(parsed, [Dict("observations" => [Dict("observable" => "x", "times" => [1.5], "values" => [1.0])])]))
+    @test_throws CorleoneMCP.ExpressionError CorleoneMCP.experiment_fit((parsed, Dict{Int, Float64}()), experiment)
+    switched = merge(divergent, Dict("tspan" => [0, 3]))
+    call_error("simulate", (; model = switched, controls = (; k = (; switch_times = [1.0], values = [0.0, 1.0]))))
+
+end
+
+@testset "parameterless model" begin
+    f = CorleoneMCP.DynamicFunction((u, p, t) -> [isempty(p) ? 2 : p[1] * u[1]])
+    @test eltype(f([1.0], Any[], 0.0)) == Float64
+    @test ForwardDiff.derivative(k -> only(f([2.0], [k], 0.0)), 1.0) ≈ 2.0
+    parameterless = Dict("states" => Dict("x" => 1.0), "equations" => Dict("x" => "2"), "tspan" => [0, 2])
+    @test call("validate_model", (; model = parameterless))["final_states"]["x"] ≈ 5.0
+    @test call("simulate", (; model = parameterless, output_times = [2.0]))["states"]["x"][1] ≈ 5.0
+
+end
+
+@testset "distinct sample times" begin
+    t0 = 1.7e9
+    times = t0 .+ [0.5, 0.501]
+    clock = Dict("states" => Dict("x" => 0.0), "parameters" => Dict("k" => 1000.0), "equations" => Dict("x" => "k"), "tspan" => [t0, t0 + 2])
+    result = call("simulate", (; model = clock, output_times = times))
+    @test result["states"]["x"] ≈ 1000 .* (times .- t0) atol = 1.0e-3
+end
+
+@testset "optimal control endpoint and initial bounds" begin
+    feed = Dict("states" => Dict("x" => 0.0), "parameters" => Dict("u" => 0.5), "equations" => Dict("x" => "u"), "tspan" => [0, 2])
+    result = call("optimal_control", (; model = feed, controls = (; u = (; intervals = 1)), objective = "(u(t0)-0.5)^2", running_cost = "1", output_times = [0.5, 1.0]))
+    @test result["success"]
+    @test result["times"] == [0.5, 1.0]
+    @test result["initial_states"]["x"] ≈ 0.0 atol = 1.0e-8
+    @test result["running_cost"] ≈ 2.0 atol = 1.0e-6
+
+end
+
+@testset "initial bounds on multiple shooting" begin
+    model = Dict("states" => Dict("x" => 0.0), "parameters" => Dict("k" => 0.5), "equations" => Dict("x" => "k"), "tspan" => [0, 2])
+    result = call("optimal_control", (; model, free_initial_states = (; x = (; lower = 0.0, upper = 0.25, initial = 0.0)), objective = "x(tf)", sense = "maximize", shooting_intervals = 2, output_times = [0.0, 1.0, 2.0]))
+    @test result["success"]
+    @test result["states"]["x"] ≈ [0.25, 0.75, 1.25] atol = 1.0e-5
 end

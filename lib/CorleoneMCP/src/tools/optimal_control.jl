@@ -80,7 +80,11 @@ function state_annotations(model::ModelSpec, free_states, nodes::Vector{Float64}
             push!(annotations, Tunable(name; kind = Val(:variable), default = model.initial[index]) => grid)
         else
             _, guess, lower, upper = free_states[free]
-            push!(annotations, Tunable(name; kind = Val(:variable), default = guess, lowerbound = lower, upperbound = upper) => grid)
+            if isempty(nodes)
+                push!(annotations, Tunable(name; kind = Val(:variable), default = guess, lowerbound = lower, upperbound = upper) => grid)
+            else
+                push!(annotations, Tunable(name; kind = Val(:variable), default = guess) => grid)
+            end
         end
     end
     return annotations
@@ -121,6 +125,13 @@ function run_optimal_control(request::AbstractDict)
 
     expressions, lower, upper, descriptions = parse_constraints(model, request, schedules)
     nodes = shooting_nodes(model, request)
+    if !isempty(nodes)
+        for (index, _, lo, up) in free_states
+            push!(expressions, Expr(:call, model.states[index], model.tspan[1]))
+            push!(lower, lo)
+            push!(upper, up)
+        end
+    end
     excluded = Set(schedule.name for schedule in schedules)
     annotations = [
         fixed_annotations(model, excluded);
@@ -140,20 +151,22 @@ function run_optimal_control(request::AbstractDict)
     _, reconstruct = pack(default_vectorizer(), ps)
     ps_opt = reconstruct(result.u)
     times = output_times(model, request)
-    states, violation, trajectory = sample_trajectory(layer, ps_opt, st, times, length(problem.u0))
+    sampling_times = sort!(unique!([model.tspan[1]; times; model.tspan[2]]))
+    sampled, violation, trajectory = sample_trajectory(layer, ps_opt, st, sampling_times, length(problem.u0))
+    states = sampled[searchsortedfirst.(Ref(sampling_times), times), :]
     optimal = [
         Schedule(s.name, s.index, s.switch_times, clamp.(collect(Float64, trajectory[s.name]), s.lower, s.upper), s.lower, s.upper)
             for s in schedules
     ]
     constraint_values = isempty(expressions) ? Float64[] : optimization_constraints(dynamic, ps_opt, st)
-    report = with_values(model; initial = states[1, 1:length(model.states)])
+    report = with_values(model; initial = sampled[1, 1:length(model.states)])
     return (;
         status = string(result.retcode),
         success = successful_retcode(result),
         objective = sign * result.objective,
-        running_cost = isnothing(running_cost) ? nothing : states[end, end],
+        running_cost = isnothing(running_cost) ? nothing : sampled[end, end],
         controls = Dict(String(s.name) => schedule_result(s) for s in optimal),
-        initial_states = Dict(String(name) => states[1, i] for (i, name) in enumerate(model.states)),
+        initial_states = Dict(String(name) => sampled[1, i] for (i, name) in enumerate(model.states)),
         constraints = descriptions,
         max_constraint_violation = constraint_violation(constraint_values, lower, upper, violation),
         times,

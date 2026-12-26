@@ -33,7 +33,7 @@ using OrdinaryDiffEqTsit5: Tsit5
 using PrecompileTools: @compile_workload, @setup_workload
 using Random: Xoshiro
 using RuntimeGeneratedFunctions: RuntimeGeneratedFunctions, RuntimeGeneratedFunction
-using SciMLBase: ODEFunction, ODEProblem, successful_retcode
+using SciMLBase: ODEFunction, ODEProblem, remake, successful_retcode
 using SymbolicIndexingInterface: SymbolCache, parameter_index, parameter_values_at_time
 
 RuntimeGeneratedFunctions.init(@__MODULE__)

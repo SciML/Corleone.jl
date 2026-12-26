@@ -20,11 +20,22 @@ end
 Solve the model with fixed schedules and return the states sampled at `times`.
 """
 function simulate_model(model::ModelSpec, schedules::Vector{Schedule}, times::Vector{Float64})
-    excluded = Set(schedule.name for schedule in schedules)
-    annotations = [fixed_annotations(model, excluded); [schedule_annotation(s; tunable = false) for s in schedules]]
-    layer = ShootingLayer(ode_problem(model), solver(model), annotations...)
-    ps, st = LuxCore.setup(Xoshiro(0), layer)
-    states, _, _ = sample_trajectory(layer, ps, st, times, length(model.states))
+    problem = ode_problem(model)
+    grid = sort!(unique!([model.tspan[1]; (s.switch_times for s in schedules)...; model.tspan[2]]))
+    states = Matrix{Float64}(undef, length(times), length(model.states))
+    initial = copy(model.initial)
+    for (start, stop) in zip(grid[1:(end - 1)], grid[2:end])
+        rows = findall(t -> start <= t <= stop, times)
+        segment = remake(problem; u0 = initial, p = parameter_vector(model, schedules, start), tspan = (start, stop))
+        solution = solve(segment, solver(model); saveat = times[rows], save_start = true, save_end = true)
+        successful_retcode(solution) || input_error("The solver failed on [$(start), $(stop)] with retcode $(solution.retcode). The model may be unstable or stiff; try \"solver\": \"stiff\".")
+        for row in rows
+            index = findlast(==(times[row]), solution.t)
+            isnothing(index) && input_error("The solver did not reach t = $(times[row]).")
+            states[row, :] .= solution.u[index]
+        end
+        initial = solution.u[end]
+    end
     return states
 end
 
