@@ -32,6 +32,9 @@ else
             @safetestset "Experiment inference" begin
                 include("core/experiment_inference.jl")
             end
+            @safetestset "Forward-pass inference" begin
+                include("core/forward_inference.jl")
+            end
             @safetestset "Experiment layers" begin
                 include("core/experiment_layers.jl")
             end

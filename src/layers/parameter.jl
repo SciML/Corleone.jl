@@ -166,7 +166,7 @@ end
 function (layer::Parameter)(t, ps, st)
     (; repack, parameters) = layer
     out, new_st = apply_parameters(parameters, t, ps.parameters, st.parameters, st.permutation)
-    return repack(out), merge(st, (; parameters = new_st))
+    return repack(isempty(parameters) ? empty_parameter_values(repack) : out), merge(st, (; parameters = new_st))
 end
 
 @generated function apply_parameters(params::NamedTuple{names}, t, ps, st::NamedTuple{names}, permutation) where {names}
