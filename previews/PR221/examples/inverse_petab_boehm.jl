@@ -108,7 +108,7 @@ observable_maps = (
 # importer is ready to pass to `Experiments`; additional experiment IDs would
 # produce additional entries automatically.
 u0 = [207.6 * nominal["ratio"], 207.6 * (1 - nominal["ratio"]), zeros(6)...]
-data = experiments_from_dataframe(
+data = experiments_from_table(
     measurements;
     observables = observable_maps, initial_states = (boehm = u0,)
 )
@@ -168,7 +168,7 @@ rate_comparison = DataFrame(
 # be joined on `(observableId, experimentId, time)`.
 plot_state = merge(model.st, (; saveat = sort!(unique!(vcat(collect(0.0:0.5:240.0), measurements.time)))))
 trajectories, _ = shooting(experiments, fitted_ps, plot_state)
-predictions = trajectories_dataframe((boehm = only(trajectories),); observables = observable_maps)
+predictions = DataFrame(trajectories_table((boehm = only(trajectories),); observables = observable_maps))
 first(predictions, 5)
 # To save the PEtab-style simulation table:
 # `CSV.write("boehm_simulations.tsv", select(predictions,
