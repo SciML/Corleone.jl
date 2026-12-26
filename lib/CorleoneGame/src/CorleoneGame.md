@@ -142,6 +142,7 @@ Lower-level calls:
   `on_round(n, history_entry, snapshot)` is called after each round.
 - `best_response(g, controls, player; options, workspace, start=nothing, parameters)` solves one OCP;
   `start ∈ [0,1]` replaces the owned controls by a constant fraction of their bounds.
+  A solver status that is not successful raises an error instead of returning the failed iterate.
 - `audit(g, controls; options, workspace, multistart=false, parameters)` measures unilateral gains.
 - `simulate(g, controls; samples=16, parameters)` integrates a fixed policy independently (Tsit5,
   tolerances `1e-10`, restarted on each control interval).
@@ -209,10 +210,11 @@ Uno uses `preset="filtersqp"` via
 [its Julia interface](https://github.com/cvanaret/Uno/blob/main/interfaces/Julia/README.md).
 The fallback solver starts from the failed solver's finite primal iterate,
 projected to the current bounds. If the final return code is still unsuccessful,
-a message is printed and the solution is accepted only if the subsequent
-independent checks pass: feasibility of the responding player's constraints,
-shooting continuity, and agreement of transcription and independently
-integrated objectives. A failed check raises an error. Each response prints one
+`best_response` raises an error and does not continue with the failed iterate.
+A successful return code is still accepted only if the subsequent independent
+checks pass: feasibility of the responding player's constraints, shooting
+continuity, and agreement of transcription and independently integrated
+objectives. A failed check raises an error. Each response prints one
 line with player, start, warm-start flag, total NLP iterations, process CPU time
 of the solver attempts, CPU time of the setup (including compilation), and the
 final status; the returned named tuple also lists all solver `attempts`.

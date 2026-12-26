@@ -90,6 +90,11 @@ end
     @test response.solver == :uno
     @test length(response.attempts) == 2
     @test response.iterations == sum(a.iterations for a in response.attempts)
+    failed = Options(
+        intervals = 2, refined_intervals = 2, nlp_solver = :ipopt,
+        solver_options = (; max_iter = 0), fallback_solver = nothing
+    )
+    @test_throws ErrorException best_response(g, initial_controls(g, 2), 1; options = failed)
     workspace = Workspace()
     o = Options(
         shooting = :multiple, nlp_solver = :uno, fallback_solver = nothing,

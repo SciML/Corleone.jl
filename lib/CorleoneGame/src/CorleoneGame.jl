@@ -1,10 +1,19 @@
 module CorleoneGame
 
-using Corleone, LuxCore, Random, ComponentArrays, OrdinaryDiffEqTsit5
-using Optimization, OptimizationMOI, Ipopt, UnoSolver
-using Printf
-using ForwardDiff
-using SymbolicIndexingInterface: parameter_values, parameter_values_at_time
+using Corleone: Corleone, Constant, CorleoneDynamicOptProblem, ShootingLayer, Tunable,
+    custom_initialization, default_vectorizer, pack, shooting_constraints
+using SciMLBase: SciMLBase, ODEProblem, OptimizationProblem, remake, solve, successful_retcode
+using LuxCore: LuxCore, setup
+using Random: Random, MersenneTwister
+using ComponentArrays: ComponentArrays, ComponentArray
+using OrdinaryDiffEqTsit5: OrdinaryDiffEqTsit5, Tsit5
+using Optimization: Optimization, AutoForwardDiff
+using OptimizationMOI: OptimizationMOI
+using Ipopt: Ipopt
+using UnoSolver: UnoSolver
+using Printf: Printf, @printf, @sprintf
+using ForwardDiff: ForwardDiff
+using SymbolicIndexingInterface: SymbolicIndexingInterface, parameter_values, parameter_values_at_time
 export periodic_constraints, validate_periodic_clock, Game, StateConstraint, PointCost, Options, Workspace, solve_game, initial_controls, simulate, make_layer,
     setup_layer, best_response, audit, equilibrium, run_game, run_logged, replot_outputs, constraint_norms, create_synthetic_data, player_count, player_label, subscript
 
@@ -110,12 +119,18 @@ function trajectory_objective(g, t, states, player, parameters = g.parameters)
     return value
 end
 
+"Number of players, taken as the largest control owner index."
 player_count(g::Game) = isempty(g.owners) ? 0 : maximum(g.owners)
 
 "Unicode numeric subscript for display labels; indices 1, 2, 3 denote players A, B, C."
 subscript(i::Integer) = join(c == '-' ? '₋' : Char(Int('₀') + Int(c) - Int('0')) for c in string(i))
+"Display label for a player: `A`, `B`, `C`, and so on."
 player_label(n::Int, player::Int) = string(Char(Int('A') + player - 1))   # n <= 3 ? string(('A','B','C')[player]) : "$player"
 
+"""
+Solver and transcription settings for best responses, audits, and equilibrium runs.
+See the CorleoneGame interface note for the meaning of each field.
+"""
 Base.@kwdef struct Options
     shooting::Symbol = :single
     intervals::Int = 10
@@ -205,6 +220,7 @@ physical_times(g, tr) = g.time_parameter == 0 ? tr.t : tr.parameters[g.time_para
 # in the ODE parameter vector. Query the current trajectory, including fixed values.
 fitted_parameters(g, trajectory) = parameter_values(trajectory)[(length(g.owners) + 1):end]
 
+"Constant initial policy on an `n`-interval control grid."
 initial_controls(g::Game, n::Int) = repeat(g.initial, 1, n)
 function check_controls(g, controls)
     size(controls, 1) == length(g.owners) && size(controls, 2) > 0 || error("Control dimensions disagree")
@@ -227,7 +243,7 @@ function simulate(g::Game, controls; samples = 16, parameters = g.parameters)
         lo, hi = (k - 1) * g.T / n, k * g.T / n
         prob = ODEProblem(g.dynamics!, copy(last(states)), (lo, hi), vcat(controls[:, k], parameters))
         sol = solve(prob, Tsit5(); abstol = 1.0e-10, reltol = 1.0e-10, saveat = range(lo, hi; length = samples + 1))
-        Corleone.SciMLBase.successful_retcode(sol) || error("Independent integration failed: $(sol.retcode)")
+        successful_retcode(sol) || error("Independent integration failed: $(sol.retcode)")
         append!(times, sol.t[2:end]); append!(states, sol.u[2:end])
     end
     x = reduce(hcat, states)
@@ -237,6 +253,7 @@ function simulate(g::Game, controls; samples = 16, parameters = g.parameters)
     return (; t = times, x, physical, parameters = copy(parameters), objectives = [trajectory_objective(g, times, states, i, parameters) for i in 1:player_count(g)])
 end
 
+"Build the shooting layer for one player's best-response OCP."
 function make_layer(g::Game, controls, player; options = Options(), parameters = g.parameters)
     validate(g, options); check_controls(g, controls)
     n = size(controls, 2)
@@ -278,10 +295,11 @@ function make_layer(g::Game, controls, player; options = Options(), parameters =
     )
 end
 
+"Construct a shooting layer and its Lux parameters, optionally warm-starting multiple shooting."
 function setup_layer(g, controls, player; options = Options(), warm = nothing, parameters = g.parameters)
     layer = make_layer(g, controls, player; options, parameters)
     rng = MersenneTwister(20260908)
-    ps, st = LuxCore.setup(rng, layer)
+    ps, st = setup(rng, layer)
     p = ComponentArray(ps)
     if options.shooting == :multiple
         reference = warm === nothing ? simulate(g, controls; samples = 1, parameters) : warm
@@ -302,6 +320,7 @@ function unpack_controls(g, trajectory, n)
     return reduce(hcat, [parameter_values_at_time(trajectory, trajectory, t)[1:length(g.owners)] for t in times])
 end
 
+"Per-player sums of control-bound and state-constraint violations."
 function constraint_norms(g, trajectory, controls)
     norms = zeros(player_count(g))
     for j in eachindex(g.owners)
@@ -335,6 +354,10 @@ function nlp_iterations(result)
     return hasproperty(original, :solve_it) ? original.solve_it : result.stats.iterations
 end
 
+"""
+Solve one player's optimal-control best response against the other players' controls.
+A solver status that is not successful raises an error.
+"""
 function best_response(g::Game, controls, player; options = Options(), start = nothing, workspace = nothing, parameters = g.parameters)
     nplayers = player_count(g)
     player in 1:nplayers || error("Player must be in 1:$nplayers")
@@ -376,11 +399,11 @@ function best_response(g::Game, controls, player; options = Options(), start = n
     result = solve_ocp(prob, solver, options)
     attempts = [(; solver, status = string(result.retcode), iterations = nlp_iterations(result))]
     fallback = options.fallback_solver
-    if !Corleone.SciMLBase.successful_retcode(result) && fallback !== nothing && fallback != solver
+    if !successful_retcode(result) && fallback !== nothing && fallback != solver
         @warn "OCP solver did not report success; retrying" solver fallback retcode = result.retcode
         # Reuse the failed solver's finite primal iterate, projected to current bounds.
         if length(result.u) == length(p) && all(isfinite, result.u)
-            prob = Corleone.SciMLBase.remake(prob; u0 = clamp.(collect(result.u), prob.lb, prob.ub))
+            prob = remake(prob; u0 = clamp.(collect(result.u), prob.lb, prob.ub))
         end
         result = solve_ocp(prob, fallback, options; attributes = options.fallback_options)
         solver = fallback
@@ -393,8 +416,7 @@ function best_response(g::Game, controls, player; options = Options(), start = n
         player_label(nplayers, player), string(start), string(warm !== nothing), iterations, seconds, sec_precompile, string(result.retcode)
     )
     flush(stdout)
-    #    Corleone.SciMLBase.successful_retcode(result) || error("Player $player response failed: $(result.retcode)")
-    Corleone.SciMLBase.successful_retcode(result) || print("Player $player response failed: $(result.retcode)")
+    successful_retcode(result) || error("Player $player response failed: $(result.retcode)")
     optimal_shot = trajectory(result.u)
     newcontrols = unpack_controls(g, optimal_shot, size(controls, 2))
     frozen = findall(!=(player), g.owners)
@@ -412,7 +434,7 @@ function best_response(g::Game, controls, player; options = Options(), start = n
     dense = simulate(g, newcontrols; samples = options.audit_samples, parameters = newparameters)
     norms = constraint_norms(g, dense, newcontrols)
     norms[player] <= options.feasibility_tolerance || error("Player $player fails independent feasibility check: $(norms[player])")
-    matching = nm == 0 ? 0.0 : maximum(abs, Corleone.shooting_constraints(optimal_shot))
+    matching = nm == 0 ? 0.0 : maximum(abs, shooting_constraints(optimal_shot))
     matching <= options.feasibility_tolerance || error("Shooting continuity failed: $matching")
     abs(trajectory_objective(g, optimal_shot.t, optimal_shot.u, player, newparameters) - dense.objectives[player]) <= 1.0e-5 * g.gain_scales[player] || error("Shooting and independent objectives disagree")
     if options.warm_start && workspace !== nothing
@@ -433,6 +455,7 @@ function best_response(g::Game, controls, player; options = Options(), start = n
 
 end
 
+"Measure each player's unilateral gain against the current policy."
 function audit(g, controls; options = Options(), multistart = false, workspace = Workspace(), parameters = g.parameters)
     validate(g, options)
     trajectory = simulate(g, controls; samples = options.audit_samples, parameters)
@@ -458,6 +481,7 @@ function audit(g, controls; options = Options(), multistart = false, workspace =
     )
 end
 
+"Iterate damped sequential best responses on one control grid until the audit tolerances hold."
 function equilibrium(g::Game; options = Options(), n = options.intervals, initial = nothing, workspace = Workspace(), parameters = g.parameters, on_round = nothing)
     validate(g, options)
     controls = initial === nothing ? initial_controls(g, n) : copy(initial)
