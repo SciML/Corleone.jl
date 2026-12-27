@@ -31,6 +31,16 @@ end
     @test isempty(parameters32)
 end
 
+@testset "Positional constructors for empty parameter collections" begin
+    rng = MersenneTwister(1)
+    for layer in (Parameter(:p, identity, (;)), Parameter(:p, identity, (;), ()))
+        ps, st = LuxCore.setup(rng, layer)
+        parameters, _ = @inferred layer(0.0, ps, st)
+        @test parameters isa Vector{Float64}
+        @test isempty(parameters)
+    end
+end
+
 @testset "Scalar buffers share lookups across equal grids" begin
     prob = ODEProblem(
         ODEFunction{true, SciMLBase.FullSpecialize}(shared_grid_rhs!),
