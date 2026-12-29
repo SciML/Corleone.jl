@@ -153,6 +153,12 @@ function child_scalar_expressions(type, out)
     return collection <: NamedTuple ? [:($out[$i]) for i in 1:fieldcount(collection)] : [out]
 end
 
+# Without parameters no scalar is assembled, and the values vector would be `Any[]`: the
+# problem then carries `Vector{Any}` parameters and its solution type is not inferred.
+# `repack` holds the problem's own parameter vector as template.
+empty_parameter_values(repack) = Any[]
+empty_parameter_values(repack::SciMLStructures.ArrayRepack) = similar(vec(repack.x), 0)
+
 function canonical_output_expression(types, outs)
     any(is_block_type, types) && return block_output_expression(types, outs)
     scalars = reduce(vcat, map(child_scalar_expressions, types, outs); init = Any[])

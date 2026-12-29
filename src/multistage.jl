@@ -196,9 +196,13 @@ end
 Stages(layers...) = Stages(layers)
 Stages(layers::AbstractVector) = Stages(Tuple(layers))
 
-# Stage parameter/state keys follow the layer order.
-_multistage_keys(stages::Stages) = _multistage_keys(length(stages.layers))
-_multistage_keys(n::Int) = ntuple(i -> Symbol(:stage_, i), n)
+# Stage parameter/state keys follow the layer order. They are generated as a literal tuple,
+# since `Symbol(:stage_, i)` is not constant-folded and the per-stage property access of
+# the forward pass would then be a dynamic lookup.
+@generated function _multistage_keys(::Stages{T}) where {T <: Tuple}
+    keys = ntuple(i -> Symbol(:stage_, i), fieldcount(T))
+    return :($keys)
+end
 
 LuxCore.initialparameters(rng::Random.AbstractRNG, stages::Stages) =
     NamedTuple{_multistage_keys(stages)}(map(layer -> LuxCore.initialparameters(rng, layer), stages.layers))
@@ -368,12 +372,19 @@ $(SIGNATURES)
 
 Build a dynamic optimization problem from a `Stages` container of shooting layers joined
 by `StageTransition`/`StageLinkage` layers. The objective is a sum of per-stage terms and
-path constraints may target any stage.
+path constraints may target any stage. Each constraint is a pair
+`expression => (t = times, bounds = (lb, ub))`, or `(expression, k) => ...` for the `k`-th
+shooting stage; bounds come from these pairs, not from `lcons`/`ucons`.
 
 # Keyword arguments
 - `parameter_constraints`: a `Pair` of a function `ps -> AbstractVector` and a
   `NamedTuple` with fields `lb` and `ub`, constraining the whole container's parameters.
 - `rng`: the random number generator used to initialize the stages.
+- `ps`, `st`: initialized parameters and state, supplied together; they are set up with
+  `rng` when omitted.
+- `eval_module`, `evaluator`: the module and compilation strategy for expressions.
+
+Unknown keywords raise a `MethodError`.
 """
 function CorleoneDynamicOptProblem(
         stages::Stages,
@@ -382,7 +393,7 @@ function CorleoneDynamicOptProblem(
         ps = nothing, st = nothing,
         parameter_constraints::Union{Nothing, Pair{<:Function, <:NamedTuple{(:lb, :ub)}}} = nothing,
         eval_module::Module = @__MODULE__,
-        evaluator = default_evaluator(), kwargs...
+        evaluator = default_evaluator()
     )
     isnothing(ps) == isnothing(st) || throw(ArgumentError("Supply initialized ps and st together."))
     if isnothing(ps)

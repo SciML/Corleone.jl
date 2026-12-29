@@ -32,12 +32,12 @@ run_qa(
         # (`AbstractVecOrTuple`, `Splat`), SciMLBase internals (`ADTypes`,
         # `AbstractDEAlgorithm`, `AbstractDEProblem`, `EnsembleAlgorithm`,
         # `get_colorizers`), and SciMLStructures internals (`Tunable`,
-        # `canonicalize`).
+        # `canonicalize`, `ArrayRepack`).
         all_qualified_accesses_are_public = (;
             ignore = (
                 :ADTypes, :AbstractDEAlgorithm, :AbstractDEProblem,
                 :AbstractVecOrTuple, :EnsembleAlgorithm, :Splat, :Tunable,
-                :canonicalize, :get_colorizers,
+                :canonicalize, :ArrayRepack, :get_colorizers,
                 # Julia's documented metaprogramming entry point lacks a public marker.
                 :eval,
                 # SII timeseries dispatch hook, not declared public upstream.

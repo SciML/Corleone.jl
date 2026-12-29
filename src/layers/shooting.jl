@@ -315,15 +315,16 @@ end
 function internal_solve(prob::SciMLBase.AbstractSciMLProblem, alg::SciMLBase.AbstractSciMLAlgorithm, sol::SciMLBase.AbstractSciMLSolution, u0, p, tspan, save_options)
     du0 = get_du0(prob, sol)
     span = sampling_tspan(tspan, get(save_options, :saveat, nothing))
-    # Set the span in the problem: adjoint sensitivity methods ignore a `tspan` keyword.
-    return internal_solve_with_du0(segment_problem(prob; tspan = span), alg, u0, p, span, du0, segment_save_options(prob, save_options, span))
+    # Set span, states, and parameters in the problem, as for the first segment:
+    # adjoint sensitivity methods ignore `tspan` keywords, and a `solve` call with `u0`
+    # and `p` keywords is not inferred when they carry AD scalars.
+    segment = segment_inputs(prob, du0, u0, p, span)
+    # Keep both sides of segment boundaries; reduce continuous handoffs when assembling the trajectory.
+    return solve(segment, alg; segment_save_options(prob, save_options, span)...)
 end
 
-# Keep both sides of segment boundaries; reduce continuous handoffs when assembling the trajectory.
-internal_solve_with_du0(prob, alg, u0, p, tspan, ::Nothing, save_options) =
-    solve(prob, alg; u0, p, save_options...)
-internal_solve_with_du0(prob, alg, u0, p, tspan, du0, save_options) =
-    solve(prob, alg; u0, du0, p, save_options...)
+segment_inputs(prob, ::Nothing, u0, p, tspan) = segment_problem(prob; u0, p, tspan)
+segment_inputs(prob, du0, u0, p, tspan) = segment_problem(prob; u0, du0, p, tspan)
 
 # One shooting segment: solve it and return the carrier for the next segment
 # (`nothing` for problems that need none).
