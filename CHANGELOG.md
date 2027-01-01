@@ -1,3 +1,14 @@
+# Unreleased
+
+## Corleone
+
+- Add `OptimizationProblem(stages, ad; vectorize, ps, st)` for multistage
+  problems and deprecate passing the vectorizer as a positional argument.
+- `sparse_constraints = true` and `sparse_hessian = true` still require a
+  shooting layer; a constrained `Stages` problem throws, and an unconstrained
+  `Stages` problem accepts `sparse_constraints` because there is no Jacobian to
+  prepare.
+
 # Corleone 2.4 release
 
 CorleoneInverse 0.1.2 requires Corleone 2.4.

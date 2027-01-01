@@ -204,7 +204,7 @@ duration_constraint = (
 ) => (lb = [-Inf], ub = [0.0])
 
 optprob = OptimizationProblem(
-    stages, AutoForwardDiff(), Val(:ComponentArrays);
+    stages, AutoForwardDiff();
     loss = :(-u₇), # maximise J0 = V2 * c_D(t_P) = D_amount(t_P)
     constraints = ((:u₄, 2) => (t = [1.0], bounds = (c_d_w, Inf)),),
     parameter_constraints = duration_constraint,

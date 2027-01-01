@@ -83,4 +83,4 @@ Prepared derivatives can be reused as long as the schedules, the scalar and
 container types, and the parameter and output layouts stay the same; only numerical
 values may change. They own mutable buffers, so concurrent evaluations need separate
 preparations and [Lux](https://lux.csail.mit.edu/stable/) states. The pattern generator covers ODE shooting layers;
-DAEs and other Lux layers are outside its scope.
+DAEs, `Stages`, and other Lux layers are outside its scope.

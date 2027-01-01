@@ -142,7 +142,7 @@ duration_constraint = (
 loss = Tuple((:u₃, k) for k in 1:N)
 
 optprob = OptimizationProblem(
-    stages, AutoForwardDiff(), Val(:ComponentArrays);
+    stages, AutoForwardDiff();
     loss = loss, parameter_constraints = duration_constraint
 )
 

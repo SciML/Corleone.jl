@@ -1,7 +1,10 @@
 using Corleone
+using ComponentArrays
 using LuxCore
+using OrdinaryDiffEqTsit5
 using Random
 using Test
+using SciMLBase: OptimizationProblem
 
 struct CountingStage <: LuxCore.AbstractLuxLayer end
 
@@ -52,4 +55,41 @@ end
     @test StageTransition(identity_map).bounds == (Float64[], Float64[])
     @test StageTransition(identity_map; p = [0.5]).bounds == ([-Inf], [Inf])
     @test StageLinkage([0.5]).bounds == ([0.0], [0.0])
+end
+
+@testset "Stages OptimizationProblem keyword vectorizer" begin
+    stage1 = ShootingLayer(
+        ODEProblem((x, p, t) -> [p[1]], [0.0], (0.0, 1.0), [0.5]), Tsit5(),
+        Tunable(1; default = 0.5, lowerbound = -2.0, upperbound = 2.0) => nothing;
+        controls = [1],
+    )
+    stage2 = ShootingLayer(
+        ODEProblem((x, p, t) -> [p[1], x[1]^2], [0.0, 0.0], (0.0, 1.0), [0.5]), Tsit5(),
+        Tunable(1; default = 0.5, lowerbound = -2.0, upperbound = 2.0) => nothing;
+        controls = [1], quadratures = [2],
+    )
+    stages = Stages(stage1, StageTransition((trajectory, _) -> [last(trajectory.u)[1], 0.0]), stage2)
+    ps, st = LuxCore.setup(MersenneTwister(1), stages)
+    ps_custom = deepcopy(ps)
+    ps_custom.stage_1.parameter.parameters.p₁.parameter.ps .= 1.25
+    ad = Corleone.SciMLBase.ADTypes.AutoForwardDiff()
+    loss = :u₁
+
+    opt = OptimizationProblem(stages, ad; loss, ps = ps_custom, st, vectorize = Val(:ComponentArrays))
+    @test opt.u0 == collect(ComponentArray(ps_custom))
+    @test opt.p === st
+    @test opt.lb == [-2.0, -2.0]
+    @test opt.ub == [2.0, 2.0]
+
+    default_opt = OptimizationProblem(stages, ad; loss, ps, st)
+    @test default_opt.u0 == collect(ComponentArray(ps))
+    @test default_opt.p === st
+
+    legacy = @test_deprecated OptimizationProblem(
+        stages, ad, Val(:ComponentArrays); loss, ps = ps_custom, st
+    )
+    @test legacy.u0 == opt.u0
+    @test legacy.lb == opt.lb
+    @test legacy.ub == opt.ub
+    @test legacy.p === st
 end

@@ -284,7 +284,7 @@ function _struct_derivs(middle)
     )
     chain = Stages(stage1, middle, stage2)
     optprob = OptimizationProblem(
-        chain, AutoForwardDiff(), Val(:ComponentArrays);
+        chain, AutoForwardDiff();
         loss = ((:u₁, 2), (:u₂, 2)), constraints = _struct_cons,
     )
     x0 = optprob.u0
@@ -336,7 +336,7 @@ function make_linkage_op(AD)
     linkage = StageLinkage([1.0]; bounds_u0 = ([0.5], [2.0]))
     chain = Stages(stage1, linkage, stage2)
     return OptimizationProblem(
-        chain, AD, Val(:ComponentArrays);
+        chain, AD;
         loss = ((:u₁, 1), (:u₁, 2)),
         constraints = (:u₁ => (t = [1.0], bounds = (0.0, 3.0)),),
     )

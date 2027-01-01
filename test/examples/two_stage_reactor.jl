@@ -183,7 +183,7 @@ duration_constraint = (
 # Constraint J1: c_D(t_P) >= c_D^w. A terminal constraint is just a path constraint
 # evaluated at the final value only, so it is imposed on the final stage at t = 1.
 optprob = OptimizationProblem(
-    chain, AutoForwardDiff(), Val(:ComponentArrays);
+    chain, AutoForwardDiff();
     loss = :(-u₇), # maximise J0 = V2 * c_D(t_P) = D_amount(t_P)
     constraints = ((:u₄, 2) => (t = [1.0], bounds = (c_d_w, Inf)),),
     parameter_constraints = duration_constraint,
@@ -254,7 +254,7 @@ function make_reactor_op(AD)
         ]
     ) => (lb = [-Inf], ub = [0.0])
     return OptimizationProblem(
-        chain_ad, AD, Val(:ComponentArrays);
+        chain_ad, AD;
         loss = :(-u₇),
         constraints = ((:u₄, 2) => (t = [1.0], bounds = (c_d_w, Inf)),),
         parameter_constraints = duration_constraint_ad,
