@@ -14,7 +14,8 @@ using Symbolics: Symbolics, Num, operation
 using LuxCore: LuxCore
 using Random: Random
 using SymbolicIndexingInterface: SymbolicIndexingInterface, SymbolCache, is_parameter,
-    is_variable, observed, parameter_index, symbolic_container, variable_index
+    is_variable, observed, parameter_index, parameter_symbols, symbolic_container,
+    variable_index, variable_symbols
 using SciMLStructures: SciMLStructures
 using ForwardDiff: ForwardDiff
 using SciMLBase: SciMLBase, DAEFunction, DAEProblem, EnsembleSerial, ODEFunction,

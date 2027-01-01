@@ -56,14 +56,12 @@ function symbolic_parameter_bounds(template::NamedTuple, cache, symbols, select,
             inner_names = keys(template[name].parameter)
             inner = NamedTuple{inner_names}(
                 map(inner_names) do variable
-                    # Layer keys are Symbols; MTK stores the original symbolic names.
                     sym = only(filter(sym -> Symbol(sym) == variable, symbols))
                     parameter_bound_tree(template[name].parameter[variable], select(child.parameter[variable], cache, sym))
                 end
             )
             return merge(template[name], (; parameter = inner))
         end
-        # Layer keys are Symbols; MTK stores the original symbolic names.
         sym = only(filter(sym -> Symbol(sym) == name, symbols))
         parameter_bound_tree(template[name], select(child, cache, sym))
     end

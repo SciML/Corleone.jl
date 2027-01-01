@@ -159,7 +159,6 @@ end
 function resample_control(sys, symbols, values, plan, collection, member, interpolation)
     resampled = resample_values(values, plan)
     interpolation === :constant && return resampled
-    # Member names are Symbols; MTK stores the original symbolic names.
     sym = only(filter(sym -> Symbol(sym) == member, symbols))
     is_integer_variable(sys, sym) && (resampled = round.(resampled))
     transform = collection_transform(collection)

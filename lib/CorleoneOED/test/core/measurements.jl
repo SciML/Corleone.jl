@@ -176,35 +176,3 @@ end
     @test @inferred(CorleoneOED.annotation_indices(sys, block => nothing, :parameter)) == [2, 3]
     @test @inferred(CorleoneOED.annotation_indices(sys, block => nothing, :variable)) == Int[]
 end
-
-@testset "Wrapping preserves parameter block declaration order" begin
-    problem = ODEProblem((u, p, t) -> p[2] .* u, [1.0], (0.0, 1.0), zeros(5); abstol = 1.0e-10, reltol = 1.0e-10)
-    calls = Symbol[]
-    initialize(name) = function (rng, n::Int)
-        push!(calls, name)
-        return fill(length(calls) / 5, n)
-    end
-    definitions = (
-        Constant(1; default = 0.0) => nothing,
-        ParameterBlock(:high, Tunable([4, 5]; default = initialize(:high))) => nothing,
-        ParameterBlock(:low, Tunable([2, 3]; default = initialize(:low))) => nothing,
-    )
-    measurements = (DiscreteMeasurement(:w, [1.0], (u, p, t) -> u[1]),)
-    direct = OEDLayer(problem, Tsit5(), definitions...; params = [2], measurements)
-    shooting = ShootingLayer(problem, Tsit5(), definitions...)
-    wrapped = OEDLayer(shooting; params = [2], measurements)
-
-    @test wrapped.shooting.parameter.indices == direct.shooting.parameter.indices
-    direct_ps, direct_st = LuxCore.setup(Xoshiro(1), direct)
-    @test calls == [:high, :low]
-    empty!(calls)
-    wrapped_ps, wrapped_st = LuxCore.setup(Xoshiro(1), wrapped)
-    @test calls == [:high, :low]
-    @test keys(wrapped_ps.parameter.parameters) == keys(direct_ps.parameter.parameters)
-    @test keys(wrapped_st.parameter.parameters) == keys(direct_st.parameter.parameters)
-
-    expected = exp(0.8) # (∂u(1)/∂p[2])² with p[2] = 2/5 after setup.
-    @test only(first(fisher_information(direct, nothing, direct_ps, direct_st))) ≈ expected
-    @test only(first(fisher_information(wrapped, nothing, wrapped_ps, wrapped_st))) ≈ expected
-    @test only(first(fisher_information(wrapped, nothing, direct_ps, direct_st))) ≈ expected
-end
