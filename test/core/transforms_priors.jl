@@ -91,7 +91,7 @@ end
     @test !hasfield(typeof(annotation), :lowerbound)
     @test !hasfield(typeof(annotation), :upperbound)
     @test get_bounds(annotation) == get_bounds(transform)
-    @test get_bounds(Corleone.set_lowerbound(annotation, 1.0)) == (1.0, 4.0)
+    @test get_bounds(Corleone.SciMLBase.remake(annotation; lowerbound = 1.0)) == (1.0, 4.0)
     replacement = BoundedTransform(-2.0, 3.0)
     @test Corleone.set_transform(annotation, replacement).transform === replacement
     grouped = Corleone.set_transform(Tunable([1, 2]), [nothing, asℝ₊])

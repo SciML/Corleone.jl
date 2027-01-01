@@ -337,11 +337,11 @@ end
     layer = ShootingLayer(prob, Tsit5())
     ps, st = LuxCore.setup(Xoshiro(1), layer)
     traj, _ = layer(nothing, ps, merge(st, (; saveat = [0.0, 0.5, 1.0])))
-    frame = DataFrame(traj; experiment_id = "ramp")
+    frame = DataFrame(trajectories_table(traj; experiment_id = "ramp"))
     @test unique(frame.observableId) == ["ramp_state(t)"]
     @test frame.simulation ≈ 1 .+ 2 .* frame.time
     # Exported MTK IDs are not state symbols, so reimport maps them to indices.
-    data = Experiment(rename(frame, :simulation => :measurement); observables = Dict("ramp_state(t)" => 1))
+    data = only(experiments_from_table(rename(frame, :simulation => :measurement); observables = Dict("ramp_state(t)" => 1)))
     reimported, _ = layer(data, ps, experiment_state(layer, data, st))
     @test residual(data, reimported) ≈ zeros(nrow(frame)) atol = 1.0e-10
 end

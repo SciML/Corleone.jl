@@ -1,8 +1,12 @@
 # Sublibraries
 
-Corleone's core package builds and optimizes shooting problems. Two sublibraries
-build on it for the two most common follow-up questions: *which parameters explain
-my data?* and *which experiment should I run next?*
+Corleone's core package builds and optimizes shooting problems. Four sublibraries
+under `lib/` build on it: [CorleoneInverse](@ref inverse_index) for parameter
+estimation, [CorleoneOED](@ref oed_overview) for optimal experimental design,
+CorleoneGame for dynamic games, and OptimalControlBenchmarks for
+[ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/) optimal-control
+benchmarks. This manual documents CorleoneInverse and CorleoneOED; the other two
+sublibraries carry their own documentation under `lib/`.
 
 ## CorleoneInverse
 
@@ -18,6 +22,22 @@ the [first fit](@ref inverse_index) or the
 estimation. It optimizes controls and measurement schedules to maximize the Fisher
 information of chosen parameters. Start with the [overview](@ref oed_overview) or the
 [Lotka–Volterra design tutorial](@ref lotka_oed).
+
+## CorleoneGame
+
+CorleoneGame computes approximate open-loop Nash equilibria of N-player dynamic
+games by damped sequential best responses, and includes a benchmark library of
+biological dynamic games. See its
+[README](https://github.com/SciML/Corleone.jl/tree/main/lib/CorleoneGame) for usage
+and examples.
+
+## OptimalControlBenchmarks
+
+OptimalControlBenchmarks provides a catalog of 31 ModelingToolkit optimal-control
+problems and a Corleone driver for preparing, solving, timing, and plotting them.
+See its
+[README](https://github.com/SciML/Corleone.jl/tree/main/lib/OptimalControlBenchmarks)
+for usage.
 
 ## Running the sublibrary examples
 

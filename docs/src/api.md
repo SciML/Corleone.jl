@@ -74,7 +74,6 @@ Stages
 ```@docs
 Trajectory
 trajectories_table
-trajectories_dataframe
 Trajectory(::Any, ::Any, ::Any, ::AbstractVector, ::Any)
 trajectoryplot
 trajectoryplot!
@@ -91,7 +90,6 @@ CorleoneInverse. Prepare the observation grid with `experiment_state`, predict w
 Observation
 Experiment
 experiments_from_table
-experiments_from_dataframe
 experiment_state
 Experiments
 append_experiment
@@ -254,6 +252,17 @@ See [migration guidance](legacy_constructors.md) for legacy constructor translat
 ControlParameter
 SingleShootingLayer
 MultipleShootingLayer
+```
+
+## Deprecated DataFrames functions
+
+These functions will be removed in Corleone 3.0. See
+[Tables and PEtab-style data](trajectories.md#Tables-and-PEtab-style-data) for the
+[`trajectories_table`](@ref) and [`experiments_from_table`](@ref) replacements.
+
+```@docs
+trajectories_dataframe
+experiments_from_dataframe
 ```
 
 ## Optimization-facing contracts

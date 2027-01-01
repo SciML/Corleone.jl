@@ -20,10 +20,6 @@ layer = ShootingLayer(
 )
 ps, st = LuxCore.setup(StableRNG(1), layer)
 
-sol = solve(NonlinearLeastSquaresProblem(layer, experiments, ps, st), LevenbergMarquardt())
-est = ParameterEstimate(layer, experiments, sol.u, ps, st)
-
-
 @testset "Shared parameters over two experiments" begin
     states = map(experiment -> experiment_state(layer, experiment, st), experiments)
     trajectories = map((experiment, state) -> first(layer(experiment, ps, state)), experiments, states)
@@ -36,13 +32,6 @@ est = ParameterEstimate(layer, experiments, sol.u, ps, st)
     @test est.rss < 1.0e-10
     @test length(est.x) == 2
 end
-
-positive = ShootingLayer(
-    problem, Tsit5(),
-    Tunable(1; kind = Val(:parameter), default = 1.2, transform = asℝ₊) => nothing,
-    Corleone.Constant(2; kind = Val(:parameter)) => nothing,
-    Tunable(3; kind = Val(:parameter), default = 2.5, transform = asℝ₊) => nothing
-)
 
 @testset "Positive transforms on annotations" begin
     positive = ShootingLayer(

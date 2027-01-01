@@ -40,8 +40,6 @@ model = AnnotatedModel(
         for (setter, getter, value) in (
                 (set_index, get_index, 2), (set_sym, get_sym, :p),
                 (set_default, get_default, 3.0),
-                (set_lowerbound, get_lowerbound, -1),
-                (set_upperbound, get_upperbound, 4),
                 (set_kind, get_kind, Val(:parameter)),
                 (set_integer, get_integer, true),
             )
@@ -49,8 +47,10 @@ model = AnnotatedModel(
             @test getter(updated) == value
             @test is_tunable(updated) == is_tunable(annotation)
         end
+        @test get_lowerbound(remake(annotation; lowerbound = -1)) == -1
+        @test get_upperbound(remake(annotation; upperbound = 4)) == 4
         @test get_default(annotation) === nothing
-        @test !is_integer_variable(relax_integer_variable(set_integer(annotation, true)))
+        @test !is_integer_variable(set_integer(set_integer(annotation, true), false))
     end
 end
 
