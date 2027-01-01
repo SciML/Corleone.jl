@@ -55,7 +55,9 @@ function legacy_lift_states(layer, times, ensemblealg)
                 bounds = get_bounds(layer.sys, sym)
                 fallback = clamp(values[i], bounds...)
                 transform = annotation_transform(nothing, bounds...)
-                initialize = (rng, n) -> initialize_annotation_values(fallback, rng, n, points, transform)
+                initialize = let fallback = fallback, transform = transform, points = points
+                    (rng, n) -> initialize_annotation_values(fallback, rng, n, points, transform)
+                end
                 Symbol(sym) => ParameterCollection(initialize, length(points), transform, nothing)
             end |> NamedTuple
             return InitialCondition(points, parameter; name = ic.name)

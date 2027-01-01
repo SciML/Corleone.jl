@@ -156,3 +156,15 @@ end
     g = ForwardDiff.gradient(loss, q)
     @test ReverseDiff.gradient(loss, q) ≈ g
 end
+
+@testset "Legacy lifting preserves each pass-through initial value" begin
+    initial = [1.0, 2.0, 3.0, 4.0]
+    problem = ODEProblem((u, p, t) -> zero(u), initial, (0.0, 1.0), Float64[])
+    layer = @test_deprecated MultipleShootingLayer(problem, Tsit5(), 0.5)
+    ps, st = LuxCore.setup(Xoshiro(1), layer)
+    parameters = ps.initialcondition.initialconditions.u₁.parameter
+    @test [only(child.ps) for child in values(parameters)] == initial
+    trajectory, _ = layer(nothing, ps, st)
+    @test last(trajectory.u) ≈ initial
+    @test only(trajectory.residuals[2:end]) ≈ zeros(4)
+end
