@@ -59,7 +59,7 @@ smallest eigenvalues can make the objective nondifferentiable.
 """
 struct FisherECriterion <: AbstractCriterion end
 
-function (crit::AbstractCriterion)(layer::Union{OEDLayer, MultiExperimentLayer}, x, ps, st::NamedTuple)
+function (crit::AbstractCriterion)(layer::DesignLayer, x, ps, st::NamedTuple)
     F, st = fisher_information(layer, x, ps, st)
     return crit(F), st
 end

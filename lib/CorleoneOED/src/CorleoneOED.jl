@@ -1,6 +1,6 @@
 module CorleoneOED
 
-using ChainRulesCore: @non_differentiable
+using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, @non_differentiable
 using Reexport: Reexport, @reexport
 @reexport using Corleone
 @reexport using Symbolics
@@ -8,7 +8,7 @@ using ADTypes: AutoForwardDiff
 using Corleone: Corleone, BoundedTransform, Constant, ControlSymbolCache,
     CorleoneDynamicOptProblem, ShootingLayer, Trajectory, Tunable, add_parameter_segments!,
     control_symbols, default_bounds, default_vectorizer, get_bounds,
-    get_number_of_shooting_constraints, pack, quadrature_symbols, shooting_constraints,
+    get_integrality, get_number_of_shooting_constraints, pack, quadrature_symbols, shooting_constraints,
     shooting_constraints!
 using Symbolics: Symbolics, Num, operation
 using LuxCore: LuxCore
@@ -35,6 +35,11 @@ export sampling_sums, sampling_sums!, discrete_sampling_sums, continuous_samplin
 export update_fim
 include("multiexperiments.jl")
 export MultiExperimentLayer
+include("static.jl")
+export StaticProblem, StaticOEDLayer, StaticTrajectory
+# Layers that map a design to a Fisher information matrix and plug into the criteria
+# and the optimization facade.
+const DesignLayer = Union{OEDLayer, MultiExperimentLayer, StaticOEDLayer}
 include("criteria.jl")
 include("optimization.jl")
 export AbstractCriterion, ACriterion, DCriterion, ECriterion

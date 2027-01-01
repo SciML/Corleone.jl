@@ -142,7 +142,7 @@ objective jumps by about 20 times the solver tolerance (measured on the Lotka DA
 2e-8 at `1e-9`, 5e-10 at `1e-11`, flattening near 5e-11). The same problem in
 mass-matrix form with `Rodas5P` is about 1000 times smoother. The gradients are
 accurate (relative error about 2e-8 at `1e-9`), but an interior-point method asked
-for a stationarity residual of `1e-8` then stalls in the line search: Ipopt reported
+for a stationarity residual of `1e-8` then stalls in the line search: [Ipopt](https://github.com/jump-dev/Ipopt.jl) reported
 `Error in step computation` at solver tolerance `1e-9`, hit the iteration limit
 (1000) at `1e-10`, and was still stalled after more than 750 iterations at `1e-11` and
 `1e-12`. Tightening the Newton tolerance of the BDF solver does not change this.

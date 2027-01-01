@@ -118,18 +118,17 @@ end
     batch = Experiments(base, (a = (annotations = locals,), b = (annotations = locals,)))
     ps, st = LuxCore.setup(Xoshiro(1), batch)
     q, reconstruct = pack(default_vectorizer(), ps)
-    function loss(q)
-        parameters = reconstruct(q)
-        sum(keys(batch.experiments)) do name
-            config = batch.configurations[name]
-            local_ps, local_st = batch.experiments[name](nothing, getproperty(parameters.experiments, name), st.experiments[name])
-            merged = Corleone.merge_experiment_ps(parameters.shared, local_ps, st.shared, local_st)
-            state = Corleone.merge_experiment_st(config, st.shared, local_st, st.execution[name].active)
-            p, _ = config.parameter(0.0, merged.parameter, state.parameter)
-            (u, _), _ = config.initialcondition(([0.0], 0.0), merged.initialcondition, state.initialcondition)
-            sum(abs2, p) + sum(abs2, u)
-        end
+    function experiment_loss(parameters, name)
+        config = batch.configurations[name]
+        local_ps, local_st = batch.experiments[name](nothing, getproperty(parameters.experiments, name), st.experiments[name])
+        merged = Corleone.merge_experiment_ps(parameters.shared, local_ps, st.shared, local_st)
+        state = Corleone.merge_experiment_st(config, st.shared, local_st, st.execution[name].active)
+        p, _ = config.parameter(0.0, merged.parameter, state.parameter)
+        (u, _), _ = config.initialcondition(([0.0], 0.0), merged.initialcondition, state.initialcondition)
+        return sum(abs2, p) + sum(abs2, u)
     end
+    # An explicit sum over the two experiments: `sum` over a tuple of names with a closure makes Zygote 0.7.25 inference take minutes.
+    loss(q) = (parameters = reconstruct(q); experiment_loss(parameters, :a) + experiment_loss(parameters, :b))
     expected = [4q[1]; 2 .* q[2:end]]
     @test ForwardDiff.gradient(loss, q) ≈ expected
     @test ReverseDiff.gradient(loss, q) ≈ expected

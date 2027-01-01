@@ -110,7 +110,7 @@ export experiments_from_table, trajectories_table, experiments_from_dataframe, t
 # Extensions
 is_extension_loaded(::Val) = false
 
-include("optimization.jl")
+include("bounds.jl")
 include("utilities/Utilities.jl")
 
 include("layers/Layers.jl")
@@ -119,8 +119,8 @@ export ShootingLayer
 include("utilities/parameter_collections.jl")
 
 include("utilities/noise.jl")
-include("utilities/experiments.jl")
-include("layers/experiment.jl")
+include("utilities/experiment.jl")
+include("layers/experiments.jl")
 export Experiments, append_experiment
 export Observation, Experiment, experiment_state, residual, n_observations
 export CorleoneNormal, CorleoneLaplace, negative_log_likelihood
@@ -143,11 +143,12 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 @public evaluation_parameters, compose_evaluation, compile_observation_expression, experiment_components, experiment_trajectories
 @public optimization_dependency_rows, dependency_column_ids, shooting_dependency_context
 @public trajectory_constraint_dependencies, expression_signals, dependency_pattern
+@public optimization_schedule, optimization_matching, optimization_matching!
 @public least_squares_noise, closed_formula, Assignments, ParameterFunction, parameter_dependencies
 
 include("deprecation/controls.jl")
 include("deprecation/single_shooting.jl")
-include("multiple_shooting.jl")
+include("deprecation/multiple_shooting.jl")
 export ControlParameter, SingleShootingLayer, MultipleShootingLayer
 
 include("multistage.jl")
