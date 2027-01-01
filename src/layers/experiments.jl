@@ -7,21 +7,24 @@ end
 (layer::ExperimentLayer)(::Any, ps, st) = ps, st
 
 """
-    experiment_entries(layer, sys, variable)
+    experiment_entries(layer, sys, variable; sort_by_index = true)
 
 Walk a built [`InitialConditions`](@ref) layer when `variable` is `true`, or a
-built [`Parameter`](@ref) layer otherwise, and return one entry per semantic
-index, sorted by index. `FixedLayer` wrappers are unwrapped, grouped collections
-are split, pass-through states are kept, and each scalar index is mapped back to
-its symbol in `sys`.
+built [`Parameter`](@ref) layer otherwise. Return one entry per scalar index and
+one per parameter block, sorted by `index` by default. Set `sort_by_index = false`
+to visit entries in the order stored by the layer. `FixedLayer` wrappers are
+unwrapped, grouped collections are split, pass-through states are kept, and each
+scalar index is mapped back to its symbol in `sys`.
 
 Each entry is a `NamedTuple` with `index`, `sym`, `name`, `grid`, `parameter`,
 and `fixed`. Pass-through states have `parameter === nothing`. Parameter blocks
-also carry `indices` and `block = true`, with `sym === nothing`. This is
+also carry `indices` and `block = true`, with `sym === nothing` and `index` set to
+the first selected index. Treat `grid` as read-only because it may alias the
+layer's lookup storage. Initial-condition grids map times to slots. This is
 construction-time code used by experiment assembly and by sublibraries that
 rebuild annotations from an existing shooting layer.
 """
-function experiment_entries(layer, sys, variable)
+function experiment_entries(layer, sys, variable; sort_by_index = true)
     children = variable ? layer.initialconditions : layer.parameters
     symbols = variable ? variable_symbols(sys) : parameter_symbols(sys)
     indexof = variable ? variable_index : parameter_index
@@ -55,7 +58,8 @@ function experiment_entries(layer, sys, variable)
             push!(entries, (; index, sym, name = Symbol(sym), grid = child.lookup.collection, parameter = collection, fixed = leaf_fixed))
         end
     end
-    return sort!(entries; by = entry -> entry.index)
+    sort_by_index && sort!(entries; by = entry -> entry.index)
+    return entries
 end
 
 function experiment_collection(template, entries, constructor; separate)

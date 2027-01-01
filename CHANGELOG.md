@@ -1,3 +1,10 @@
+# Corleone 2.8 release
+
+## Corleone 2.8.0
+
+- Add the `experiment_entries` hook for reading a shooting layer's annotations
+  in index order or in the order stored by the layer.
+
 # Corleone 2.4 release
 
 CorleoneInverse 0.1.2 requires Corleone 2.4.

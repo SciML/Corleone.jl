@@ -152,7 +152,7 @@ function shooting_definitions(layer::ShootingLayer)
             (Val(:parameter), layer.parameter, false),
             (Val(:variable), layer.initialcondition, true),
         )
-        for entry in Corleone.experiment_entries(collection, layer.sys, variable)
+        for entry in Corleone.experiment_entries(collection, layer.sys, variable; sort_by_index = false)
             parameter = entry.parameter
             if get(entry, :block, false)
                 constructor = entry.fixed ? Constant : Tunable
