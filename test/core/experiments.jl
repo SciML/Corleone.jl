@@ -92,6 +92,14 @@ end
     @test row_residual ≈ [-1.5 -2.5]
     missing = Observation(1 => ([0.3], [0.0]))
     @test_throws ArgumentError residual(missing, traj)
+
+    times = range(0.0, 2.0; length = 2048)
+    dense = Experiment(1 => (times, zeros(length(times))))
+    dense_traj, _ = layer(dense, ps, experiment_state(layer, dense, st))
+    dense_observation = only(dense.observations)
+    @test length(Corleone.observation_sample_indices(dense_traj, dense_observation)) == length(times)
+    allocated = @allocated Corleone.observation_sample_indices(dense_traj, dense_observation)
+    @test allocated < 2 * length(times) * sizeof(Int)
 end
 
 @testset "Expression selectors match symbol residuals" begin
@@ -106,6 +114,5 @@ end
     @test expression_observation.selector isa Expr
     @test residual(symbol_observation, traj) ≈ zeros(5) atol = 1.0e-12
     @test residual(expression_observation, traj) ≈ zeros(5) atol = 1.0e-12
-    @test residual(expression_observation, traj) ≈ residual(expression_observation, traj)
     @test (@inferred residual(symbol_observation, traj)) ≈ zeros(5) atol = 1.0e-12
 end

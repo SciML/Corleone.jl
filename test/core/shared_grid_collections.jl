@@ -1,6 +1,54 @@
 using Corleone, LuxCore, Random, OrdinaryDiffEqTsit5, ComponentArrays, Test
 using ForwardDiff, ReverseDiff, Zygote, DiffEqBase
 import SciMLBase
+import SciMLStructures
+using SymbolicIndexingInterface: SymbolCache
+
+struct OneRateView{T} <: AbstractVector{T}
+    rate::T
+end
+
+Base.size(::OneRateView) = (1,)
+function Base.getindex(values::OneRateView, i::Int)
+    @boundscheck checkbounds(values, i)
+    return values.rate
+end
+function Base.similar(::OneRateView{T}, n::Int) where {T}
+    n == 1 || throw(DimensionMismatch("Canonical storage has one rate slot."))
+    return Vector{T}(undef, n)
+end
+
+struct OneRateParameters{T}
+    rate::T
+end
+
+SciMLStructures.isscimlstructure(::OneRateParameters) = true
+SciMLStructures.ismutablescimlstructure(::OneRateParameters) = false
+SciMLStructures.hasportion(portion::SciMLStructures.AbstractPortion, ::OneRateParameters) = portion isa SciMLStructures.Tunable
+SciMLStructures.canonicalize(::SciMLStructures.AbstractPortion, ::OneRateParameters) = (nothing, nothing, nothing)
+function SciMLStructures.canonicalize(::SciMLStructures.Tunable, p::OneRateParameters)
+    return OneRateView(p.rate), values -> OneRateParameters(only(values)), false
+end
+SciMLStructures.replace(::SciMLStructures.Tunable, ::OneRateParameters, values) = OneRateParameters(only(values))
+
+@testset "Fixed-width canonical parameter storage" begin
+    sys = SymbolCache([:u], [:rate], :t)
+    f = ODEFunction((u, p, t) -> [p.rate]; sys)
+    prob = ODEProblem(f, [1.0], (0.0, 1.0), OneRateParameters(2.0))
+    rng = MersenneTwister(1)
+    @testset "Parameter" begin
+        parameter = Parameter(prob)
+        ps, st = LuxCore.setup(rng, parameter)
+        reconstructed, _ = parameter(0.0, ps, st)
+        @test reconstructed.rate == 2.0
+    end
+    @testset "ShootingLayer" begin
+        layer = ShootingLayer(prob, Tsit5())
+        ps, st = LuxCore.setup(rng, layer)
+        trajectory, _ = layer(nothing, ps, st)
+        @test last(trajectory.u) ≈ [3.0]
+    end
+end
 
 function shared_grid_rhs!(du, u, p, t)
     du .= p

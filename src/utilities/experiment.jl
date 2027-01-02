@@ -6,7 +6,7 @@ Measurements `y` of one observed quantity at the sorted, unique times `t`. The
 or a scalar Julia expression such as `:(p₁ * u₁)`. Expressions use state and
 parameter values at each observation time. An unprepared residual compiles an
 expression on every call and is not inferred. Prepared fits compile each
-expression once and keep the compiled selector, so those residuals infer.
+expression once and retain the compiled selector for subsequent residual evaluations.
 Repeated expression residuals belong in that prepared path.
 The noise `σ` is `nothing` (unweighted residuals), a standard deviation of
 additive normal noise as a scalar or a vector matching `y`, or a noise map that
@@ -149,7 +149,7 @@ trajectory, concatenated over its observations. At a reset time, the incoming st
 is observed. For expressions, `eval_module` supplies custom functions and
 constants and `evaluator` selects the compilation strategy. An `Expr` selector is
 compiled on every unprepared call. Prepared fits compile each expression once
-and keep the compiled selector, so the residual infers.
+and retain the compiled selector for subsequent residual evaluations.
 """
 function residual(experiment::Experiment, traj; eval_module::Module = @__MODULE__, evaluator = default_evaluator())
     return residual_from_samples(nothing, experiment, traj, (), eval_module, evaluator)
@@ -173,13 +173,8 @@ function residual_from_samples(layer, observation::Observation, traj, values, ev
     return observation_residual(observation, traj, indices, values, selector)
 end
 
-function observation_sample_indices(traj, observation)
-    indices = sample_indices(traj.t, observation.t, assigned_state_times(traj))
-    all(!isnothing, indices) || throw(ArgumentError("Every observation time must be saved in its trajectory."))
-    # Narrow `Union{Nothing, Int}` once the search has succeeded, keeping the
-    # observation-time shape so row measurements still residualize as a matrix.
-    return map(Int, indices)
-end
+observation_sample_indices(traj, observation) =
+    sample_indices(traj.t, observation.t, assigned_state_times(traj))
 
 sample_selector(selector, traj, layer, eval_module, evaluator) = selector
 sample_selector(selector::Expr, traj, layer, eval_module, evaluator) =
@@ -258,7 +253,13 @@ observe(selector::Union{Symbol, Integer}, traj, k) = traj.u[k][state_index(traj,
 state_index(traj, selector) = SymbolicIndexingInterface.variable_index(traj, selector)
 # At a reset, observations read the incoming state; after a state assignment, they
 # read the assigned state.
-sample_indices(times, t, assigned = ()) = map(ti -> ti in assigned ? findlast(==(ti), times) : findfirst(==(ti), times), t)
+function sample_indices(times, t, assigned = ())
+    return map(t) do ti
+        index = ti in assigned ? findlast(==(ti), times) : findfirst(==(ti), times)
+        isnothing(index) && throw(ArgumentError("Every observation time must be saved in its trajectory."))
+        return Int(index)
+    end
+end
 assigned_state_times(traj) = state_assignment_times(layer_assignments(traj.layer))
 ChainRulesCore.@non_differentiable assigned_state_times(::Any)
 ChainRulesCore.@non_differentiable state_index(::Any, ::Any)

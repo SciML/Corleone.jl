@@ -82,8 +82,8 @@ end
         constraints = @inferred optimization_constraints(problem, parameters, st)
         @test objective isa Float64
         @test constraints isa Vector{Float64}
-        @test optimization_objective(problem, parameters, st) == objective
-        @test optimization_constraints(problem, parameters, st) == constraints
+        @test objective ≈ 7 / 12
+        @test constraints ≈ [1.0]
     end
     @test optimization_objective(problem, packed, st) == optimization_objective(problem, ps, st)
     @test optimization_constraints(problem, packed, st) == optimization_constraints(problem, ps, st)

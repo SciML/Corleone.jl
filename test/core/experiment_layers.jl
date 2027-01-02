@@ -2,6 +2,32 @@ using Test, Corleone, LuxCore, Random, OrdinaryDiffEqTsit5, ComponentArrays
 using Distributions: Normal, LogNormal, logpdf
 using TransformVariables: asℝ₊
 using ForwardDiff, ReverseDiff, Zygote
+using SymbolicIndexingInterface: parameter_values_at_time
+
+@testset "Parameterless experiments return independent typed vectors" begin
+    problem = ODEProblem((u, p, t) -> [1.0f0], [1.0f0], (0.0f0, 1.0f0), Float32[])
+    layer = ShootingLayer(problem, Tsit5())
+    a = Experiment(1 => ([0.5f0], [1.5f0]))
+    b = Experiment(1 => ([0.5f0], [2.5f0]); u0 = [2.0f0])
+    batch = Experiments(layer, (; a, b))
+    ps, st = LuxCore.setup(Xoshiro(1), batch)
+    trajectories, _ = layer(batch, ps, st)
+    t = 0.5f0
+    first_parameters, second_parameters = map(traj -> parameter_values_at_time(traj, traj, t), trajectories)
+    @test first_parameters isa Vector{Float32}
+    @test second_parameters isa Vector{Float32}
+    @test isempty(first_parameters)
+    @test isempty(second_parameters)
+    push!(first_parameters, 1.0f0)
+    @test isempty(second_parameters)
+    for traj in trajectories
+        parameters = parameter_values_at_time(traj, traj, t)
+        @test parameters isa Vector{Float32}
+        @test isempty(parameters)
+    end
+    @test problem.p isa Vector{Float32}
+    @test isempty(problem.p)
+end
 
 @testset "Experiments merges values and ShootingLayer owns execution" begin
     calls = Ref(0)
