@@ -1,0 +1,11 @@
+built = "2027-01-02T18:48:56.305"
+commit = "cee2c625a255c8305026bbe6974c6608c82e3110"
+julia = "1.13.6"
+key = "ef737b7d9458fd9a11efb0f9a1fd0ea2a203561b872a0bd2a9ff172732152b88"
+source_key = "ca76d2470e37ef9dae58016edd5d8ae1f096106695fdee82b3789e6e65c1af42"
+version = 1
+
+[files]
+"inverse_sir_multicity-figure-1.png" = "e236797685c502380fc6df7a274472856c811e55f494d8427ebe6807277870d1"
+"inverse_sir_multicity.jl" = "992af535f8aa72a14ea662db52ae1bf4b17ea47bef321123632f3b8aaf2e3923"
+"inverse_sir_multicity.md" = "84f221b8b7c07fb0edf86983aa8ee2051d04c37e0dee35069d29f370b9b89a72"

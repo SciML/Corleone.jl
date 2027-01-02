@@ -1,0 +1,11 @@
+built = "2027-01-02T18:42:02.949"
+commit = "cee2c625a255c8305026bbe6974c6608c82e3110"
+julia = "1.13.6"
+key = "b09c715d652c58a8b46e812a389969e2c16aab72db4bbd46793771e0df2a1173"
+source_key = "d9d954184a23525c3274e2dda3dedbc4f1153b3de1171bad7c9fdad589136845"
+version = 1
+
+[files]
+"lotka_volterra_switching_times-figure-1.png" = "84238ea66b3ba2200270e165e0127cfac25faef50912e23cb1adfb1475b39aba"
+"lotka_volterra_switching_times.jl" = "48e5c23569ec502d28003b69008aae86202514e2be69d7b5f42ba40f92a5869d"
+"lotka_volterra_switching_times.md" = "724add5540ec2ab1b9e9e9773114a11eb50bceca8337f5ac62b3711c7b3e84d6"

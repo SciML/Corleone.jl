@@ -1,0 +1,11 @@
+built = "2027-01-02T18:35:41.153"
+commit = "cee2c625a255c8305026bbe6974c6608c82e3110"
+julia = "1.13.6"
+key = "5df97c0f415ebdb678f8ad55d8e54431e1ae2e6fb6dbca4ff8ba3c2c28dbe0e1"
+source_key = "767c412170239e1ffee59a4371f619a9e255c645bba724f567b26c003b74dfd7"
+version = 1
+
+[files]
+"lti_control_with_unknown_coefficients-figure-1.png" = "c8d2fc30661c9004f3cc897adc5a138fb8c996de230f45a00bc90073562bbee4"
+"lti_control_with_unknown_coefficients.jl" = "ab43ac031bd97ceb8ed68e538fc5024bf75bafc6528ab7b50441509509f67146"
+"lti_control_with_unknown_coefficients.md" = "573cfd6620f970a0d991488a1afb6101cfeb7d51950730e7cb320744c8df172a"

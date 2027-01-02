@@ -1,0 +1,11 @@
+built = "2027-01-02T18:44:32.800"
+commit = "cee2c625a255c8305026bbe6974c6608c82e3110"
+julia = "1.13.6"
+key = "a47c776bc638af9c374996a51a6d8fb3d536ecb8b94ee8672bda04d32d6c141e"
+source_key = "092003926dfd7322ec32d9c5e48090e5289e4fd3e8e6ebf5e3a952520f573fb1"
+version = 1
+
+[files]
+"inverse_likelihood_profile-figure-1.png" = "31bcb12cdc550be25bc3a0d17b65614e414864595da5920730d714e256402751"
+"inverse_likelihood_profile.jl" = "9aab9326a2eb9d8251fa8e8bff572afefa4ba1a1b74db792c9b974e0988ad604"
+"inverse_likelihood_profile.md" = "1246ccc0f01bce77de4b24c07d440a25a79b5592e876b1682bfa219f990fd9ec"
