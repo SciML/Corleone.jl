@@ -22,7 +22,7 @@ No interpolation or integration is performed.
 # Fields
 $(FIELDS)
 """
-@concrete terse struct Trajectory
+@concrete struct Trajectory
     "The symbolic bookkeeping cache shared with the shooting layer."
     sys
     "Saved state samples, sharing their numerical arrays with the segment solutions."
@@ -39,6 +39,28 @@ $(FIELDS)
     ps
     "The Lux state used for parameter queries (stored as a `Ref`; `traj.st` returns the state)."
     st
+end
+
+# Print types without field parameters, matching the other layers. Handle
+# `Union` here: mixed experiment trajectories use a Union element type, and
+# `Union` has no `parameters` field for the usual terse printer to read.
+function Base.show(io::IO, T::Type{<:Trajectory})
+    if T isa Union
+        return invoke(show, Tuple{IO, Type}, io, T)
+    elseif T isa UnionAll
+        return print(io, "Trajectory")
+    else
+        return print(io, "Trajectory{}")
+    end
+end
+function Base.show(io::IO, mime::MIME"text/plain", T::Type{<:Trajectory})
+    if T isa Union
+        return invoke(show, Tuple{IO, MIME"text/plain", Type}, io, mime, T)
+    elseif T isa UnionAll
+        return print(io, "Trajectory")
+    else
+        return print(io, "Trajectory{", join(T.parameters, ","), "}")
+    end
 end
 
 # The layer and Lux state do not depend on the optimization variables but make

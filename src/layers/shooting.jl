@@ -24,7 +24,7 @@ record block solves serially; ordinary forward execution uses the ensemble map.
 # Fields
 $(FIELDS)
 """
-@concrete terse struct ShootingLayer <: LuxCore.AbstractLuxContainerLayer{(:initialcondition, :parameter)}
+@concrete struct ShootingLayer <: LuxCore.AbstractLuxContainerLayer{(:initialcondition, :parameter)}
     "The optional name of the shooting layer."
     name
     "The differential equation problem used when no replacement problem is supplied."
@@ -41,6 +41,27 @@ $(FIELDS)
     sys
     "State and parameter [`Assignments`](@ref) applied at segment starts, or `nothing`."
     assignments
+end
+
+# Print types without field parameters, matching `Trajectory`. Handle `Union`
+# so a Union of differently parametrized shooting layers can print.
+function Base.show(io::IO, T::Type{<:ShootingLayer})
+    if T isa Union
+        return invoke(show, Tuple{IO, Type}, io, T)
+    elseif T isa UnionAll
+        return print(io, "ShootingLayer")
+    else
+        return print(io, "ShootingLayer{}")
+    end
+end
+function Base.show(io::IO, mime::MIME"text/plain", T::Type{<:ShootingLayer})
+    if T isa Union
+        return invoke(show, Tuple{IO, MIME"text/plain", Type}, io, mime, T)
+    elseif T isa UnionAll
+        return print(io, "ShootingLayer")
+    else
+        return print(io, "ShootingLayer{", join(T.parameters, ","), "}")
+    end
 end
 
 # Resolve symbolic metadata once, outside the forward/AD path. Keep the existing
