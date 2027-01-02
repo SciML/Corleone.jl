@@ -125,7 +125,7 @@ function Parameter(
     symbols = SymbolicIndexingInterface.parameter_symbols(sys)
     blocked = Set(in_blocks)
     entries = map(filter(i -> i ∉ blocked, eachindex(vals))) do i
-        sym = only(filter(s -> SymbolicIndexingInterface.parameter_index(sys, s) == i, symbols))
+        sym = index_symbol(sys, symbols, i, SymbolicIndexingInterface.parameter_index)
         position = findfirst(==(i), indices)
         if isnothing(position)
             grid, default, tunable, transform, prior = nothing, vals[i], true, BoundedTransform(), nothing

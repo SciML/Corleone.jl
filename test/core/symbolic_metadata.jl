@@ -41,6 +41,8 @@ SymbolicIndexingInterface.symbolic_container(provider::MetadataProvider) = provi
     @test parameter_index(cache, :input) == 1
     @test variable_index(cache, :input) === nothing
     @test variable_index(cache, :cost) == 3
+    @test Corleone.index_symbol(cache, variable_symbols(cache), 3, variable_index) == :cost
+    @test Corleone.index_symbol(cache, parameter_symbols(cache), 1, parameter_index) == :input
     @test is_independent_variable(cache, :t)
     @test independent_variable_symbols(cache) == independent_variable_symbols(parent)
     @test constant_structure(cache) == constant_structure(parent)
