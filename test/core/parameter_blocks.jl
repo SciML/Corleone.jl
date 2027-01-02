@@ -141,6 +141,22 @@ end
     @test !any(pattern[4:end, block]) # Parameter equality residuals do not.
 end
 
+@testset "Experiment entry ordering" begin
+    layer = ShootingLayer(
+        block_problem, Tsit5(),
+        ParameterBlock(:high, Tunable([4])),
+        ParameterBlock(:low, Tunable([2, 3]))
+    )
+
+    @static if VERSION >= v"1.11"
+        @test Base.ispublic(Corleone, :experiment_entries)
+    end
+    sorted = Corleone.experiment_entries(layer.parameter, layer.sys, false)
+    stored = Corleone.experiment_entries(layer.parameter, layer.sys, false; sort_by_index = false)
+    @test [entry.index for entry in sorted] == [1, 2, 4]
+    @test [entry.index for entry in stored] == [1, 4, 2]
+end
+
 @testset "Parameter blocks in experiments" begin
     base = ShootingLayer(block_problem, Tsit5(), Tunable(1) => nothing, block_annotation() => nothing; controls = [3])
     batch = Experiments(

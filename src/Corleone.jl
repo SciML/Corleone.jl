@@ -150,6 +150,7 @@ export pack, default_vectorizer, constraint_jacobian_sparsity, lagrangian_hessia
 @public get_saveat, internal_values, natural_values, observation_residual, observation_sample_indices
 @public observation_negative_log_likelihood, prepare_noise, parameter_collections
 @public get_timestops, AbstractAnnotation, FixedLayer, PassThrough, VectorParameter, is_tunable, block_indices
+@public experiment_entries
 @public least_squares_noise, closed_formula, Assignments, ParameterFunction, parameter_dependencies
 
 include("deprecation/controls.jl")

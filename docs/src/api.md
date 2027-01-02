@@ -338,4 +338,5 @@ Corleone.observation_negative_log_likelihood
 Corleone.prepare_noise
 Corleone.is_tunable
 Corleone.block_indices
+Corleone.experiment_entries
 ```

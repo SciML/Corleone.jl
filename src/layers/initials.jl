@@ -165,7 +165,7 @@ function InitialConditions(
     symbols = SymbolicIndexingInterface.variable_symbols(sys)
     entries = map(eachindex(vals)) do i
         position = findfirst(==(i), indices)
-        sym = only(filter(s -> SymbolicIndexingInterface.variable_index(sys, s) == i, symbols))
+        sym = index_symbol(sys, symbols, i, SymbolicIndexingInterface.variable_index)
         if isnothing(position)
             return (; index = i, name = Symbol(sym), grid = nothing, parameter = nothing, fixed = false)
         end

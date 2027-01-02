@@ -66,3 +66,8 @@ function parameter_dependencies end
 function parameter_function_call(head::ParameterFunction, p, args)
     return Expr(:call, head, p, args...)
 end
+
+# Unique symbol whose `indexof(sys, sym)` equals `index`. Construction-time lookup.
+function index_symbol(sys, symbols, index, indexof)
+    return only(filter(sym -> indexof(sys, sym) == index, symbols))
+end
