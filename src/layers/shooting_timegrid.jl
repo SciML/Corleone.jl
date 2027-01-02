@@ -118,7 +118,7 @@ function timegrid_parameter_index(sys, key)
     return Int(index)
 end
 
-parameter_name(sys, symbols, index) = Symbol(only(filter(sym -> parameter_index(sys, sym) == index, symbols)))
+parameter_name(sys, symbols, index) = Symbol(index_symbol(sys, symbols, index, parameter_index))
 
 function normalize_timegrid(grid, (t0, tf))
     (isnothing(grid) || isempty(grid)) && return nothing

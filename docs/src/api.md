@@ -314,4 +314,5 @@ Corleone.dependency_pattern
 Corleone.optimization_schedule
 Corleone.optimization_matching
 Corleone.optimization_matching!
+Corleone.experiment_entries
 ```
