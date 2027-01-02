@@ -14,10 +14,12 @@ an interpretation of the computed equilibria for every case.
 
 Each case has its own directory `CASE/` with the case file `CASE.jl` and the saved
 reference results in `CASE/output/`: `trajectory.csv`, `controls.csv`,
-`iterations.csv`, `iterations/controls_n*_iter*.csv` (damped profile of every
-best-response round), `report.txt`, and `run.log`. Plots are not stored; they are
-redrawn from the CSVs with `scripts/plot_library.jl` (see the
-[package README](../README.md)). Run a case from `lib/CorleoneGame` with
+`iterations.csv`, and `report.txt`. `tupelo/` also keeps `tupelo_synthetic.csv`
+and the allowance instance in `output_allowance/`. Per-round
+`iterations/controls_n*_iter*.csv` files, `run.log`, and plots are written by a
+run and are not stored. Plots are redrawn from the CSVs with
+`scripts/plot_library.jl` (see the [package README](../README.md)). Run a case
+from `lib/CorleoneGame` with
 
 ```bash
 julia --project=. library/CASE/CASE.jl [single|multiple|synthetic]

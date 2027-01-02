@@ -1,6 +1,8 @@
 # Plotting, CSV output, synthetic observations, and command-line helpers.
-using CairoMakie, Statistics, Logging
-using CairoMakie: Axis
+using CairoMakie: CairoMakie, Axis, Figure, Legend, Relative, axislegend, colsize!,
+    hlines!, lines!, linkxaxes!, save, scatter!, stairs!, vlines!, ylims!
+using Statistics: Statistics, mean
+using Logging: Logging, ConsoleLogger, current_logger, min_enabled_level, with_logger
 
 # Display directives affect plots only, never model values or constraint audits.
 function plot_label(label)
@@ -261,7 +263,16 @@ function write_outputs(g, runs, refined_check, folder, options)
         data = reduce(hcat, rows)
         size(data, 1) >= length(g.state_labels) + 1 || error("Observation CSV has too few state columns")
         f = Figure(size = (1100, 650)); ax = Axis(f[1, 1]; xlabel = "Time", ylabel = "States", title = "$(g.name): forward solution and observations")
-        palette = CairoMakie.Makie.wong_colors()
+        # Bang Wong, Nature Methods 8, 441 (2011): color-blind safe palette.
+        palette = (
+            (0 / 255, 114 / 255, 178 / 255),
+            (230 / 255, 159 / 255, 0 / 255),
+            (0 / 255, 158 / 255, 115 / 255),
+            (204 / 255, 121 / 255, 167 / 255),
+            (86 / 255, 180 / 255, 233 / 255),
+            (213 / 255, 94 / 255, 0 / 255),
+            (240 / 255, 228 / 255, 66 / 255),
+        )
         for (i, label) in enumerate(g.state_labels)
             color = palette[mod1(i, length(palette))]
             lines!(ax, tphysical, tr.physical[i, :]; color, label)
@@ -408,6 +419,7 @@ function write_round(g, folder, n, h, snapshot)
     end
 end
 
+"Solve a game and write CSVs, plots, and a report into `folder`."
 function run_game(g::Game; options = Options(), folder, initial = nothing, workspace = Workspace(), parameters = g.parameters)
     # Per-round records are written during the run, so an interrupted run leaves a partial record.
     iteration_dir = joinpath(folder, "iterations"); mkpath(iteration_dir)
@@ -435,6 +447,7 @@ function _linear_interpolate(t, x, tq)
     return (1 - α) .* x[:, k] .+ α .* x[:, k + 1]
 end
 
+"Write noisy observations interpolated from a saved trajectory."
 function create_synthetic_data(
         g::Game, folder; sigma = 0.02, seed = 20260909,
         measurement_times = nothing, output = "synthetic.csv"
@@ -468,7 +481,7 @@ function with_run_log(f, logpath)
     return open(pipeline(`$tee -- $logpath`; stdout = stdout, stderr = stderr), "w") do process
         redirect_stdio(; stdout = process.in, stderr = process.in) do
             # ConsoleLogger otherwise retains its original stderr stream.
-            logger = ConsoleLogger(process.in, Logging.min_enabled_level(current_logger()))
+            logger = ConsoleLogger(process.in, min_enabled_level(current_logger()))
             with_logger(logger) do
                 try
                     return f()
@@ -485,6 +498,7 @@ function with_run_log(f, logpath)
     end
 end
 
+"Run a case entry point and copy console output to `run.log`."
 function run_logged(main, directory; args = ARGS)
     length(args) <= 1 || error("Usage: case.jl [single|multiple|synthetic]")
     mode = isempty(args) ? :single : Symbol(only(args))
