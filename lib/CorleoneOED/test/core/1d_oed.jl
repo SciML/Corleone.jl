@@ -92,7 +92,7 @@ end
             popt = uopt + zero(ComponentArray(ps))
             @test SciMLBase.successful_retcode(uopt)
             @test isapprox(collect(popt), uref, atol = 1.0e-3)
-            @test isapprox(CorleoneOED.get_sampling_sums(oed, nothing, popt, st), [ucon], atol = 1.0e-3)
+            @test isapprox(sampling_sums(oed, nothing, popt, st), [ucon], atol = 1.0e-3)
         end
     end
 end

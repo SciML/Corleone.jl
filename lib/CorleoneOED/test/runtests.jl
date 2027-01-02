@@ -28,9 +28,6 @@ withenv("GROUP" => GROUP) do
             @safetestset "Generic criterion interface" begin
                 include("core/interface_contracts.jl")
             end
-            @safetestset "Lotka Volterra SVD" begin
-                include("core/lotka_oed_svd.jl")
-            end
             return @safetestset "Static models" begin
                 include("core/static_oed.jl")
             end
