@@ -44,6 +44,60 @@ make the objective nondifferentiable.
 struct ECriterion <: AbstractCriterion end
 """
 $(TYPEDEF)
+Minimizes the weighted or integrated prediction variance ``\\operatorname{tr}(M F^{-1})``
+for a nonsingular symmetric Fisher information matrix ``F`` and a symmetric positive
+semidefinite prediction information matrix ``M``.
+
+For target outputs ``y_i`` with sensitivities ``J_i = \\partial y_i / \\partial \\theta``
+and weights ``w_i \\ge 0``,
+
+```math
+\\sum_i w_i \\operatorname{tr}\\!\\left(J_i F^{-1} J_i^\\top\\right)
+= \\operatorname{tr}\\!\\left(M F^{-1}\\right),
+\\qquad M = \\sum_i w_i J_i^\\top J_i,
+```
+
+with the analogous identity for time integrals ``\\int w(t) J(t)^\\top J(t)\\,dt``.
+When ``M = I``, this reduces to [`ACriterion`](@ref); for a single scalar prediction
+sensitivity vector ``g``, ``M = g g^\\top`` gives ``g^\\top F^{-1} g``.
+
+`M` must use the same estimated-parameter ordering and basis coordinates as the
+design's Fisher information matrix ``F``.
+
+# Constructors
+- `ICriterion(M::AbstractMatrix)` wraps a square matrix `M` in `Symmetric`.
+- `ICriterion(target::DesignLayer, ps, st)` evaluates
+  `fisher_information(target, nothing, ps, st; add_initial = false)` once at
+  construction time, so separate target experiment(s) are not re-solved during
+  design optimization.
+- `ICriterion(target::Union{OEDLayer, StaticOEDLayer}, trajectory)` uses a saved
+  target trajectory without another solve.
+
+# Fields
+$(FIELDS)
+"""
+struct ICriterion{M <: Symmetric} <: AbstractCriterion
+    "Symmetric prediction information matrix ``M``."
+    M::M
+end
+
+function ICriterion(M::AbstractMatrix)
+    size(M, 1) == size(M, 2) || throw(
+        ArgumentError(lazy"Prediction matrix M must be square; got size $(size(M))."),
+    )
+    return ICriterion(Symmetric(M))
+end
+
+function ICriterion(target::Union{OEDLayer, StaticOEDLayer}, trajectory)
+    return ICriterion(fisher_information(target, trajectory; add_initial = false))
+end
+
+function ICriterion(target::DesignLayer, ps, st)
+    M, _ = fisher_information(target, nothing, ps, st; add_initial = false)
+    return ICriterion(M)
+end
+"""
+$(TYPEDEF)
 Maximizes ``\\operatorname{tr}(F)`` by minimizing its negative.
 """
 struct FisherACriterion <: AbstractCriterion end
@@ -78,6 +132,15 @@ end
 
 function (crit::ECriterion)(F::Symmetric)
     return maximum(eigvals(inv(F)))
+end
+
+function (crit::ICriterion)(F::Symmetric)
+    size(crit.M) == size(F) || throw(
+        DimensionMismatch(
+            lazy"Prediction matrix size $(size(crit.M)) does not match Fisher information size $(size(F)).",
+        ),
+    )
+    return tr(F \ crit.M)
 end
 
 function (crit::FisherACriterion)(F::Symmetric)
