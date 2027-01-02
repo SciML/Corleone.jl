@@ -84,7 +84,7 @@ for (index, name) in enumerate((&quot;A&quot;, &quot;B&quot;, &quot;C&quot;))
 end
 axislegend(amount_axis; position = :rc)
 linkxaxes!(power_axis, temperature_axis, amount_axis)
-figure</code></pre><p><img src="../batch_reactor_dae-figure-1.png" alt="Trajectory plot for Batch reactor as an implicit DAE"/></p><p>The optimal heating drives the temperature up early, while there is plenty of <code>A</code>, and lets the reactor cool before <code>B</code> decays into <code>C</code>.</p><pre><code class="language-julia hljs">(; retcode = uopt.retcode, product = -uopt.objective)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, product = 0.6640123313800798)</code></pre><div class="admonition is-success" id="Reverse-mode-aa035ac1dfe82df9"><header class="admonition-header">Reverse mode<a class="admonition-anchor" href="#Reverse-mode-aa035ac1dfe82df9" title="Permalink"></a></header><div class="admonition-body"><p><code>AutoZygote()</code> works for this layer as well. The pullback of each segment is a small dense Jacobian computed by forward mode, so the cost of a gradient grows linearly with the number of controls. Load <code>Zygote</code> and <code>ForwardDiff</code>, and pass <code>AutoZygote()</code> to <code>OptimizationProblem</code> in place of <code>AutoForwardDiff()</code>.</p></div></div><h2 id="Checking-against-the-mass-matrix-form"><a class="docs-heading-anchor" href="#Checking-against-the-mass-matrix-form">Checking against the mass-matrix form</a><a id="Checking-against-the-mass-matrix-form-1"></a><a class="docs-heading-anchor-permalink" href="#Checking-against-the-mass-matrix-form" title="Permalink"></a></h2><p>To validate the residual form, we also write the model with the energy <code>U</code> as the state. Then <code>T</code> becomes algebraic and the mass matrix is constant, so the Rosenbrock method <code>Rodas5P</code> applies. We evaluate the final amount of <code>B</code> for the optimized controls in both forms.</p><pre><code class="language-julia hljs">function reactor_mass_matrix(du, u, p, t)
+figure</code></pre><p><img src="../batch_reactor_dae-figure-1.png" alt="Trajectory plot for Batch reactor as an implicit DAE"/></p><p>The optimal heating drives the temperature up early, while there is plenty of <code>A</code>, and lets the reactor cool before <code>B</code> decays into <code>C</code>.</p><pre><code class="language-julia hljs">(; retcode = uopt.retcode, product = -uopt.objective)</code></pre><pre><code class="nohighlight hljs">(retcode = SciMLBase.ReturnCode.Success, product = 0.6640125044786706)</code></pre><div class="admonition is-success" id="Reverse-mode-aa035ac1dfe82df9"><header class="admonition-header">Reverse mode<a class="admonition-anchor" href="#Reverse-mode-aa035ac1dfe82df9" title="Permalink"></a></header><div class="admonition-body"><p><code>AutoZygote()</code> works for this layer as well. The pullback of each segment is a small dense Jacobian computed by forward mode, so the cost of a gradient grows linearly with the number of controls. Load <code>Zygote</code> and <code>ForwardDiff</code>, and pass <code>AutoZygote()</code> to <code>OptimizationProblem</code> in place of <code>AutoForwardDiff()</code>.</p></div></div><h2 id="Checking-against-the-mass-matrix-form"><a class="docs-heading-anchor" href="#Checking-against-the-mass-matrix-form">Checking against the mass-matrix form</a><a id="Checking-against-the-mass-matrix-form-1"></a><a class="docs-heading-anchor-permalink" href="#Checking-against-the-mass-matrix-form" title="Permalink"></a></h2><p>To validate the residual form, we also write the model with the energy <code>U</code> as the state. Then <code>T</code> becomes algebraic and the mass matrix is constant, so the Rosenbrock method <code>Rodas5P</code> applies. We evaluate the final amount of <code>B</code> for the optimized controls in both forms.</p><pre><code class="language-julia hljs">function reactor_mass_matrix(du, u, p, t)
     nA, nB, nC, U, r₁, r₂, T = u
     du[1] = -r₁
     du[2] = r₁ - r₂
@@ -114,30 +114,30 @@ end
 
 reference = final_product(mass_matrix_layer(1.0e-12), uopt.u)
 product_dae = final_product(layer, uopt.u)
-(; product_dae, product_mass_matrix = reference, difference = abs(product_dae - reference))</code></pre><pre><code class="nohighlight hljs">(product_dae = 0.6640123313800798, product_mass_matrix = 0.6640123309613472, difference = 4.1873260414604374e-10)</code></pre><h2 id="Choosing-the-solver"><a class="docs-heading-anchor" href="#Choosing-the-solver">Choosing the solver</a><a id="Choosing-the-solver-1"></a><a class="docs-heading-anchor-permalink" href="#Choosing-the-solver" title="Permalink"></a></h2><p><code>DFBDF</code> is the only residual-form solver here that reaches the tolerances needed for an optimizer. <code>DABDF2</code> and <code>DImplicitEuler</code> are low-order methods, and their error at the same tolerance is orders of magnitude larger. <code>Rodas5P</code> and the other Rosenbrock and Runge–Kutta methods only solve <code>ODEProblem</code>s, so they need the mass-matrix form. The table lists the error of the final amount of <code>B</code> at the optimized controls against the mass-matrix reference above.</p><pre><code class="language-julia hljs">for (name, algorithm) in (
+(; product_dae, product_mass_matrix = reference, difference = abs(product_dae - reference))</code></pre><pre><code class="nohighlight hljs">(product_dae = 0.6640125044786706, product_mass_matrix = 0.6640125061514047, difference = 1.6727341733968615e-9)</code></pre><h2 id="Choosing-the-solver"><a class="docs-heading-anchor" href="#Choosing-the-solver">Choosing the solver</a><a id="Choosing-the-solver-1"></a><a class="docs-heading-anchor-permalink" href="#Choosing-the-solver" title="Permalink"></a></h2><p><code>DFBDF</code> is the only residual-form solver here that reaches the tolerances needed for an optimizer. <code>DABDF2</code> and <code>DImplicitEuler</code> are low-order methods, and their error at the same tolerance is orders of magnitude larger. <code>Rodas5P</code> and the other Rosenbrock and Runge–Kutta methods only solve <code>ODEProblem</code>s, so they need the mass-matrix form. The table lists the error of the final amount of <code>B</code> at the optimized controls against the mass-matrix reference above.</p><pre><code class="language-julia hljs">for (name, algorithm) in (
             &quot;DFBDF&quot; =&gt; DFBDF(), &quot;DABDF2&quot; =&gt; DABDF2(), &quot;DImplicitEuler&quot; =&gt; DImplicitEuler(),
         ), tolerance in (1.0e-6, 1.0e-8, 1.0e-10)
     problem = remake(prob; abstol = tolerance, reltol = tolerance)
     candidate = ShootingLayer(problem, algorithm, control; controls = [1])
     error = abs(final_product(candidate, uopt.u) - reference)
     println(rpad(name, 16), &quot;tolerance &quot;, tolerance, &quot;   error &quot;, error)
-end</code></pre><pre><code class="nohighlight hljs">DFBDF           tolerance 1.0e-6   error 2.381118702210472e-8
-DFBDF           tolerance 1.0e-8   error 4.1873260414604374e-10
-DFBDF           tolerance 1.0e-10   error 6.430245225175213e-11
-DABDF2          tolerance 1.0e-6   error 1.095158418251696e-5
-DABDF2          tolerance 1.0e-8   error 1.593304441827037e-6
-DABDF2          tolerance 1.0e-10   error 9.059623162777086e-8
-DImplicitEuler  tolerance 1.0e-6   error 0.00029633248064520057
-DImplicitEuler  tolerance 1.0e-8   error 2.596581071756532e-5
-DImplicitEuler  tolerance 1.0e-10   error 2.5717571471295386e-6
+end</code></pre><pre><code class="nohighlight hljs">DFBDF           tolerance 1.0e-6   error 2.337461857404577e-8
+DFBDF           tolerance 1.0e-8   error 1.6727341733968615e-9
+DFBDF           tolerance 1.0e-10   error 9.921619081865174e-12
+DABDF2          tolerance 1.0e-6   error 1.0878852111040338e-5
+DABDF2          tolerance 1.0e-8   error 1.5950036214018581e-6
+DABDF2          tolerance 1.0e-10   error 9.069485074064687e-8
+DImplicitEuler  tolerance 1.0e-6   error 0.0002942822965662506
+DImplicitEuler  tolerance 1.0e-8   error 2.605650637277357e-5
+DImplicitEuler  tolerance 1.0e-10   error 2.5644560642801295e-6
 </code></pre><p>Variable-step BDF solvers change the step and the order from one evaluation to the next, so the computed objective jumps by a small multiple of the tolerance. Gradients stay accurate. That is why Ipopt runs with <code>tol = 1e-6</code> above: a much tighter <code>tol</code> can stall in the line search at the noise level of the objective. Either keep <code>tol</code> at about <code>1e-6</code> for this solver tolerance, or tighten the solver tolerance. See <a href="../../automatic_differentiation/#automatic_differentiation">Automatic differentiation</a> for the DAE details.</p><h2 id="Appendix"><a class="docs-heading-anchor" href="#Appendix">Appendix</a><a id="Appendix-1"></a><a class="docs-heading-anchor-permalink" href="#Appendix" title="Permalink"></a></h2><details><summary>This example was built using these direct dependencies,</summary><pre><code class="language-julia hljs">        using Pkg
         Pkg.status()</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Project.toml`
 ⌅ [336ed68f] CSV v0.10.17
   [13f3f980] CairoMakie v0.15.17
-  [b0b7db55] ComponentArrays v0.15.59
-  [2751e0db] Corleone v2.7.2 `../..`
+  [b0b7db55] ComponentArrays v0.15.60
+  [2751e0db] Corleone v2.8.0 `../..`
   [f6133253] CorleoneInverse v0.1.6 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.3.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.4.0 `../../lib/CorleoneOED`
   [a93c6f00] DataFrames v1.8.3
   [311a05b2] DemoCards v0.5.5
   [31c24e10] Distributions v0.25.137
@@ -155,7 +155,7 @@ DImplicitEuler  tolerance 1.0e-10   error 2.5717571471295386e-6
   [36348300] OptimizationOptimJL v0.4.28
   [6ad6398a] OrdinaryDiffEqBDF v2.8.5
   [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.13.2
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.7
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.8
   [b1df2697] OrdinaryDiffEqTsit5 v2.2.1
   [0bca4576] SciMLBase v3.67.2
   [860ef19b] StableRNGs v1.1.0
@@ -178,9 +178,9 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 112 × AMD EPYC 7663 56-Core Processor
+  CPU: 192 × AMD EPYC 9455 48-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver5)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
@@ -242,7 +242,7 @@ Environment:
   [f70d9fcc] CommonWorldInvalidations v1.3.0
   [34da2185] Compat v4.18.1
   [9db33cc3] CompilerCaching v0.6.1
-  [b0b7db55] ComponentArrays v0.15.59
+  [b0b7db55] ComponentArrays v0.15.60
   [b152e2b5] CompositeTypes v0.1.4
   [a33af91c] CompositionsBase v0.1.2
   [95dc2771] ComputePipeline v0.1.9
@@ -252,9 +252,9 @@ Environment:
   [187b0558] ConstructionBase v1.6.1
   [d38c429a] Contour v0.6.3
   [b7a15901] CoreMath v0.1.0
-  [2751e0db] Corleone v2.7.2 `../..`
+  [2751e0db] Corleone v2.8.0 `../..`
   [f6133253] CorleoneInverse v0.1.6 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.3.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.4.0 `../../lib/CorleoneOED`
   [adafc99b] CpuId v0.3.3
   [a8cc5b0e] Crayons v4.2.0
   [9a962f9c] DataAPI v1.16.0
@@ -270,7 +270,7 @@ Environment:
   [163ba53b] DiffResults v1.1.0
   [b552c78f] DiffRules v1.18.1
   [a0c0ee7d] DifferentiationInterface v0.7.22
-  [8d63f2c5] DispatchDoctor v0.4.31
+  [8d63f2c5] DispatchDoctor v0.4.32
   [31c24e10] Distributions v0.25.137
 ⌅ [ffbed154] DocStringExtensions v0.9.5
   [e30172f5] Documenter v1.20.0
@@ -361,7 +361,7 @@ Environment:
   [93acb638] LikelihoodProfiler v1.6.2
   [87fe0de2] LineSearch v0.1.26
   [d3d80556] LineSearches v7.8.2
-  [7ed4a6bd] LinearSolve v5.26.19
+  [7ed4a6bd] LinearSolve v5.26.20
   [98b081ad] Literate v2.21.1
   [2ab3a3ac] LogExpFunctions v1.0.6
   [e6f89c97] LoggingExtras v1.3.0
@@ -380,11 +380,11 @@ Environment:
   [739be429] MbedTLS v1.2.0
   [e1d29d7a] Missings v1.2.1
   [961ee093] ModelingToolkit v11.50.2
-  [7771a370] ModelingToolkitBase v1.86.10
+  [7771a370] ModelingToolkitBase v1.86.12
   [6bb917b9] ModelingToolkitTearing v1.20.11
   [e94cdb99] MosaicViews v0.3.4
   [2e0e35c7] Moshi v0.3.13
-  [46d2c3a1] MuladdMacro v0.2.9
+  [46d2c3a1] MuladdMacro v0.2.10
   [102ac46a] MultivariatePolynomials v0.6.7
   [ffc61752] Mustache v1.1.0
   [d8a4904e] MutableArithmetics v1.9.5
@@ -393,7 +393,7 @@ Environment:
   [77ba4419] NaNMath v1.2.0
   [f09324ee] Netpbm v1.1.1
   [8913a72c] NonlinearSolve v4.34.2
-  [be0214bd] NonlinearSolveBase v2.60.2
+  [be0214bd] NonlinearSolveBase v2.61.0
   [5959db7a] NonlinearSolveFirstOrder v2.11.5
   [9a2c21bd] NonlinearSolveQuasiNewton v1.17.3
   [26075421] NonlinearSolveSpectralMethods v1.9.1
@@ -405,7 +405,7 @@ Environment:
   [429524aa] Optim v2.3.2
   [3bd65402] Optimisers v0.4.14
   [7f7a1694] Optimization v5.9.4
-  [bca83a33] OptimizationBase v5.11.9
+  [bca83a33] OptimizationBase v5.12.1
   [22f7324a] OptimizationLBFGSB v1.6.3
   [fd9f6733] OptimizationMOI v1.6.5
   [36348300] OptimizationOptimJL v0.4.28
@@ -415,7 +415,7 @@ Environment:
   [bbf590c4] OrdinaryDiffEqCore v4.23.5
   [4302a76b] OrdinaryDiffEqDifferentiation v3.16.5
   [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.13.2
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.7
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.8
   [b4bd8bb3] OrdinaryDiffEqRosenbrockTableaus v2.4.3
   [2d112036] OrdinaryDiffEqSDIRK v2.11.4
   [b1df2697] OrdinaryDiffEqTsit5 v2.2.1
@@ -476,7 +476,7 @@ Environment:
   [73760f76] SignedDistanceFields v0.4.1
   [777ac1f9] SimpleBufferStream v1.2.0
   [67d14529] SimpleImageMetadata v0.1.0
-  [727e6d20] SimpleNonlinearSolve v2.15.5
+  [727e6d20] SimpleNonlinearSolve v2.15.6
   [699a6c99] SimpleTraits v0.9.6
   [ce78b400] SimpleUnPack v1.1.0
   [45858cf5] Sixel v0.1.7
@@ -506,7 +506,7 @@ Environment:
   [fd094767] Suppressor v0.2.8
   [2efcf032] SymbolicIndexingInterface v0.3.63
   [19f23fe9] SymbolicLimits v1.3.8
-  [d1185830] SymbolicUtils v4.61.6
+  [d1185830] SymbolicUtils v4.61.7
   [0c5d862f] Symbolics v7.56.16
   [3783bdb8] TableTraits v1.0.1
   [bd369af6] Tables v1.14.0
@@ -673,4 +673,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.72.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../lotka_volterra_fishing_dae/">« Fishing as an index-1 DAE</a><a class="docs-footer-nextpage" href="../modelingtoolkit_integration/">ModelingToolkit integration »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 2 January 2027 11:26">Saturday 2 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../lotka_volterra_fishing_dae/">« Fishing as an index-1 DAE</a><a class="docs-footer-nextpage" href="../modelingtoolkit_integration/">ModelingToolkit integration »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 2 January 2027 14:20">Saturday 2 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
