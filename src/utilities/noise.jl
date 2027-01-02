@@ -155,6 +155,13 @@ ChainRulesCore.@non_differentiable check_density(::Any)
 noise_scale_map(σ) = least_squares_noise(σ) ? nothing : σ
 
 # Compile a noise expression once against the trajectory's symbols.
+"""
+$(SIGNATURES)
+
+Prepare an observation noise specification `σ` against symbolic container `sys`
+and saved `times`. Non-expression noise values are returned unchanged; `Expr`
+noise maps are compiled once using `eval_module` and `evaluator`.
+"""
 prepare_noise(σ, sys, times, layer, eval_module, evaluator) = σ
 prepare_noise(σ::Expr, sys, times, layer, eval_module, evaluator) =
     compile_distribution_expression(σ, sys, times, layer, eval_module, evaluator)

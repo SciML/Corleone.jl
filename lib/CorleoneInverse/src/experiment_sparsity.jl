@@ -65,7 +65,7 @@ function experiment_dependency_rows(model, packed_ids, st; observations = false,
         for observation in model.objective.data[key].observations
             signals = observation_signals(observation.selector, shooting)
             # A noise map adds its own reads to each likelihood term.
-            noise = noise_scale_map(observation.σ)
+            noise = least_squares_noise(observation.σ) ? nothing : observation.σ
             isnothing(noise) || (signals = vcat(collect(signals), collect(observation_signals(noise, shooting))))
             append!(residuals, (resolve(signals, index) for index in observation.indices))
         end

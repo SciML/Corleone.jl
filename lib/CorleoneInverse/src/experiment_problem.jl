@@ -66,7 +66,7 @@ experiment_grid(owner::ShootingLayer, data, st) = get_saveat(owner, data, st)
 optimization_schedule(layer::ExperimentPrediction, st) = experiment_schedule(layer.layer, st)
 # Reset flags in `active` are forward-pass scratch state, not part of the schedule.
 experiment_schedule(owner::Experiments, st) =
-    map(entry -> entry.timestops, experiment_fields(st.execution, owner.experiments))
+    NamedTuple{keys(owner.experiments)}(map(name -> getproperty(st.execution, name).timestops, keys(owner.experiments)))
 experiment_schedule(layer::ShootingLayer, st) = optimization_schedule(layer, st)
 
 # Optimization evaluations retain the supplied experiment conditions.
@@ -118,7 +118,7 @@ residual(observation::PreparedObservation, trajectory, evaluation = ()) =
 
 prepare_observable(selector, trajectory, eval_module, evaluator, layer) = selector
 function prepare_observable(selector::Union{Symbol, Integer}, trajectory, eval_module, evaluator, layer)
-    index = state_index(trajectory, selector)
+    index = variable_index(trajectory, selector)
     isnothing(index) && throw(ArgumentError("Unknown observed state $selector."))
     return index
 end

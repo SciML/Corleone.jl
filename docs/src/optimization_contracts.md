@@ -175,3 +175,33 @@ optimizer vector.
 The default vectorizer uses ComponentArrays and requires it to be loaded. A custom
 vectorizer implements [`pack`](@ref), ordering parameters and bounds identically,
 and is selected with `vectorize = Val(:YourExtension)`.
+
+## [Adding a custom layer type](@id custom_layer_hooks)
+
+A custom `LuxCore.AbstractLuxLayer` (for example, a multi-experiment wrapper or a
+static design layer) joins [`CorleoneDynamicOptProblem`](@ref) by specializing
+the public, unexported `optimization_*` hooks:
+
+- `Corleone.optimization_grid(layer, st, timepoints)`: return the prepared
+  evaluation grid, or `nothing` when the layer owns its grid.
+- `Corleone.optimization_schedule(layer, st)`: return a schedule compared with
+  `==` on every evaluation to detect structural changes, or `nothing`.
+- `Corleone.optimization_state(layer, st, grid)`: return `st` updated with
+  `grid` for constraint counting and structural derivative setup.
+- `Corleone.optimization_prediction(layer, ps, st, grid)`: evaluate the layer on
+  `grid` and return a trajectory or a `Tuple`/`NamedTuple` of trajectories.
+- `Corleone.optimization_times(trajectory)`: return the saved time grid (or
+  matching tree of time grids), or `nothing` for a non-temporal trajectory type.
+- `Corleone.optimization_matching(layer, trajectory)` and
+  `Corleone.optimization_matching!(res, layer, trajectory)`: return and write
+  the matching equality residuals appended after user constraints, matching
+  `get_number_of_shooting_constraints(layer, ps, st)`.
+- `Corleone.constraint_buffer(trajectory, n)`: allocate an output buffer for
+  in-place user constraints when `trajectory` does not expose `state_values`.
+
+To add custom objective objects or build a prepared problem directly (as
+CorleoneInverse does for `ExperimentPrediction`), extend
+`Corleone.evaluate_trajectory_objective` and call
+`Corleone.prepare_constraint_bounds` and `Corleone.prepare_dynamic_opt_problem`.
+See the [Sublibrary integration hooks](@ref core_api) section of the API
+reference for full contracts.

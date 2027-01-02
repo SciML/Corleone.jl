@@ -10,11 +10,11 @@ using Corleone: Corleone, BoundedTransform, CorleoneNormal, ShootingLayer, Exper
     control_indices, default_evaluator, default_vectorizer, get_bounds, internal_values, natural_values, optimization_constraints,
     pack, shooting_constraints,
     collect_expression_times!, compile_trajectory_expression,
-    experiment_fields, expression_sample_grid,
+    expression_sample_grid,
     expression_symbol_indices, get_saveat, observation_residual, optimization_times,
     optimization_trajectory, prepare_constraint_bounds, prepare_dynamic_opt_problem,
-    observation_sample_indices, scalar_objective, state_index,
-    least_squares_noise, negative_log_likelihood, noise_scale_map, observation_negative_log_likelihood, prepare_noise
+    observation_sample_indices, scalar_objective,
+    least_squares_noise, negative_log_likelihood, observation_negative_log_likelihood, prepare_noise
 # Public integration hooks for layers that wrap shooting layers.
 using Corleone: compile_observation_expression, compose_evaluation, dependency_column_ids, dependency_pattern,
     evaluation_parameters, experiment_components, experiment_trajectories, expression_signals, shooting_dependency_context,
@@ -33,7 +33,7 @@ using OrdinaryDiffEqTsit5: Tsit5
 using PrecompileTools: @setup_workload, @compile_workload
 using Random: Random
 using SciMLBase: SciMLBase
-using SymbolicIndexingInterface: symbolic_container
+using SymbolicIndexingInterface: symbolic_container, variable_index
 
 include("experiment_problem.jl")
 include("experiment_sparsity.jl")
