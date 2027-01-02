@@ -1,6 +1,54 @@
 using Corleone, LuxCore, Random, OrdinaryDiffEqTsit5, ComponentArrays, Test
 using ForwardDiff, ReverseDiff, Zygote, DiffEqBase
 import SciMLBase
+import SciMLStructures
+using SymbolicIndexingInterface: SymbolCache
+
+struct OneRateView{T} <: AbstractVector{T}
+    rate::T
+end
+
+Base.size(::OneRateView) = (1,)
+function Base.getindex(values::OneRateView, i::Int)
+    @boundscheck checkbounds(values, i)
+    return values.rate
+end
+function Base.similar(::OneRateView{T}, n::Int) where {T}
+    n == 1 || throw(DimensionMismatch("Canonical storage has one rate slot."))
+    return Vector{T}(undef, n)
+end
+
+struct OneRateParameters{T}
+    rate::T
+end
+
+SciMLStructures.isscimlstructure(::OneRateParameters) = true
+SciMLStructures.ismutablescimlstructure(::OneRateParameters) = false
+SciMLStructures.hasportion(portion::SciMLStructures.AbstractPortion, ::OneRateParameters) = portion isa SciMLStructures.Tunable
+SciMLStructures.canonicalize(::SciMLStructures.AbstractPortion, ::OneRateParameters) = (nothing, nothing, nothing)
+function SciMLStructures.canonicalize(::SciMLStructures.Tunable, p::OneRateParameters)
+    return OneRateView(p.rate), values -> OneRateParameters(only(values)), false
+end
+SciMLStructures.replace(::SciMLStructures.Tunable, ::OneRateParameters, values) = OneRateParameters(only(values))
+
+@testset "Fixed-width canonical parameter storage" begin
+    sys = SymbolCache([:u], [:rate], :t)
+    f = ODEFunction((u, p, t) -> [p.rate]; sys)
+    prob = ODEProblem(f, [1.0], (0.0, 1.0), OneRateParameters(2.0))
+    rng = MersenneTwister(1)
+    @testset "Parameter" begin
+        parameter = Parameter(prob)
+        ps, st = LuxCore.setup(rng, parameter)
+        reconstructed, _ = parameter(0.0, ps, st)
+        @test reconstructed.rate == 2.0
+    end
+    @testset "ShootingLayer" begin
+        layer = ShootingLayer(prob, Tsit5())
+        ps, st = LuxCore.setup(rng, layer)
+        trajectory, _ = layer(nothing, ps, st)
+        @test last(trajectory.u) ≈ [3.0]
+    end
+end
 
 function shared_grid_rhs!(du, u, p, t)
     du .= p
@@ -14,6 +62,7 @@ end
         ps, st = LuxCore.setup(MersenneTwister(1), layer)
         parameters, _ = @inferred layer.parameter(0.0, ps.parameter, st.parameter)
         @test isempty(parameters)
+        @test parameters isa Vector{Float64}
         for time in (0.0, 1.0)
             ((initial, _), _) = @inferred layer.initialcondition((prob.u0, time), ps.initialcondition, st.initialcondition)
             @test initial == zeros(2)
@@ -21,6 +70,22 @@ end
         trajectory, _ = layer(nothing, ps, st)
         @test last(trajectory.u) ≈ ones(2)
         @test shooting_constraints(trajectory) ≈ -ones(2)
+    end
+    prob32 = ODEProblem((u, p, t) -> ones(Float32, 2), zeros(Float32, 2), (0.0f0, 2.0f0), Float32[])
+    layer32 = ShootingLayer(prob32, Tsit5(), Tunable([1, 2]; kind = Val(:variable)) => [1.0f0])
+    ps32, st32 = LuxCore.setup(MersenneTwister(1), layer32)
+    parameters32, _ = @inferred layer32.parameter(0.0f0, ps32.parameter, st32.parameter)
+    @test parameters32 isa Vector{Float32}
+    @test isempty(parameters32)
+end
+
+@testset "Positional constructors for empty parameter collections" begin
+    rng = MersenneTwister(1)
+    for layer in (Parameter(:p, identity, (;)), Parameter(:p, identity, (;), ()))
+        ps, st = LuxCore.setup(rng, layer)
+        parameters, _ = @inferred layer(0.0, ps, st)
+        @test parameters isa Vector{Float64}
+        @test isempty(parameters)
     end
 end
 

@@ -196,9 +196,13 @@ end
 Stages(layers...) = Stages(layers)
 Stages(layers::AbstractVector) = Stages(Tuple(layers))
 
-# Stage parameter/state keys follow the layer order.
-_multistage_keys(stages::Stages) = _multistage_keys(length(stages.layers))
-_multistage_keys(n::Int) = ntuple(i -> Symbol(:stage_, i), n)
+# Stage parameter/state keys follow the layer order. A generated literal tuple
+# keeps each key a compile-time constant, so NamedTuple and ComponentArray
+# property access stay inferred.
+@generated function _multistage_keys(::Stages{T}) where {T}
+    keys = ntuple(i -> Symbol(:stage_, i), fieldcount(T))
+    return :($keys)
+end
 
 LuxCore.initialparameters(rng::Random.AbstractRNG, stages::Stages) =
     NamedTuple{_multistage_keys(stages)}(map(layer -> LuxCore.initialparameters(rng, layer), stages.layers))
