@@ -13,6 +13,9 @@ const GROUP = _G == _SUB ? "Core" : (startswith(_G, _SUB * "_") ? _G[(length(_SU
 withenv("GROUP" => GROUP) do
     run_tests(;
         core = function ()
+            @safetestset "Corleone compat requires 2.4 names" begin
+                include("core/corleone_compat.jl")
+            end
             @safetestset "Shared optimization bridge" begin
                 include("core/optimization_bridge.jl")
             end
