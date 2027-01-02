@@ -1,5 +1,7 @@
 # Exercise the solver-independent numerical layers without adding a solver
 # dependency. Solver-specific compilation belongs to the downstream application.
+struct PrecompileAlgorithm <: SciMLBase.AbstractODEAlgorithm end
+
 @setup_workload begin
     problem = ODEProblem((u, p, t) -> p .* u, [1.0, 2.0, 3.0], (0.0, 2.0), [0.2, 0.1, 0.0])
     rng = MersenneTwister(42)
@@ -50,5 +52,17 @@
         end
         get_timestops(grouped_conditions, ps_grouped_ic, st_grouped_ic, Float64)
         get_timestops(grouped_parameters, ps_grouped_p, st_grouped_p, Float64)
+
+        # ShootingLayer construction and setup with bounded controls and state resets.
+        # The constructor only stores the algorithm, so a placeholder suffices.
+        layer = ShootingLayer(
+            problem, PrecompileAlgorithm(),
+            Tunable(1; default = zeros(3), lowerbound = 0.0, upperbound = 1.0) => times,
+            Tunable(1; kind = Val(:variable), default = 1.0, lowerbound = 0.0, upperbound = 10.0) => times,
+            Tunable(2; kind = Val(:variable), default = 2.0, lowerbound = 0.0, upperbound = 10.0) => times;
+            fixed_parameters = [2, 3]
+        )
+        LuxCore.setup(rng, layer)
+        prepare_constraint_bounds(zeros(2), fill(Inf, 2), 1)
     end
 end
