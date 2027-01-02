@@ -35,13 +35,13 @@ result = profile_likelihood(
 )
 log_interval = only(result.endpoints)
 interval = map(exp, log_interval)
-println(&quot;Profile interval for a: &quot;, interval)</code></pre><pre><code class="nohighlight hljs">Profile interval for a: (left = 0.6133278462355897, right = 0.7975983822548497)
+println(&quot;Profile interval for a: &quot;, interval)</code></pre><pre><code class="nohighlight hljs">Profile interval for a: (left = 0.6133278462355874, right = 0.7975983822548492)
 </code></pre><h2 id="Include-controls-explicitly"><a class="docs-heading-anchor" href="#Include-controls-explicitly">Include controls explicitly</a><a id="Include-controls-explicitly-1"></a><a class="docs-heading-anchor-permalink" href="#Include-controls-explicitly" title="Permalink"></a></h2><p>Controls remain free nuisance parameters in the rate profile. To also profile the control, opt in with <code>include_controls = true</code>, or choose it alone with <code>idxs = 2</code>. Vector bounds follow the order of <code>idxs</code>: the rate uses log coordinates, while the untransformed control uses its value.</p><pre><code class="language-julia hljs">with_controls = profile_likelihood(
     problem, estimate, method; include_controls = true,
     profile_lower = [log(0.2), -0.5], profile_upper = [log(1.5), 1.0], maxiters = 200
 )
 control_interval = with_controls.endpoints[2]
-println(&quot;Profile interval for b: &quot;, (left = control_interval.left, right = control_interval.right))</code></pre><pre><code class="nohighlight hljs">Profile interval for b: (left = 0.22357308518263688, right = 0.3694926512200816)
+println(&quot;Profile interval for b: &quot;, (left = control_interval.left, right = control_interval.right))</code></pre><pre><code class="nohighlight hljs">Profile interval for b: (left = 0.2235730851826351, right = 0.3694926512200836)
 </code></pre><h2 id="Compare-the-profile-and-local-uncertainty"><a class="docs-heading-anchor" href="#Compare-the-profile-and-local-uncertainty">Compare the profile and local uncertainty</a><a id="Compare-the-profile-and-local-uncertainty-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-the-profile-and-local-uncertainty" title="Permalink"></a></h2><p>Plot the likelihood-ratio statistic in natural rate coordinates. The dashed vertical lines show the asymptotic interval from <code>ParameterEstimate</code>.</p><pre><code class="language-julia hljs">curve = only(result.curves)
 figure = Figure(; size = (900, 360))
 data_axis = CairoMakie.Axis(figure[1, 1]; xlabel = &quot;Time&quot;, ylabel = &quot;Observed state&quot;)
@@ -60,10 +60,10 @@ figure</code></pre><p><img src="../inverse_likelihood_profile-figure-1.png" alt=
         Pkg.status()</code></pre><pre><code class="nohighlight hljs">Status `~/_work/Corleone.jl/Corleone.jl/docs/examples/Project.toml`
 ⌅ [336ed68f] CSV v0.10.17
   [13f3f980] CairoMakie v0.15.17
-  [b0b7db55] ComponentArrays v0.15.59
-  [2751e0db] Corleone v2.7.2 `../..`
+  [b0b7db55] ComponentArrays v0.15.60
+  [2751e0db] Corleone v2.8.0 `../..`
   [f6133253] CorleoneInverse v0.1.6 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.3.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.4.0 `../../lib/CorleoneOED`
   [a93c6f00] DataFrames v1.8.3
   [311a05b2] DemoCards v0.5.5
   [31c24e10] Distributions v0.25.137
@@ -81,7 +81,7 @@ figure</code></pre><p><img src="../inverse_likelihood_profile-figure-1.png" alt=
   [36348300] OptimizationOptimJL v0.4.28
   [6ad6398a] OrdinaryDiffEqBDF v2.8.5
   [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.13.2
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.7
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.8
   [b1df2697] OrdinaryDiffEqTsit5 v2.2.1
   [0bca4576] SciMLBase v3.67.2
   [860ef19b] StableRNGs v1.1.0
@@ -104,9 +104,9 @@ Build Info:
   Official https://julialang.org release
 Platform Info:
   OS: Linux (x86_64-linux-gnu)
-  CPU: 112 × AMD EPYC 7663 56-Core Processor
+  CPU: 192 × AMD EPYC 9455 48-Core Processor
   WORD_SIZE: 64
-  LLVM: libLLVM-20.1.8 (ORCJIT, znver3)
+  LLVM: libLLVM-20.1.8 (ORCJIT, znver5)
   GC: Built with stock GC
 Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)
 Environment:
@@ -168,7 +168,7 @@ Environment:
   [f70d9fcc] CommonWorldInvalidations v1.3.0
   [34da2185] Compat v4.18.1
   [9db33cc3] CompilerCaching v0.6.1
-  [b0b7db55] ComponentArrays v0.15.59
+  [b0b7db55] ComponentArrays v0.15.60
   [b152e2b5] CompositeTypes v0.1.4
   [a33af91c] CompositionsBase v0.1.2
   [95dc2771] ComputePipeline v0.1.9
@@ -178,9 +178,9 @@ Environment:
   [187b0558] ConstructionBase v1.6.1
   [d38c429a] Contour v0.6.3
   [b7a15901] CoreMath v0.1.0
-  [2751e0db] Corleone v2.7.2 `../..`
+  [2751e0db] Corleone v2.8.0 `../..`
   [f6133253] CorleoneInverse v0.1.6 `../../lib/CorleoneInverse`
-  [6590a4b1] CorleoneOED v2.3.1 `../../lib/CorleoneOED`
+  [6590a4b1] CorleoneOED v2.4.0 `../../lib/CorleoneOED`
   [adafc99b] CpuId v0.3.3
   [a8cc5b0e] Crayons v4.2.0
   [9a962f9c] DataAPI v1.16.0
@@ -196,7 +196,7 @@ Environment:
   [163ba53b] DiffResults v1.1.0
   [b552c78f] DiffRules v1.18.1
   [a0c0ee7d] DifferentiationInterface v0.7.22
-  [8d63f2c5] DispatchDoctor v0.4.31
+  [8d63f2c5] DispatchDoctor v0.4.32
   [31c24e10] Distributions v0.25.137
 ⌅ [ffbed154] DocStringExtensions v0.9.5
   [e30172f5] Documenter v1.20.0
@@ -287,7 +287,7 @@ Environment:
   [93acb638] LikelihoodProfiler v1.6.2
   [87fe0de2] LineSearch v0.1.26
   [d3d80556] LineSearches v7.8.2
-  [7ed4a6bd] LinearSolve v5.26.19
+  [7ed4a6bd] LinearSolve v5.26.20
   [98b081ad] Literate v2.21.1
   [2ab3a3ac] LogExpFunctions v1.0.6
   [e6f89c97] LoggingExtras v1.3.0
@@ -306,11 +306,11 @@ Environment:
   [739be429] MbedTLS v1.2.0
   [e1d29d7a] Missings v1.2.1
   [961ee093] ModelingToolkit v11.50.2
-  [7771a370] ModelingToolkitBase v1.86.10
+  [7771a370] ModelingToolkitBase v1.86.12
   [6bb917b9] ModelingToolkitTearing v1.20.11
   [e94cdb99] MosaicViews v0.3.4
   [2e0e35c7] Moshi v0.3.13
-  [46d2c3a1] MuladdMacro v0.2.9
+  [46d2c3a1] MuladdMacro v0.2.10
   [102ac46a] MultivariatePolynomials v0.6.7
   [ffc61752] Mustache v1.1.0
   [d8a4904e] MutableArithmetics v1.9.5
@@ -319,7 +319,7 @@ Environment:
   [77ba4419] NaNMath v1.2.0
   [f09324ee] Netpbm v1.1.1
   [8913a72c] NonlinearSolve v4.34.2
-  [be0214bd] NonlinearSolveBase v2.60.2
+  [be0214bd] NonlinearSolveBase v2.61.0
   [5959db7a] NonlinearSolveFirstOrder v2.11.5
   [9a2c21bd] NonlinearSolveQuasiNewton v1.17.3
   [26075421] NonlinearSolveSpectralMethods v1.9.1
@@ -331,7 +331,7 @@ Environment:
   [429524aa] Optim v2.3.2
   [3bd65402] Optimisers v0.4.14
   [7f7a1694] Optimization v5.9.4
-  [bca83a33] OptimizationBase v5.11.9
+  [bca83a33] OptimizationBase v5.12.1
   [22f7324a] OptimizationLBFGSB v1.6.3
   [fd9f6733] OptimizationMOI v1.6.5
   [36348300] OptimizationOptimJL v0.4.28
@@ -341,7 +341,7 @@ Environment:
   [bbf590c4] OrdinaryDiffEqCore v4.23.5
   [4302a76b] OrdinaryDiffEqDifferentiation v3.16.5
   [127b3ac7] OrdinaryDiffEqNonlinearSolve v2.13.2
-  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.7
+  [43230ef6] OrdinaryDiffEqRosenbrock v2.9.8
   [b4bd8bb3] OrdinaryDiffEqRosenbrockTableaus v2.4.3
   [2d112036] OrdinaryDiffEqSDIRK v2.11.4
   [b1df2697] OrdinaryDiffEqTsit5 v2.2.1
@@ -402,7 +402,7 @@ Environment:
   [73760f76] SignedDistanceFields v0.4.1
   [777ac1f9] SimpleBufferStream v1.2.0
   [67d14529] SimpleImageMetadata v0.1.0
-  [727e6d20] SimpleNonlinearSolve v2.15.5
+  [727e6d20] SimpleNonlinearSolve v2.15.6
   [699a6c99] SimpleTraits v0.9.6
   [ce78b400] SimpleUnPack v1.1.0
   [45858cf5] Sixel v0.1.7
@@ -432,7 +432,7 @@ Environment:
   [fd094767] Suppressor v0.2.8
   [2efcf032] SymbolicIndexingInterface v0.3.63
   [19f23fe9] SymbolicLimits v1.3.8
-  [d1185830] SymbolicUtils v4.61.6
+  [d1185830] SymbolicUtils v4.61.7
   [0c5d862f] Symbolics v7.56.16
   [3783bdb8] TableTraits v1.0.1
   [bd369af6] Tables v1.14.0
@@ -599,4 +599,4 @@ Environment:
   [8e850ede] nghttp2_jll v1.72.0+0
   [3f19e933] p7zip_jll v17.8.5+0
 Info Packages marked with ⌃ and ⌅ have new versions available. Those with ⌃ may be upgradable, but those with ⌅ are restricted by compatibility constraints from upgrading. To see why use `status --outdated -m`
-</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_petab_boehm/">« Published PEtab measurements</a><a class="docs-footer-nextpage" href="../inverse_lotka_multiexperiment/">Joint Lotka–Volterra experiments »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 2 January 2027 07:00">Saturday 2 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../inverse_petab_boehm/">« Published PEtab measurements</a><a class="docs-footer-nextpage" href="../inverse_lotka_multiexperiment/">Joint Lotka–Volterra experiments »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 2 January 2027 14:20">Saturday 2 January 2027</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
